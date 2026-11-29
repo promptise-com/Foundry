@@ -440,6 +440,10 @@ def _parse_text(text: str, *, hint: str) -> dict[str, Any]:
             json.loads(stripped) if stripped.startswith("{") else yaml.load(stripped, _Loader)  # nosec B506 - SafeConstructor-based loader
         )
     except (json.JSONDecodeError, yaml.YAMLError) as exc:
+        # PyYAML 6.0.4 stops deep flow nesting in its scanner; report it like
+        # the RecursionError older versions raise.
+        if "maximum nesting depth" in str(exc):
+            raise MCPcastError(f"{hint}: document is nested too deeply to parse") from exc
         raise MCPcastError(f"{hint}: not valid JSON or YAML: {exc}") from exc
     except RecursionError as exc:
         raise MCPcastError(f"{hint}: document is nested too deeply to parse") from exc
