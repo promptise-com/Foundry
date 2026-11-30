@@ -504,6 +504,8 @@ def _http_fetch(
     """
     import httpx
 
+    from ._encoding import ACCEPT_ENCODING, unreadable_encoding
+
     timeout = httpx.Timeout(
         connect=connect_timeout, read=read_timeout, write=read_timeout, pool=connect_timeout
     )
@@ -513,9 +515,9 @@ def _http_fetch(
         with (
             # trust_env=False: no HTTP_PROXY/ALL_PROXY may carry a loopback probe elsewhere
             httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client,
-            client.stream("GET", url) as resp,
+            client.stream("GET", url, headers={"Accept-Encoding": ACCEPT_ENCODING}) as resp,
         ):
-            if resp.status_code != 200:
+            if resp.status_code != 200 or unreadable_encoding(resp.headers) is not None:
                 return None
             declared = resp.headers.get("content-length")
             if declared is not None and declared.isdigit() and int(declared) > max_bytes:

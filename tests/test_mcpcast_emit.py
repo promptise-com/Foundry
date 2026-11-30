@@ -1847,6 +1847,40 @@ class TestResponses:
         assert "MCPCAST_ERROR_EXCERPT_CHARS" in (out / "README.md").read_text(encoding="utf-8")
 
     @pytest.mark.asyncio
+    async def test_only_gzip_or_deflate_bodies_are_read(self, tmp_path):
+        """zstd/brotli can inflate one network read to gigabytes before the size cap
+        runs, so the generated client asks for gzip/deflate and refuses anything else."""
+        _plan, _out, mod = _generate(tmp_path, auth=AuthMode.NONE)
+        seen: list[str] = []
+
+        async def _stream(data: bytes):
+            yield data
+
+        async def zstd(request):
+            seen.append(request.headers.get("accept-encoding", ""))
+            return httpx.Response(
+                200,
+                content=_stream(b"\x28\xb5\x2f\xfd"),  # like the network, not pre-read
+                headers={"content-type": "application/json", "content-encoding": "zstd"},
+            )
+
+        err = (await self._call(mod, zstd))["error"]
+        assert err["code"] == "UPSTREAM_ERROR"
+        assert err["details"] == {"status": 200, "content_encoding": "zstd"}
+        assert seen == ["gzip, deflate"]
+
+        async def gzipped(request):
+            import gzip
+
+            return httpx.Response(
+                200,
+                content=gzip.compress(b'{"id": 1}'),
+                headers={"content-type": "application/json", "content-encoding": "gzip"},
+            )
+
+        assert "error" not in await self._call(mod, gzipped)
+
+    @pytest.mark.asyncio
     async def test_response_bodies_are_capped(self, tmp_path, monkeypatch):
         monkeypatch.setenv("MCPCAST_MAX_RESPONSE_BYTES", "1000")
         _plan, out, mod = _generate(tmp_path, auth=AuthMode.NONE)

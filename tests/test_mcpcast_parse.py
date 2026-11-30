@@ -163,6 +163,33 @@ class TestLoadSpec:
         with pytest.raises(MCPcastError, match="could not fetch.*ConnectError"):
             load_spec("https://example.invalid/openapi.json")
 
+    def test_url_fetch_reads_only_gzip_or_deflate(self, monkeypatch):
+        """zstd/brotli can inflate one read past the cap before it is checked."""
+        import gzip
+
+        sent: list[str] = []
+        body = json.dumps(SPEC).encode()
+
+        def zstd(request: httpx.Request) -> httpx.Response:
+            sent.append(request.headers.get("accept-encoding", ""))
+            # a stream, like the network: the guard must run before anything is decoded
+            return httpx.Response(
+                200, headers={"content-encoding": "zstd"}, content=iter([b"\x28\xb5"])
+            )
+
+        _mock_http(monkeypatch, zstd)
+        with pytest.raises(MCPcastError, match="Content-Encoding 'zstd'"):
+            load_spec("https://h.example/openapi.json")
+        assert sent == ["gzip, deflate"]
+
+        _mock_http(
+            monkeypatch,
+            lambda r: httpx.Response(
+                200, headers={"content-encoding": "gzip"}, content=gzip.compress(body)
+            ),
+        )
+        assert load_spec("https://h.example/openapi.json") == SPEC
+
     def test_url_fetch_is_streamed_and_capped(self, monkeypatch):
         """A redirect can land anywhere: the body is never buffered past the cap."""
         body = json.dumps(SPEC).encode()

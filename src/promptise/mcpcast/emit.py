@@ -1395,6 +1395,20 @@ CREDENTIAL_EXAMPLE = (
     else "'<your API key>'"
 )
 
+# httpx decodes whatever Content-Encoding the API sends, one network read at
+# a time. gzip and deflate inflate a read by at most about a thousand times;
+# zstd or brotli can inflate one read to gigabytes before the size cap runs.
+# So only those are requested, and anything else is refused unread.
+ACCEPT_ENCODING = "gzip, deflate"
+_READABLE_ENCODINGS = frozenset({"", "identity", "gzip", "x-gzip", "deflate"})
+
+
+def unreadable_encoding(response: httpx.Response) -> str | None:
+    """The response's Content-Encoding if it is not one this client decodes."""
+    value = (response.headers.get("content-encoding") or "").strip()
+    codings = {c.strip().lower() for c in value.split(",")}
+    return None if codings <= _READABLE_ENCODINGS else value
+
 
 @dataclass(frozen=True)
 class Route:
@@ -1691,7 +1705,7 @@ class Upstream:
         _refuse_plaintext_credential(url, secret)
         query = {route.wire(k): args[k] for k in route.query_params if args.get(k) is not None}
         params = _query_pairs(query)
-        headers: dict[str, str] = {}
+        headers: dict[str, str] = {"Accept-Encoding": ACCEPT_ENCODING}
         if secret and CREDENTIAL_IN_QUERY:
             params.append((CREDENTIAL_NAME, secret))
         elif secret:
@@ -1793,6 +1807,14 @@ async def _read_capped(response: httpx.Response, route: Route) -> bytes:
             details={"status": response.status_code, "limit": MAX_RESPONSE_BYTES},
         )
 
+    coding = unreadable_encoding(response)
+    if coding is not None:
+        raise ToolError(
+            f"{route.method} {route.path} answered with Content-Encoding {coding!r}, which "
+            "MCPcast does not decode (it reads uncompressed, gzip or deflate responses)",
+            code="UPSTREAM_ERROR",
+            details={"status": response.status_code, "content_encoding": coding},
+        )
     declared = response.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
         raise too_large(int(declared))

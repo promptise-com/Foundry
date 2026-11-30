@@ -29,6 +29,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from ._encoding import ACCEPT_ENCODING, unreadable_encoding
 from .schema import CredentialLocation, HttpMethod, MCPcastError, _scrub_tree
 
 __all__ = [
@@ -369,9 +370,15 @@ def _fetch(url: str, *, cancelled: Callable[[], bool] | None = None) -> str:
     try:
         with (
             httpx.Client(timeout=30, follow_redirects=True) as client,
-            client.stream("GET", url) as resp,
+            client.stream("GET", url, headers={"Accept-Encoding": ACCEPT_ENCODING}) as resp,
         ):
             resp.raise_for_status()
+            coding = unreadable_encoding(resp.headers)
+            if coding is not None:
+                raise MCPcastError(
+                    f"spec at {shown} is sent with Content-Encoding {coding!r}; MCPcast reads "
+                    "uncompressed, gzip or deflate responses"
+                )
             declared = resp.headers.get("content-length")
             if declared and declared.isdigit() and int(declared) > limit:
                 raise too_large
