@@ -2680,3 +2680,44 @@ class TestCredentialLocation:
         assert "error" not in result
         assert requests[0].headers["authorization"] == "Bearer caller-token"
         assert str(requests[0].url) == "https://petstore.example/api/v3/pet/1"
+
+
+class TestPathParameterStyle:
+    @pytest.mark.asyncio
+    async def test_booleans_and_arrays_use_the_simple_style(self, tmp_path):
+        spec = {
+            "openapi": "3.0.3",
+            "info": {"title": "flags", "version": "1"},
+            "servers": [{"url": "https://api.example.com"}],
+            "paths": {
+                "/flags/{on}/{ids}": {
+                    "get": {
+                        "operationId": "getFlag",
+                        "parameters": [
+                            {
+                                "name": "on",
+                                "in": "path",
+                                "required": True,
+                                "schema": {"type": "boolean"},
+                            },
+                            {
+                                "name": "ids",
+                                "in": "path",
+                                "required": True,
+                                "schema": {"type": "array", "items": {"type": "integer"}},
+                            },
+                        ],
+                        "responses": {"200": {"description": "ok"}},
+                    }
+                }
+            },
+        }
+        plan = mcpcast(spec, name="flags", auth=AuthMode.NONE)
+        out = tmp_path / "proj"
+        write_project(plan, out)
+        mod = _import(out / "server.py")
+        upstream = _Upstream()
+        async with upstream.client() as http:
+            client = TestClient(mod.build_server(http_client=http))
+            await client.call_tool("get_flag", {"on": True, "ids": [1, 2, 3]})
+        assert upstream.requests[0].url.path == "/flags/true/1,2,3"
