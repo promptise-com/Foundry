@@ -632,12 +632,18 @@ class CodeActionNode(BaseNode):
                 except json.JSONDecodeError:
                     served.discard(rid)
                     continue
+                # The program writes these files: anything malformed is an
+                # unknown-tool call, not a crash of the bridge.
+                if not isinstance(req, dict):
+                    req = {}
+                name = req.get("tool", "")
+                args = req.get("args", {})
                 resp = await self._invoke_tool(
                     tool_map,
                     state,
                     config,
-                    req.get("tool", ""),
-                    req.get("args", {}),
+                    name if isinstance(name, str) else "",
+                    args if isinstance(args, dict) else {},
                     result,
                     budget,
                 )
@@ -823,7 +829,16 @@ class CodeActionNode(BaseNode):
                 self._bridge_loop(session, tool_map, state, config, result, stop, budget)
             )
             tool_start = time.perf_counter()
-            cmd = await prog_task
+            try:
+                cmd = await prog_task
+            except BaseException:
+                # The exec failed or this run was cancelled: stop the bridge
+                # too, or it keeps polling the (cleaned-up) sandbox forever.
+                stop.set()
+                prog_task.cancel()
+                bridge_task.cancel()
+                await asyncio.gather(prog_task, bridge_task, return_exceptions=True)
+                raise
             stop.set()
             await bridge_task
             result.tool_duration_ms += (time.perf_counter() - tool_start) * 1000
