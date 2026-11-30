@@ -79,6 +79,13 @@ def register_batch_tool(
         async def _run_one(call: dict[str, Any]) -> dict[str, Any]:
             tool_name = call.get("tool", "")
             args = call.get("args", {})
+            if tool_name == name:
+                # A batch inside a batch multiplies the work per request.
+                return {
+                    "tool": tool_name,
+                    "status": "error",
+                    "error": "A batch cannot call the batch tool.",
+                }
             async with sem:
                 try:
                     result = await client.call_tool(tool_name, args)
