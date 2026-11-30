@@ -242,7 +242,9 @@ _JWKS_PUBLIC_KEY = _JWKS_PRIVATE_KEY.public_key()
 _OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
-def _mint(claims: dict, *, key=None) -> str:
+def _mint(claims: dict, *, key=None, exp: bool = True) -> str:
+    if exp:
+        claims = {"exp": int(time.time()) + 300, **claims}
     return pyjwt.encode(claims, key or _JWKS_PRIVATE_KEY, algorithm="RS256", headers={"kid": "k1"})
 
 
@@ -697,3 +699,79 @@ class TestCustomProviderClaims:
         text = await _call(server, "whoami", "opaque-token")
         assert '"id": "svc-1"' in text and '"tenant": "acme"' in text
         assert '"scopes": ["read", "write"]' in text
+
+
+# ---------------------------------------------------------------------------
+# Hardening (2026-11 maintenance review)
+# ---------------------------------------------------------------------------
+
+
+def _hs256_token(header: object, payload: object, secret: str = "s" * 32) -> str:
+    import base64
+    import hashlib
+    import hmac
+    import json
+
+    def b64(obj: object) -> str:
+        return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
+
+    signing_input = f"{b64(header)}.{b64(payload)}"
+    sig = hmac.new(secret.encode(), signing_input.encode(), hashlib.sha256).digest()
+    return f"{signing_input}.{base64.urlsafe_b64encode(sig).rstrip(b'=').decode()}"
+
+
+class TestTokenHardening:
+    async def test_jwks_refuses_a_token_without_exp(self) -> None:
+        auth = _jwks_auth()
+        token = _mint({"sub": "bot", "aud": "api://mcp"}, exp=False)
+        ctx = RequestContext(server_name="t", meta={"authorization": f"Bearer {token}"})
+        with pytest.raises(AuthenticationError, match="exp"):
+            await auth.authenticate(ctx)
+
+    async def test_asymmetric_refuses_a_token_without_exp(self) -> None:
+        from cryptography.hazmat.primitives import serialization
+
+        from promptise.mcp.server._auth import AsymmetricJWTAuth
+
+        public_pem = (
+            _JWKS_PRIVATE_KEY.public_key()
+            .public_bytes(
+                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+            )
+            .decode()
+        )
+        auth = AsymmetricJWTAuth(public_pem)
+        assert auth.verify_token(_mint({"sub": "bot"}))
+        assert not auth.verify_token(_mint({"sub": "bot"}, exp=False))
+
+    @pytest.mark.parametrize("header", [[], 1, "x", None])
+    async def test_hs256_non_object_header_is_an_auth_error(self, header: object) -> None:
+        auth = JWTAuth("s" * 32)
+        token = _hs256_token(header, {"sub": "u", "exp": int(time.time()) + 60})
+        ctx = RequestContext(server_name="t", meta={"authorization": f"Bearer {token}"})
+        with pytest.raises(AuthenticationError):
+            await auth.authenticate(ctx)
+
+    @pytest.mark.parametrize("payload", [[], "x", {"sub": "u", "exp": "never"}])
+    async def test_hs256_bad_payload_is_an_auth_error(self, payload: object) -> None:
+        auth = JWTAuth("s" * 32)
+        token = _hs256_token({"alg": "HS256", "typ": "JWT"}, payload)
+        ctx = RequestContext(server_name="t", meta={"authorization": f"Bearer {token}"})
+        with pytest.raises(AuthenticationError):
+            await auth.authenticate(ctx)
+
+    @pytest.mark.parametrize(
+        ("claim", "expected"),
+        [
+            (["admin", "ops"], {"admin", "ops"}),
+            ("admin ops", {"admin", "ops"}),
+            ("admin", {"admin"}),
+            (None, set()),
+            (["admin", 7, None], {"admin"}),
+        ],
+    )
+    def test_roles_claim_as_list_or_string(self, claim: object, expected: set[str]) -> None:
+        from promptise.mcp.server._auth import _build_client_context_from_jwt
+
+        ctx = _build_client_context_from_jwt({"sub": "u", "roles": claim}, "u")
+        assert ctx.roles == expected

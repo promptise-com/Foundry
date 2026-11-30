@@ -287,6 +287,7 @@ _PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
 def _mint(claims: dict) -> str:
+    claims = {"exp": int(time.time()) + 300, **claims}
     return pyjwt.encode(claims, _PRIVATE_KEY, algorithm="RS256", headers={"kid": "k1"})
 
 
