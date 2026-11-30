@@ -1597,3 +1597,44 @@ class TestRefNamedProperties:
         spec["paths"]["/odd"] = {"$ref": {"not": "a pointer"}, "get": {"operationId": "odd"}}
         ids = [o.operation_id for o in extract_operations(spec)]
         assert ids == ["registerSchema", "odd"]
+
+
+class TestInlineBudget:
+    @staticmethod
+    def _fan_out_spec(ops: int) -> dict:
+        """A has 20 properties that each $ref B (50 properties); every operation returns A."""
+        b = {"type": "object", "properties": {f"b{i}": {"type": "string"} for i in range(50)}}
+        a = {
+            "type": "object",
+            "properties": {f"a{i}": {"$ref": "#/components/schemas/B"} for i in range(20)},
+        }
+        paths = {
+            f"/r{n}": {
+                "get": {
+                    "operationId": f"r{n}",
+                    "responses": {
+                        "200": {
+                            "description": "ok",
+                            "content": {
+                                "application/json": {"schema": {"$ref": "#/components/schemas/A"}}
+                            },
+                        }
+                    },
+                }
+            }
+            for n in range(ops)
+        }
+        return {
+            "openapi": "3.0.3",
+            "info": {"title": "fan", "version": "1"},
+            "servers": [{"url": "https://api.example.com"}],
+            "paths": paths,
+            "components": {"schemas": {"A": a, "B": b}},
+        }
+
+    def test_ref_fan_out_is_bounded_by_the_node_budget(self, monkeypatch):
+        spec = self._fan_out_spec(10)
+        assert len(extract_operations(spec)) == 10
+        monkeypatch.setenv("MCPCAST_MAX_SPEC_NODES", "2000")
+        with pytest.raises(MCPcastError, match=r"\$refs are inlined"):
+            extract_operations(spec)
