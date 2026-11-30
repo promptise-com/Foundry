@@ -84,6 +84,7 @@ Here's a complete, self-contained script. It generates an RSA key pair, signs a 
 
 ```python
 import asyncio
+import time
 import jwt  # PyJWT
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
@@ -116,7 +117,8 @@ async def main() -> None:
         return f"Refunded ${amount:.2f} for {order_id}"
 
     # The IdP would mint this; here we sign it ourselves with the private key.
-    token = jwt.encode({"sub": "billing-bot", "client_id": "billing-bot"}, private_pem, algorithm="RS256")
+    claims = {"sub": "billing-bot", "client_id": "billing-bot", "exp": int(time.time()) + 300}
+    token = jwt.encode(claims, private_pem, algorithm="RS256")
 
     client = TestClient(server, meta={"authorization": f"Bearer {token}"})
     result = await client.call_tool("issue_refund", {"order_id": "A-1001", "amount": 12.50})
