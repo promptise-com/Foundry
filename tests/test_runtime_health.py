@@ -133,7 +133,7 @@ class TestLoopDetection:
 class TestEmptyResponseDetection:
     @pytest.mark.asyncio
     async def test_short_responses_trigger_empty(self):
-        cfg = HealthConfig(empty_response_threshold=3)
+        cfg = HealthConfig(empty_threshold=3)
         monitor = HealthMonitor(cfg, process_id="test")
         result = None
         for _ in range(3):
@@ -143,7 +143,7 @@ class TestEmptyResponseDetection:
 
     @pytest.mark.asyncio
     async def test_long_responses_no_anomaly(self):
-        cfg = HealthConfig(empty_response_threshold=3)
+        cfg = HealthConfig(empty_threshold=3)
         monitor = HealthMonitor(cfg, process_id="test")
         results = []
         for _ in range(5):

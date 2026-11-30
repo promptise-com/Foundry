@@ -251,7 +251,7 @@ class TestContextPrompt:
     def test_includes_objective(self):
         cfg = MissionConfig(
             objective="Find all security vulnerabilities",
-            criteria=["completeness", "accuracy"],
+            success_criteria="completeness and accuracy",
         )
         tracker = MissionTracker(cfg, process_id="test")
         prompt = tracker.context_summary()
@@ -317,14 +317,14 @@ class TestProperties:
 
 class TestSerialization:
     def test_to_dict_returns_dict(self):
-        cfg = MissionConfig(objective="test", criteria=["a", "b"])
+        cfg = MissionConfig(objective="test", success_criteria="a and b")
         tracker = MissionTracker(cfg, process_id="test")
         tracker.increment_invocation()
         data = tracker.to_dict()
         assert isinstance(data, dict)
 
     def test_from_dict_restores_tracker(self):
-        cfg = MissionConfig(objective="round-trip test", criteria=["c1"])
+        cfg = MissionConfig(objective="round-trip test", success_criteria="c1")
         tracker = MissionTracker(cfg, process_id="test")
         tracker.increment_invocation()
         tracker.increment_invocation()
@@ -335,7 +335,7 @@ class TestSerialization:
         assert restored.invocation_count == 2
 
     def test_round_trip_preserves_state(self):
-        cfg = MissionConfig(objective="stateful", criteria=["x"])
+        cfg = MissionConfig(objective="stateful", success_criteria="x")
         tracker = MissionTracker(cfg, process_id="test")
         tracker.pause()
         data = tracker.to_dict()
@@ -343,7 +343,7 @@ class TestSerialization:
         assert restored.state == MissionState.PAUSED
 
     def test_round_trip_preserves_objective(self):
-        cfg = MissionConfig(objective="find bugs", criteria=["coverage"])
+        cfg = MissionConfig(objective="find bugs", success_criteria="coverage")
         tracker = MissionTracker(cfg, process_id="test")
         data = tracker.to_dict()
         restored = MissionTracker.from_dict(data, cfg)
