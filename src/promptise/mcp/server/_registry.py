@@ -101,8 +101,19 @@ class ResourceRegistry:
             *self._catch_all_patterns,
         ):
             match = pattern.match(uri)
-            if match is not None:
-                return tmpl_def, {p: unquote(match.group(p)) for p in param_names}
+            if match is None:
+                continue
+            params = {p: unquote(match.group(p)) for p in param_names}
+            # ``{param}`` is one path segment. The pattern is matched before
+            # percent-decoding, so ``..%2Fsecret`` passes it: refuse a decoded
+            # value that holds a separator or is a dot segment.
+            if any(
+                f"{{{p}}}" in tmpl_def.uri
+                and ("/" in value or "\\" in value or value in (".", ".."))
+                for p, value in params.items()
+            ):
+                continue
+            return tmpl_def, params
         return None
 
     def list_all(self) -> list[ResourceDef]:

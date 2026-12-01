@@ -199,6 +199,12 @@ class ObservabilityConfig:
     prometheus_port: int = 9090
     """Port for the Prometheus metrics endpoint."""
 
+    prometheus_host: str = ""
+    """Address the Prometheus metrics endpoint listens on.  The default,
+    ``""``, is every interface, so a scraper on another host can reach it;
+    the endpoint has no authentication and shows agent ids, model names and
+    tool names.  Set ``"127.0.0.1"`` to keep it on this machine."""
+
     on_event: Callable[..., Any] | None = None
     """User callback for the CALLBACK transporter.  Receives a single
     :class:`TimelineEntry` argument."""

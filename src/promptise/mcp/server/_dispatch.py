@@ -169,14 +169,13 @@ async def _run(
 
         # Guards run inside the chain, after AuthMiddleware has populated
         # the client's roles — the same order as for tools.
-        if definition.guards:
-            from ._testing import check_guards
+        if definition.guards or getattr(definition, "auth", False):
+            from ._testing import check_access
 
-            guards = definition.guards
             real = handler
 
             async def _guarded(**kw: Any) -> Any:
-                await check_guards(guards, ctx)
+                await check_access(definition, ctx)
                 r = real(**kw)
                 if asyncio.iscoroutine(r):
                     r = await r

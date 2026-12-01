@@ -59,6 +59,21 @@ def mount(
     extra_tags = tags or []
     count = 0
 
+    # The child's AuthMiddleware comes along with its definitions (as router
+    # middleware, after the parent's own), so a mounted ``auth=True`` tool is
+    # authenticated by the provider it was written for. Without it the tool
+    # would be refused on a parent that has no AuthMiddleware of its own.
+    from ._auth import AuthMiddleware
+
+    def _with_child_auth(definition: Any) -> list[Any]:
+        own = list(definition.router_middleware)
+        carried = [
+            m
+            for m in child._middlewares
+            if isinstance(m, AuthMiddleware) and m not in parent._middlewares and m not in own
+        ]
+        return [*carried, *own]
+
     # Mount tools
     for tdef in child._tool_registry.list_all():
         name = f"{prefix}_{tdef.name}" if prefix else tdef.name
@@ -73,7 +88,7 @@ def mount(
             tags=merged_tags,
             guards=list(tdef.guards),
             roles=list(tdef.roles),
-            router_middleware=list(tdef.router_middleware),
+            router_middleware=_with_child_auth(tdef),
         )
         parent._tool_registry.register(new_def)
 
@@ -92,7 +107,7 @@ def mount(
             definition,
             guards=list(definition.guards),
             roles=list(definition.roles),
-            router_middleware=list(definition.router_middleware),
+            router_middleware=_with_child_auth(definition),
         )
 
     for rdef in child._resource_registry.list_all():

@@ -486,10 +486,14 @@ class EvalTransport(httpx.AsyncBaseTransport):
         A request that matches no route is answered with :data:`NO_MOCK_STATUS`
         and a body saying so — never with an invented success.
         """
+        # Matched against the path as sent, not its percent-decoded form: an
+        # id of "42/search" travels as "42%2Fsearch" and must not match the
+        # route /users/{id}/search.
+        raw_path = request.url.raw_path.split(b"?", 1)[0].decode("ascii", "replace")
         matches = [
             (op_id, risk)
             for method, regex, op_id, risk in self._routes
-            if method == request.method and regex.fullmatch(request.url.path)
+            if method == request.method and regex.fullmatch(raw_path)
         ]
         # The most specific route answers the mock. Going live is decided over
         # *every* route the request matches: one non-read among them and it is
@@ -544,8 +548,11 @@ def mock_transport(
     *live_reads* is on); every other route — including a ``GET`` the
     classifier escalated — is answered by a mock.  Mock responses are built
     from each operation's success response schema when *operations* are
-    given, and echo the request otherwise.  Nothing that changes data ever
-    reaches the real API during an evaluation.
+    given, and echo the request otherwise.  A ``read`` tool is one the
+    classifier found to be a query from its method, its operation id and its
+    path: a ``POST`` counts only when its id or last path segment leads with
+    a query verb (``searchPets``, ``/pets/search``), never because of what
+    its summary says.
 
     Each route is expected under exactly the base the generated server uses
     for it — *base_url* when given, else the operation's own server, else

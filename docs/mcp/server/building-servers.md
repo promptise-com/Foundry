@@ -482,6 +482,9 @@ async def info(settings: AppSettings = Depends(AppSettings)) -> dict:
 
 Set `MY_APP_DATABASE_URL` and `MY_APP_MAX_RESULTS` in the environment to override defaults.
 
+!!! note "Dependencies are resolved before the middleware chain"
+    A `Depends(...)` provider runs before authentication, rate limiting and guards, also for a call that is then refused. Keep providers cheap and free of side effects, and do the work that needs an authenticated caller inside the tool.
+
 ## Running the Server
 
 `server.run()` is a blocking call that starts the transport and event loop:

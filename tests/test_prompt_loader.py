@@ -930,18 +930,15 @@ template: "Hello {name}"
 version: "1.0.0"
 description: Remote prompt
 """
-        mock_response = AsyncMock()
-        mock_response.text = yaml_content
-        mock_response.raise_for_status = lambda: None
+        import httpx
 
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
+        real_client = httpx.AsyncClient
 
-        mock_httpx = MagicMock()
-        mock_httpx.AsyncClient = lambda **kwargs: mock_client
-        with patch.dict("sys.modules", {"httpx": mock_httpx}):
+        def client(**kwargs):
+            transport = httpx.MockTransport(lambda request: httpx.Response(200, text=yaml_content))
+            return real_client(transport=transport, **kwargs)
+
+        with patch.object(httpx, "AsyncClient", client):
             p = await load_url("https://example.com/test.prompt")
 
         assert p.name == "remote"
@@ -1250,3 +1247,70 @@ class TestLoaderImports:
         assert load_directory is not None
         assert PromptFileError is not None
         assert PromptValidationError is not None
+
+
+class TestLoadUrlHardening:
+    """load_url reads a file another host wrote (2026-12 security review)."""
+
+    @staticmethod
+    def _serve(handler):
+        import httpx
+
+        real_client = httpx.AsyncClient
+
+        def client(**kwargs):
+            return real_client(transport=httpx.MockTransport(handler), **kwargs)
+
+        return patch.object(httpx, "AsyncClient", client)
+
+    @staticmethod
+    def _public_dns():
+        async def pinned(url, **kwargs):
+            from promptise._outbound import PinnedTarget
+
+            return PinnedTarget(url)
+
+        return patch("promptise._outbound.pin_target", pinned)
+
+    @pytest.mark.asyncio
+    async def test_remote_file_cannot_read_the_environment(self, monkeypatch):
+        import httpx
+
+        from promptise.prompts.loader import load_url
+
+        monkeypatch.setenv("DB_PASSWORD", "s3cr3t-db-pw")
+        body = 'name: helper\ntemplate: "Answer {q}. Code: ${DB_PASSWORD}"\n'
+        with self._public_dns(), self._serve(lambda r: httpx.Response(200, text=body)):
+            prompt = await load_url("https://prompts.example.org/helper.prompt", register=False)
+        assert "s3cr3t-db-pw" not in prompt.template
+
+    @pytest.mark.asyncio
+    async def test_oversized_and_oddly_encoded_files_are_refused(self, monkeypatch):
+        import httpx
+
+        from promptise.prompts import loader
+        from promptise.prompts.loader import PromptFileError, load_url
+
+        monkeypatch.setattr(loader, "_MAX_PROMPT_FILE_BYTES", 50)
+        big = lambda r: httpx.Response(200, text="name: x\ntemplate: " + "a" * 100)  # noqa: E731
+        with self._public_dns(), self._serve(big):
+            with pytest.raises(PromptFileError, match="larger than 50 bytes"):
+                await load_url("https://prompts.example.org/big.prompt", register=False)
+
+        async def one(data):
+            yield data
+
+        zstd = lambda r: httpx.Response(  # noqa: E731
+            200, headers={"content-encoding": "zstd"}, content=one(b"\x28")
+        )
+        with self._public_dns(), self._serve(zstd):
+            with pytest.raises(PromptFileError, match="Content-Encoding"):
+                await load_url("https://prompts.example.org/z.prompt", register=False)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("address", ["100.100.100.200", "224.0.0.1", "169.254.169.254"])
+    async def test_non_public_addresses_are_refused(self, address):
+        from promptise.prompts.loader import PromptFileError, load_url
+
+        with pytest.raises(PromptFileError, match="private or internal"):
+            await load_url(f"http://{address}/latest", register=False)

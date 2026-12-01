@@ -194,6 +194,19 @@ def _as_keys(key: str | bytes | Sequence[str | bytes]) -> list[bytes]:
 _ENTRY_START = b'{"timestamp": '
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """A JSON object, refused when a key appears twice.
+
+    ``json.loads`` keeps the last value, so the signature of a line that
+    repeats a key still verifies, while a reader or a parser that keeps the
+    first value sees the other one: an edited line would pass as untouched.
+    """
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("a key appears more than once")
+    return obj
+
+
 def _is_entry_prefix(raw: bytes) -> bool:
     return raw.startswith(_ENTRY_START) or (bool(raw) and _ENTRY_START.startswith(raw))
 
@@ -217,7 +230,7 @@ def _read_lines(path: str, keys: list[bytes]) -> list[_Line]:
             raw=raw,
         )
         try:
-            obj = json.loads(raw.decode("utf-8"))
+            obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicate_keys)
         except (UnicodeDecodeError, ValueError) as exc:
             rec.error = f"not valid JSON ({exc})" if raw.strip() else "empty line"
             out.append(rec)

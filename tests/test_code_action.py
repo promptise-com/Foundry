@@ -64,10 +64,12 @@ class FakeSession:
             b64 = left.replace("printf %s", "").strip().strip("'")
             self.fs[path] = base64.b64decode(b64).decode()
             return CommandResult(0, "", "")
-        if command.startswith("cat "):
-            path = command[4:].strip().strip("'")
+        if command.startswith(("cat ", "head -c ")):
+            # "cat <path>" or the size-limited "head -c <n> <path>"
+            limit = int(command.split()[2]) if command.startswith("head") else None
+            path = command.split()[-1].strip("'")
             if path in self.fs:
-                return CommandResult(0, self.fs[path], "")
+                return CommandResult(0, self.fs[path][:limit], "")
             return CommandResult(1, "", "No such file")
         if command.startswith("python3"):
             return self.program_results.pop(0)

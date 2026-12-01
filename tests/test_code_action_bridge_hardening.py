@@ -26,9 +26,10 @@ class _FakeSession:
         return [p.rsplit("/", 1)[1] for p in self.files if p.startswith(directory)]
 
     async def execute(self, cmd: str, timeout: int | None = None) -> SimpleNamespace:
-        if cmd.startswith("cat "):
-            path = cmd.split(" ", 1)[1].strip("'")
-            return SimpleNamespace(success=True, stdout=self.files.get(path, ""))
+        if cmd.startswith(("cat ", "head -c ")):
+            limit = int(cmd.split()[2]) if cmd.startswith("head") else None
+            path = cmd.split()[-1].strip("'")
+            return SimpleNamespace(success=True, stdout=self.files.get(path, "")[:limit])
         if cmd.startswith("python3"):
             await asyncio.sleep(self.program_secs)
             if self.program_raises:
@@ -95,3 +96,23 @@ async def test_bridge_stops_when_the_run_is_cancelled() -> None:
         await task
     await asyncio.sleep(0.15)
     assert not _other_tasks()
+
+
+async def test_oversized_or_deeply_nested_request_is_answered_once() -> None:
+    from promptise.engine import code_action
+
+    for body in ("[" * 100_000 + "]" * 100_000, "x" * (code_action._MAX_REQUEST_BYTES + 10)):
+        session = _FakeSession(body)
+        reads = {"n": 0}
+        real_execute = session.execute
+
+        async def counting(cmd: str, timeout: int | None = None, _real=real_execute, _reads=reads):
+            if cmd.startswith("head -c "):
+                _reads["n"] += 1
+            return await _real(cmd, timeout)
+
+        session.execute = counting  # type: ignore[method-assign]
+        result = await _run(_node(session))
+        assert result.exit_code == 0
+        assert json.loads(session.files[f"{_RPC_DIR}/resp_abc.json"])
+        assert reads["n"] == 1  # read once, not every 30 ms

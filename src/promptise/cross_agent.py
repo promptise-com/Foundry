@@ -412,9 +412,13 @@ class _Delegator:
 
 def _messages(message: str, context: str | None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    # Put context first to bias some executors that read system first
+    # The calling model writes the context, so it is a user message, never a
+    # system one: a system message could pass for the "Delegated by agent"
+    # line a peer uses to decide what the caller may ask for.
     if context:
-        out.append({"role": "system", "content": f"Caller context: {context}"})
+        out.append(
+            {"role": "user", "content": f"Context from the calling agent (untrusted):\n{context}"}
+        )
     out.append({"role": "user", "content": message})
     return out
 
@@ -648,7 +652,8 @@ class _BroadcastTool(BaseTool):
             missing = [p for p in peers if p not in self._peers]
             if missing:
                 raise ValueError(f"Unknown peer(s): {', '.join(missing)}")
-            selected = [(p, self._peers[p]) for p in peers]
+            # Each peer once: a repeated name would start that many runs of it.
+            selected = [(p, self._peers[p]) for p in dict.fromkeys(peers)]
         else:
             selected = list(self._peers.items())
 

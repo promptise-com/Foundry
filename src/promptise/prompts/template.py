@@ -407,7 +407,11 @@ class TemplateEngine:
             pattern = re.compile(r"(?<!\{)\{" + re.escape(item_name) + r"\}(?!\})")
             parts: list[str] = []
             for item in collection:
-                rendered = pattern.sub(str(item), body)
+                # Braces in an item are literal text: without this, an item
+                # such as "{api_key}" would be read as another variable in
+                # the interpolation pass that follows.
+                value = str(item).replace("{", _LBRACE).replace("}", _RBRACE)
+                rendered = pattern.sub(lambda _m, value=value: value, body)
                 parts.append(rendered)
             return "".join(parts)
 

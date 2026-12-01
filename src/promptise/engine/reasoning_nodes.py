@@ -600,7 +600,9 @@ class ValidateNode(PromptNode):
             return result
 
         if result.output and isinstance(result.output, dict):
-            passes = result.output.get("passes", result.output.get("pass", False))
+            raw = result.output.get("passes", result.output.get("pass", False))
+            # Only a real true passes: "false" as a string is truthy in Python.
+            passes = raw is True or (isinstance(raw, str) and raw.strip().lower() == "true")
             if passes:
                 result.next_node = self._on_pass
                 result.transition_reason = "validation passed"

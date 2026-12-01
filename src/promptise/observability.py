@@ -24,6 +24,7 @@ from __future__ import annotations
 import contextvars
 import json
 import logging
+import re
 import threading
 import time
 import uuid
@@ -219,15 +220,22 @@ _UNREDACTED_KEYS = frozenset({"run_id", "entry_id", "parent_id"})
 _REDACTION_PATTERNS = sorted(_PII_PATTERNS, key=lambda p: not p[1].startswith("://"))
 
 
+_CUT_URL_CREDENTIAL = re.compile(r"(://[^\s/:@]{1,256}:)[^\s@/]{1,512}(?=\.\.\. \[truncated)")
+
+
 def _redact_value(value: Any, key: str | None = None) -> Any:
+    # A credential key hides its value whatever the value is: a list, a
+    # number or a nested object is the credential too.
+    if key not in _UNREDACTED_KEYS and _is_secret_key(key) and value is not None:
+        return "[REDACTED]"
     if isinstance(value, str):
         if key in _UNREDACTED_KEYS:
             return value
-        if _is_secret_key(key):
-            return "[REDACTED]"
         for pattern, replacement in _REDACTION_PATTERNS:
             value = pattern.sub(replacement, value)
-        return value
+        # A long value is cut before it gets here: a URL password cut off
+        # before its "@" no longer matches the URL pattern above.
+        return _CUT_URL_CREDENTIAL.sub(r"\1[REDACTED]", value)
     if isinstance(value, dict):
         return {k: _redact_value(v, k if isinstance(k, str) else None) for k, v in value.items()}
     if isinstance(value, (list, tuple)):

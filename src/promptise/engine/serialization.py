@@ -424,13 +424,35 @@ def _is_empty(value: Any) -> bool:
     return value is None or (isinstance(value, (list, tuple, dict, set)) and not value)
 
 
-def _import_ref(ref: str) -> Any:
+def _import_ref(ref: str, *, own_only: bool = False) -> Any:
+    """Import ``module:QualName``.
+
+    With ``own_only`` (a ``promptise.*`` reference in a file that was not
+    declared trusted) the name must be something Promptise itself defines:
+    no private names, no walking through a module a Promptise module happens
+    to import (``promptise.x:subprocess.os.system``), and the result must be
+    defined in Promptise.
+    """
     module_name, _, qualname = ref.partition(":")
     if not module_name or not qualname:
         raise GraphSerializationError(f"Invalid reference {ref!r}: expected 'module:QualName'")
     obj: Any = importlib.import_module(module_name)
     for part in qualname.split("."):
+        if own_only and part.startswith("_"):
+            raise GraphSerializationError(f"Invalid reference {ref!r}: {part!r} is private")
         obj = getattr(obj, part)
+        if own_only and inspect.ismodule(obj):
+            raise GraphSerializationError(
+                f"Invalid reference {ref!r}: {part!r} is a module, not something "
+                f"{module_name} defines"
+            )
+    if own_only:
+        defined_in = getattr(obj, "__module__", None) or ""
+        if not (defined_in == "promptise" or defined_in.startswith("promptise.")):
+            raise GraphSerializationError(
+                f"Invalid reference {ref!r}: not defined in Promptise. Pass the object in "
+                "load_graph(..., refs=[...]) or use allow_imports=True for a file you trust."
+            )
     return obj
 
 
@@ -701,7 +723,7 @@ class _Resolver:
         module = ref.partition(":")[0]
         if self.allow_imports or module == "promptise" or module.startswith("promptise."):
             try:
-                return _import_ref(ref)
+                return _import_ref(ref, own_only=not self.allow_imports)
             except GraphSerializationError:
                 raise
             except Exception as exc:

@@ -366,7 +366,10 @@ class RuntimeTransport:
             return web.json_response({"error": "metadata must be a JSON object"}, status=400)
 
         event = TriggerEvent(
-            trigger_id=str(body.get("trigger_id") or "remote"),
+            # Never a configured trigger's id: the process treats events from
+            # a trusted trigger as the user's own request, and a remote caller
+            # is not that trigger.
+            trigger_id=f"remote:{body.get('trigger_id') or 'inject'}",
             trigger_type=str(body.get("trigger_type") or "remote"),
             payload=payload or {},
             metadata=metadata or {},

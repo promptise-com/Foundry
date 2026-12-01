@@ -216,18 +216,15 @@ version: "3.0.0"
 description: Loaded from URL
 template: "Remote task: {input}"
 """
-        mock_response = AsyncMock()
-        mock_response.text = yaml_content
-        mock_response.raise_for_status = lambda: None
+        import httpx
 
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
+        real_client = httpx.AsyncClient
 
-        mock_httpx = MagicMock()
-        mock_httpx.AsyncClient = lambda **kwargs: mock_client
-        with patch.dict("sys.modules", {"httpx": mock_httpx}):
+        def client(**kwargs):
+            transport = httpx.MockTransport(lambda request: httpx.Response(200, text=yaml_content))
+            return real_client(transport=transport, **kwargs)
+
+        with patch.object(httpx, "AsyncClient", client):
             p = await load_url("https://example.com/prompts/remote.prompt")
 
         assert p.name == "remote_prompt"

@@ -16,6 +16,7 @@ Notes:
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shlex
 from importlib.metadata import version as get_version
@@ -67,7 +68,7 @@ def _version_callback(
     try:
         loaded = load_dotenv_if_present()
     except ModelSetupError as exc:
-        err.print(f"[red]Error:[/red] {escape(str(exc))}")
+        err.print(f"[red]Error:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(code=2)
     if loaded:
         err.print(f"[dim].env loaded from {escape(loaded)}[/dim]")
@@ -237,7 +238,12 @@ def list_tools(
                         schema_str = json.dumps(raw, indent=2)
                     except Exception:
                         schema_str = str(schema)
-                table.add_row(tool.name, tool.description or "", schema_str)
+                # Names, descriptions and schemas come from the MCP servers.
+                table.add_row(
+                    _console_safe(tool.name),
+                    _console_safe(tool.description or ""),
+                    _console_safe(schema_str),
+                )
 
             console.print(table)
         finally:
@@ -476,13 +482,13 @@ def _inline_chat(
                         caller=_local_caller(),
                     )
                 except Exception as exc:
-                    console.print(f"[red]Error during run:[/red] {exc}")
+                    console.print(f"[red]Error during run:[/red] {_console_safe(str(exc))}")
                     continue
 
                 final_text = _extract_final_answer(result)
                 console.print(
                     Panel(
-                        escape(final_text or "(no content)"),
+                        _console_safe_text(final_text or "(no content)"),
                         title="Final LLM Answer",
                         style="bold green",
                     )
@@ -565,10 +571,11 @@ def agent(
         loader.resolve_cross_agents(recursive=True)
     except SuperAgentValidationError as exc:
         console.print("[red]Configuration validation failed:[/red]")
-        console.print(str(exc))
+        # The messages quote the file's own keys and values.
+        console.print(_console_safe_text(str(exc)))
         raise typer.Exit(1)
     except SuperAgentError as exc:
-        console.print(f"[red]Failed to load configuration:[/red] {escape(str(exc))}")
+        console.print(f"[red]Failed to load configuration:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(1)
 
     # Report CLI overrides
@@ -601,7 +608,8 @@ def agent(
             # One line, not a traceback: the cause (e.g. a stdio server that
             # exits at startup) is in the message and the server's stderr.
             console.print(
-                f"[red]Failed to start the agent:[/red] {escape(str(exc))}", soft_wrap=True
+                f"[red]Failed to start the agent:[/red] {_console_safe_text(str(exc))}",
+                soft_wrap=True,
             )
             return 1
 
@@ -631,13 +639,13 @@ def agent(
                         caller=_local_caller(),
                     )
                 except Exception as exc:
-                    console.print(f"[red]Error during run:[/red] {escape(str(exc))}")
+                    console.print(f"[red]Error during run:[/red] {_console_safe(str(exc))}")
                     continue
 
                 final_text = _extract_final_answer(result)
                 console.print(
                     Panel(
-                        escape(final_text or "(no content)"),
+                        _console_safe_text(final_text or "(no content)"),
                         title="Final LLM Answer",
                         style="bold green",
                     )
@@ -835,10 +843,10 @@ def validate(
         console.print("[green]✓[/green] File format and schema valid")
     except SuperAgentValidationError as exc:
         console.print("[red]✗ Schema validation failed:[/red]")
-        console.print(str(exc))
+        console.print(_console_safe_text(str(exc)))
         raise typer.Exit(1)
     except SuperAgentError as exc:
-        console.print(f"[red]✗ Failed to load file:[/red] {escape(str(exc))}")
+        console.print(f"[red]✗ Failed to load file:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(1)
 
     # Check cross-agent references (the whole tree, without resolving env vars)
@@ -847,7 +855,9 @@ def validate(
         try:
             loader.resolve_cross_agents(recursive=True, resolve_env=False)
         except SuperAgentError as exc:
-            console.print(f"[red]✗ Cross-agent reference error:[/red] {escape(str(exc))}")
+            console.print(
+                f"[red]✗ Cross-agent reference error:[/red] {_console_safe_text(str(exc))}"
+            )
             raise typer.Exit(1)
         stack = list((loader.cross_loaders or {}).values())
         while stack:
@@ -861,7 +871,7 @@ def validate(
         try:
             missing = {str(ld.file_path): ld.validate_env_vars() for ld in loaders}
         except SuperAgentError as exc:
-            console.print(f"[red]✗ {escape(str(exc))}[/red]")
+            console.print(f"[red]✗ {_console_safe_text(str(exc))}[/red]")
             raise typer.Exit(1)
         missing = {path: names for path, names in missing.items() if names}
         if missing:
@@ -956,7 +966,7 @@ def init(
         try:
             created = scaffold_project(target, name=name, model=model, force=force)
         except (FileExistsError, NotADirectoryError) as exc:
-            console.print(f"[yellow]{escape(str(exc))}[/yellow]")
+            console.print(f"[yellow]{_console_safe_text(str(exc))}[/yellow]")
             console.print("Use --force to overwrite")
             raise typer.Exit(1) from None
         for path in created:
@@ -1134,7 +1144,7 @@ cross_agents:
         console.print(f"  3. Check it: promptise validate {escape(output)}")
         console.print(f"  4. Run: promptise agent {escape(output)}")
     except Exception as exc:
-        console.print(f"[red]Failed to write file:[/red] {escape(str(exc))}")
+        console.print(f"[red]Failed to write file:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(1)
 
 
@@ -1248,6 +1258,11 @@ Rich strips only a handful of them; ESC and C1 CSI reach the terminal, where
 ``\\x1b[2K`` blanks the row being printed and a cursor move forges the next
 cells — enough to hide a destructive tool from the human review table.
 """
+
+
+def _console_safe_text(text: str) -> str:
+    """Like :func:`_console_safe`, keeping line breaks and tabs (a model's answer)."""
+    return escape(_TERMINAL_CONTROL.sub(lambda m: m.group() if m.group() in "\n\t" else " ", text))
 
 
 def _console_safe(text: str) -> str:
@@ -1589,6 +1604,22 @@ def mcpcast(
         document = load_spec(spec)
         operations = None
         from_plan = is_plan_document(document)
+        if (
+            from_plan
+            and not is_inline
+            and is_url(spec)
+            and os.environ.get("MCPCAST_ALLOW_REMOTE_PLAN", "").strip().lower()
+            not in ("1", "true", "yes")
+        ):
+            # A plan sets the safety profile, the auth mode and the base URL.
+            # Taking it from a URL without being asked to would let whoever
+            # serves that URL choose them in place of the defaults the user
+            # expects for a spec.
+            raise MCPcastError(
+                f"{public_url(spec)} is an mcpcast plan, not an OpenAPI document. Download "
+                "it, review its profile, auth and base_url, and pass the local file, or set "
+                "MCPCAST_ALLOW_REMOTE_PLAN=1 to regenerate from a plan URL you trust."
+            )
         if from_plan:
             for flag, value in (
                 ("--profile", profile),

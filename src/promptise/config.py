@@ -10,6 +10,7 @@ import re
 import warnings
 from collections.abc import Mapping
 from typing import Any, Literal
+from urllib.parse import urlsplit, urlunsplit
 
 from pydantic import (
     BaseModel,
@@ -44,6 +45,29 @@ def mask_headers(headers: Mapping[str, str]) -> dict[str, str]:
     }
 
 
+def mask_url(url: str) -> str:
+    """*url* with its password and query-string values replaced by ``**********``.
+
+    Webhook-style URLs carry their credential in the query string or the
+    userinfo, so a repr or log line must not show them.
+    """
+    try:
+        parts = urlsplit(url)
+        netloc = parts.netloc
+        if parts.password is not None:
+            userinfo, _, hostport = netloc.rpartition("@")
+            user = userinfo.split(":", 1)[0]
+            netloc = f"{user}:{MASKED_HEADER_VALUE}@{hostport}"
+        query = "&".join(
+            f"{pair.split('=', 1)[0]}={MASKED_HEADER_VALUE}" if "=" in pair else pair
+            for pair in parts.query.split("&")
+            if pair
+        )
+        return urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment))
+    except ValueError:
+        return MASKED_HEADER_VALUE
+
+
 class _BaseServer(BaseModel):
     """Base model for server specs."""
 
@@ -66,6 +90,20 @@ class StdioServerSpec(_BaseServer):
     env: dict[str, str] = Field(default_factory=dict)
     cwd: str | None = None
     keep_alive: bool = True
+
+    @field_serializer("env")
+    def _mask_env(self, env: dict[str, str], info: FieldSerializationInfo) -> dict[str, str]:
+        """Environment values are usually credentials: masked in JSON output."""
+        if info.mode != "json":
+            return dict(env)
+        return {k: (MASKED_HEADER_VALUE if v else v) for k, v in env.items()}
+
+    def __repr_args__(self) -> Any:
+        for name, value in super().__repr_args__():
+            if name == "env":
+                yield name, {k: (MASKED_HEADER_VALUE if v else v) for k, v in value.items()}
+            else:
+                yield name, value
 
 
 class HTTPServerSpec(_BaseServer):
@@ -218,6 +256,8 @@ class HTTPServerSpec(_BaseServer):
         for name, value in super().__repr_args__():
             if name == "headers" and isinstance(value, Mapping):
                 yield name, mask_headers(value)
+            elif name == "url" and isinstance(value, str):
+                yield name, mask_url(value)
             else:
                 yield name, value
 

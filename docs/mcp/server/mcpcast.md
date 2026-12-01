@@ -522,6 +522,13 @@ again). Running against a *spec* into a directory that already
 holds an mcpcast project is refused unless you pass `--force`, so an edited
 plan is never silently replaced by a re-derived one.
 
+!!! note "A plan from a URL needs an opt-in"
+    A plan sets the safety profile, the auth mode and the base URL. A URL that
+    answers with a plan is refused unless `MCPCAST_ALLOW_REMOTE_PLAN=1` is set,
+    so a link you took for a spec cannot choose those settings for you.
+    Download the plan and pass the local file, or set the variable for a plan
+    URL you trust.
+
 Route order matters: dispatch takes the first route whose requirements are
 met, so a route that needs a *subset* of an earlier route's parameters must
 come first. The plan schema rejects an order in which a later route could

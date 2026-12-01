@@ -106,6 +106,11 @@ class _ForgottenSessionDeleteFilter(logging.Filter):
 logging.getLogger("mcp.client.streamable_http").addFilter(_ForgottenSessionDeleteFilter())
 
 
+#: Limits for one paginated ``*/list`` request (tools, resources, prompts).
+_MAX_LIST_PAGES = 1000
+_MAX_LIST_ITEMS = 100_000
+
+
 class MCPClientError(RuntimeError):
     """Raised when an MCP client operation fails."""
 
@@ -912,7 +917,11 @@ class MCPClient:
                 data = resp.json()
                 token = data.get("access_token")
                 if not token:
-                    raise MCPClientError(f"Token response missing 'access_token': {data}")
+                    # Field names only: the response can hold other tokens.
+                    fields = sorted(data) if isinstance(data, dict) else type(data).__name__
+                    raise MCPClientError(
+                        f"Token response missing 'access_token' (fields: {fields})"
+                    )
                 return token
         except httpx.HTTPError as exc:
             raise MCPClientError(f"Token request failed: {exc}") from exc
@@ -1663,13 +1672,23 @@ class MCPClient:
         """
         items: list[Any] = []
         cursor: str | None = None
+        seen: set[str] = set()
         try:
-            while True:
+            # Bounded: a server that always returns a next cursor would
+            # otherwise grow the list until the process runs out of memory.
+            for _ in range(_MAX_LIST_PAGES):
                 page = await self._with_session(_page_fetcher(method, cursor))
                 items.extend(mcp_field(page, field))
                 cursor = mcp_field(page, "next_cursor")
                 if not cursor:
                     return items
+                if cursor in seen or len(items) > _MAX_LIST_ITEMS:
+                    break
+                seen.add(cursor)
+            raise MCPClientError(
+                f"Server at {self._target} did not finish listing its {what}: more than "
+                f"{_MAX_LIST_ITEMS} items or {_MAX_LIST_PAGES} pages, or a repeated cursor"
+            )
         except MCPClientError:
             raise
         except Exception as exc:

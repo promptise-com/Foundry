@@ -187,10 +187,11 @@ def _find(words: tuple[str, ...], toks: list[str], *, exact: bool = False) -> st
 
 
 def _query_signal(op: Operation, toks: list[str]) -> str | None:
-    """A query verb that *leads* the operation: first token of the id or
-    summary, or the last path segment — never buried in prose."""
+    """A query verb that *leads* the operation: first token of the id, or the
+    last path segment — never the summary, which is free prose: a POST whose
+    summary starts "Lookup and close the account" is not a read."""
     leading: list[str] = []
-    for text in (op.operation_id, op.summary):
+    for text in (op.operation_id,):
         words = tokens(text)
         if words and words[0] in _HTTP_VERB_TOKENS:  # generated ids: post_search → search
             words = words[1:]

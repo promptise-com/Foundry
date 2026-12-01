@@ -83,7 +83,7 @@ prompt = await load_url(
 result = await prompt(text="quarterly figures...")
 ```
 
-`load_url()` is async. It refuses URLs whose host resolves to a private, loopback or link-local address (`PromptFileError`), uses a 30-second timeout, and wraps HTTP errors in `PromptFileError`. It needs `httpx`, which Promptise installs.
+`load_url()` is async. It refuses URLs whose host resolves to any non-public address (`PromptFileError`), does not follow redirects, reads at most 1 MB, uses a 30-second timeout, and wraps HTTP errors in `PromptFileError`. A file loaded from a URL gets no `${ENV_VAR}` expansion: it was written by another host and must not read this machine's environment. It needs `httpx`, which Promptise installs.
 
 ### Loading a Directory
 

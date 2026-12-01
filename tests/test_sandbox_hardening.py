@@ -10,6 +10,7 @@ code-action).
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import threading
 from types import SimpleNamespace
@@ -269,8 +270,36 @@ def _backend_with_container(container: Any, config: SandboxConfig | None = None)
     client = MagicMock()
     client.containers.get.return_value = container
     client.containers.create.return_value = container
+    _stream_through_exec_run(client, container)
     backend._docker_client = client
     return backend
+
+
+def _stream_through_exec_run(client: Any, container: Any) -> None:
+    """Answer the streaming exec API (user commands) with ``container.exec_run``.
+
+    The tests describe each exec with ``exec_run``; user commands go through
+    ``api.exec_create`` / ``exec_start(stream=True)`` / ``exec_inspect``.
+    """
+    results: dict[str, Any] = {}
+
+    def exec_create(container_id: str, cmd: list[str], **kwargs: Any) -> dict[str, str]:
+        exec_id = f"exec-{len(results)}"
+        results[exec_id] = (cmd, kwargs)
+        return {"Id": exec_id}
+
+    def exec_start(exec_id: str, stream: bool = False, demux: bool = False) -> Any:
+        cmd, kwargs = results[exec_id]
+        result = container.exec_run(cmd=cmd, demux=True, **kwargs)
+        results[exec_id] = result
+        yield result.output
+
+    def exec_inspect(exec_id: str) -> dict[str, Any]:
+        return {"ExitCode": results[exec_id].exit_code}
+
+    client.api.exec_create.side_effect = exec_create
+    client.api.exec_start.side_effect = exec_start
+    client.api.exec_inspect.side_effect = exec_inspect
 
 
 class TestRestrictedFailsClosed:
@@ -753,3 +782,70 @@ class TestContainerStartFailure:
         with pytest.raises(RuntimeError, match="port is already allocated"):
             await backend.create_container()
         assert "Failed to remove container c1" in caplog.text
+
+
+class TestOutputLimits:
+    """Host memory stays bounded whatever a sandboxed program prints (2026-12 review)."""
+
+    @staticmethod
+    def _streaming_backend(frames: Any, *, forever: bool = False) -> tuple[DockerBackend, Any]:
+        backend = DockerBackend(SandboxConfig())
+        client = MagicMock()
+        container = MagicMock(id="c1")
+        container.exec_run.return_value = _exec_result(0)  # the kill script
+        client.containers.get.return_value = container
+        client.api.exec_create.return_value = {"Id": "e1"}
+        client.api.exec_inspect.return_value = {"ExitCode": 0}
+
+        def exec_start(exec_id: str, stream: bool = False, demux: bool = False) -> Any:
+            if forever:
+                while True:
+                    yield (b"y\n" * 32768, None)
+                    threading.Event().wait(0.005)
+            yield from frames
+
+        client.api.exec_start.side_effect = exec_start
+        backend._docker_client = client
+        return backend, container
+
+    @pytest.mark.asyncio
+    async def test_output_is_cut_off_at_the_limit(self, monkeypatch):
+        from promptise.sandbox import backends
+
+        monkeypatch.setattr(backends, "MAX_OUTPUT_BYTES", 1000)
+        frames = [(b"x" * 400, b"e" * 10) for _ in range(10)]
+        backend, _container = self._streaming_backend(frames)
+        result = await backend.execute_command("c1", "yes", 5, "/workspace")
+        assert result.stdout.startswith("x" * 1000)
+        assert "[output cut off after 1,000 bytes]" in result.stdout
+        assert result.stderr == "e" * 100
+
+    @pytest.mark.asyncio
+    async def test_a_cancelled_call_kills_the_command(self):
+        backend, container = self._streaming_backend([], forever=True)
+        task = asyncio.create_task(backend.execute_command("c1", "yes", 300, "/workspace"))
+        await asyncio.sleep(0.3)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        kill_calls = [
+            c for c in container.exec_run.call_args_list if c.kwargs.get("user") == "root"
+        ]
+        assert kill_calls, "the kill script was not run"
+
+    @pytest.mark.asyncio
+    async def test_read_file_refuses_a_file_over_the_limit(self, monkeypatch):
+        from promptise.sandbox import backends
+
+        monkeypatch.setattr(backends, "MAX_FILE_BYTES", 100)
+        backend = DockerBackend(SandboxConfig())
+        seen: list[str] = []
+
+        async def execute_command(container_id, command, timeout, workdir):
+            seen.append(command)
+            return CommandResult(0, "z" * 101, "")
+
+        backend.execute_command = execute_command  # type: ignore[method-assign]
+        with pytest.raises(ValueError, match="larger than 100 bytes"):
+            await backend.read_file("c1", "/workspace/zero")
+        assert seen[0].startswith("head -c 101 -- ")

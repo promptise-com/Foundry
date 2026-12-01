@@ -316,6 +316,12 @@ class InMemoryConversationStore:
         """Return session metadata or ``None``."""
         async with self._lock:
             info = self._sessions.get(session_id)
+            if info is not None and self._is_session_expired(info):
+                # Gone, like load_messages treats it: otherwise the caller sees
+                # an existing session, and the next save recreates it unowned.
+                del self._sessions[session_id]
+                self._messages.pop(session_id, None)
+                info = None
             return (
                 SessionInfo(
                     session_id=info.session_id,
@@ -325,6 +331,7 @@ class InMemoryConversationStore:
                     created_at=info.created_at,
                     updated_at=info.updated_at,
                     metadata=dict(info.metadata),
+                    expires_at=info.expires_at,
                 )
                 if info
                 else None
@@ -1082,7 +1089,9 @@ class RedisConversationStore:
         return f"{self._prefix}messages:{session_id}"
 
     def _index_key(self, user_id: str | None = None) -> str:
-        if user_id:
+        # Only None means "every session": an empty user id is a user with no
+        # sessions, as in the SQL stores, not everyone.
+        if user_id is not None:
             return f"{self._prefix}user_sessions:{user_id}"
         return f"{self._prefix}all_sessions"
 
@@ -1263,6 +1272,10 @@ class RedisConversationStore:
 
         old_user_id = await r.hget(sess_key, "user_id")
 
+        if user_id == "":
+            # Stored as "", which reads back as "no owner": anyone could then
+            # open the session.
+            raise ValueError("user_id must not be empty; pass None to clear the owner")
         if user_id is not ...:
             updates["user_id"] = user_id or ""
         if title is not ...:

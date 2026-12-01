@@ -44,7 +44,7 @@ class FileJournal:
 
     def __init__(self, base_path: str = ".promptise/journal") -> None:
         self._base_path = Path(base_path)
-        self._base_path.mkdir(parents=True, exist_ok=True)
+        self._base_path.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     @staticmethod
     def _sanitize_id(process_id: str) -> str:
@@ -73,7 +73,9 @@ class FileJournal:
         path = self._journal_path(entry.process_id)
         try:
             line = json.dumps(entry.to_dict(), default=str)
-            with path.open("a", encoding="utf-8") as f:
+            # Owner-only: the journal holds tool results and the conversation.
+            fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(line + "\n")
         except OSError as exc:
             raise JournalError(f"Failed to write journal entry: {exc}") from exc

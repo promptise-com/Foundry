@@ -480,6 +480,11 @@ class MCPQueue:
             on its own (its ``CancellationToken`` is set immediately)
             before its task is cancelled.  Default ``0``: the task is
             cancelled right away.
+        max_pending: Most jobs that may wait at once; another submission
+            gets a retryable ``QUEUE_FULL`` error.  ``0`` means no limit.
+        max_pending_per_client: Most waiting jobs one owner (client and
+            tenant) may have; ``0`` means no limit.  Keeps one caller from
+            filling the queue for everyone.
 
     Example::
 
@@ -507,8 +512,12 @@ class MCPQueue:
         auth: bool = False,
         admin_role: str | None = "admin",
         cancel_grace_period: float = 0.0,
+        max_pending: int = 10_000,
+        max_pending_per_client: int = 1_000,
     ) -> None:
         self._backend = backend or InMemoryQueueBackend()
+        self._max_pending = max_pending
+        self._max_pending_per_client = max_pending_per_client
         self._max_workers = max_workers
         self._default_timeout = default_timeout
         self._result_ttl = result_ttl
@@ -823,6 +832,7 @@ class MCPQueue:
             )
 
         self._validate_args(job_def, args)
+        await self._check_capacity(caller)
 
         job = Job(
             id=secrets.token_hex(8),
@@ -1263,11 +1273,38 @@ class MCPQueue:
         except asyncio.CancelledError:
             pass
 
+    async def _check_capacity(self, caller: QueueCaller | None) -> None:
+        """Refuse a submission that would exceed ``max_pending`` or the caller's share."""
+        if not self._max_pending and not self._max_pending_per_client:
+            return
+        pending = await self._backend.count(JobStatus.PENDING)
+        if self._max_pending and pending >= self._max_pending:
+            raise ToolError(
+                "The job queue is full",
+                code="QUEUE_FULL",
+                retryable=True,
+                suggestion="Try again once some jobs have finished.",
+            )
+        if self._max_pending_per_client and pending >= self._max_pending_per_client:
+            owner = (caller.client_id, caller.tenant_id) if caller else (None, None)
+            jobs = await self._backend.list_jobs(status=JobStatus.PENDING, limit=pending)
+            mine = sum(1 for j in jobs if (j.owner_client_id, j.owner_tenant_id) == owner)
+            if mine >= self._max_pending_per_client:
+                raise ToolError(
+                    f"You have {mine} jobs waiting; that is the most one caller may have",
+                    code="QUEUE_FULL",
+                    retryable=True,
+                    suggestion="Wait for some of your jobs to finish, or cancel them.",
+                )
+
     async def _cleanup_expired(self) -> None:
         """Remove terminal jobs older than result_ttl."""
         now = time.monotonic()
         for status in _TERMINAL:
-            jobs = await self._backend.list_jobs(status=status, limit=1000)
+            # Every job of the status: listing only the newest 1000 would
+            # never reach the old ones once more than that finish per TTL.
+            total = await self._backend.count(status)
+            jobs = await self._backend.list_jobs(status=status, limit=max(total, 1))
             for job in jobs:
                 if job.completed_at and (now - job.completed_at) > self._result_ttl:
                     await self._backend.remove(job.id)

@@ -36,6 +36,7 @@ import inspect
 import json
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -125,8 +126,39 @@ STATE_COLORS: dict[str, str] = {
 # ------------------------------------------------------------------
 
 
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def _clean(value: Any) -> Any:
+    """*value* with terminal control characters replaced in every string in it.
+
+    What the dashboard shows comes from agents: state they wrote, tool names,
+    errors, log lines. An escape sequence in it could clear the operator's
+    screen, move the cursor to rewrite other rows, or set the clipboard.
+    """
+    if isinstance(value, str):
+        return _CONTROL_CHARS.sub("?", value) if _CONTROL_CHARS.search(value) else value
+    if isinstance(value, dict):
+        return {_clean(k): _clean(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clean(v) for v in value]
+    if isinstance(value, tuple):
+        return tuple(_clean(v) for v in value)
+    return value
+
+
+class _Cleaned:
+    """Dataclass mixin: control characters are removed from the fields on creation."""
+
+    def __post_init__(self) -> None:
+        for name, value in list(vars(self).items()):
+            cleaned = _clean(value)
+            if cleaned is not value:
+                setattr(self, name, cleaned)
+
+
 @dataclass
-class InvocationLog:
+class InvocationLog(_Cleaned):
     """Record of a single agent invocation."""
 
     timestamp: float
@@ -139,7 +171,7 @@ class InvocationLog:
 
 
 @dataclass
-class EventLog:
+class EventLog(_Cleaned):
     """Record of a trigger event received."""
 
     timestamp: float
@@ -151,7 +183,7 @@ class EventLog:
 
 
 @dataclass
-class CommandResult:
+class CommandResult(_Cleaned):
     """Record of a command executed via the dashboard."""
 
     timestamp: float
@@ -161,7 +193,7 @@ class CommandResult:
 
 
 @dataclass
-class TriggerInfo:
+class TriggerInfo(_Cleaned):
     """Snapshot of a trigger's configuration and status."""
 
     process_name: str
@@ -173,7 +205,7 @@ class TriggerInfo:
 
 
 @dataclass
-class ProcessSnapshot:
+class ProcessSnapshot(_Cleaned):
     """Snapshot of a process's status for the dashboard."""
 
     name: str
@@ -190,7 +222,7 @@ class ProcessSnapshot:
 
 
 @dataclass
-class ContextSnapshot:
+class ContextSnapshot(_Cleaned):
     """Snapshot of a process's AgentContext state."""
 
     process_name: str
@@ -262,7 +294,7 @@ class RuntimeDashboardState:
 
     def record_journal(self, entry: dict[str, Any]) -> None:
         """Record a journal entry."""
-        self.journal_entries.append(entry)
+        self.journal_entries.append(_clean(entry))
 
 
 # ------------------------------------------------------------------
@@ -1426,7 +1458,7 @@ class RuntimeDashboard:
             state_table.add_column("Writes", justify="right", width=8)
 
             for key, value in sorted(ctx.state.items()):
-                val_str = str(value)
+                val_str = _clean(str(value))
                 if len(val_str) > 50:
                     val_str = val_str[:47] + "..."
 
@@ -1438,7 +1470,8 @@ class RuntimeDashboard:
                 write_count = ctx.history_counts.get(key, 0)
 
                 state_table.add_row(
-                    key,
+                    # Text, not a str: a str cell is parsed as Rich markup.
+                    Text(_clean(str(key))),
                     Text(val_str, style="dim"),
                     writable_text,
                     str(write_count),
@@ -1470,7 +1503,7 @@ class RuntimeDashboard:
             panels.append(
                 Panel(
                     proc_body,
-                    title=f"[dim]{name}[/]",
+                    title=Text(_clean(str(name)), style="dim"),
                     border_style=BORDER,
                     padding=(0, 1),
                 )
@@ -1502,7 +1535,7 @@ class RuntimeDashboard:
             ts = datetime.datetime.fromtimestamp(rec.created).strftime("%H:%M:%S.%f")[:-3]
             level = rec.levelname
             name = rec.name
-            msg = rec.getMessage()
+            msg = _clean(rec.getMessage())
 
             if len(name) > 28:
                 name = name[:25] + "..."

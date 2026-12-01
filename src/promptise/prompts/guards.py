@@ -74,6 +74,40 @@ class GuardError(Exception):
 # ---------------------------------------------------------------------------
 
 
+def _text_of(output: Any) -> str:
+    """The text a guard checks: *output* itself, or every string inside a structured result.
+
+    Guards run on the parsed result, so a prompt that returns a Pydantic
+    model, a dict or a list (and a chat message whose content is a list of
+    blocks) would otherwise never be checked.
+    """
+    if isinstance(output, str):
+        return output
+    parts: list[str] = []
+
+    def walk(value: Any, depth: int = 0) -> None:
+        if depth > 32:
+            return
+        if isinstance(value, str):
+            parts.append(value)
+        elif isinstance(value, dict):
+            for item in value.values():
+                walk(item, depth + 1)
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            for item in value:
+                walk(item, depth + 1)
+        elif hasattr(value, "model_dump"):
+            try:
+                walk(value.model_dump(), depth + 1)
+            except Exception:
+                parts.append(str(value))
+        elif value is not None and not isinstance(value, (bool, int, float)):
+            parts.append(str(value))
+
+    walk(output)
+    return "\n".join(parts)
+
+
 class ContentFilterGuard:
     """Block or require specific words in input/output.
 
@@ -101,9 +135,9 @@ class ContentFilterGuard:
         return input_text
 
     async def check_output(self, output: Any) -> Any:
-        if not isinstance(output, str):
-            return output
-        lower = output.lower()
+        # A structured result (a Pydantic model, dict, list, content blocks)
+        # is checked through the text it holds, then returned as it came.
+        lower = _text_of(output).lower()
         for word in self._blocked:
             if word in lower:
                 raise GuardError(
@@ -159,9 +193,8 @@ class LengthGuard:
         return input_text
 
     async def check_output(self, output: Any) -> Any:
-        if not isinstance(output, str):
-            return output
-        length = len(output)
+        # For a structured result, the length of the text it holds.
+        length = len(_text_of(output))
         if self._min is not None and length < self._min:
             raise GuardError(
                 f"Output too short: {length} chars (min {self._min})",

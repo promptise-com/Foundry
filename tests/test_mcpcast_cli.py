@@ -182,6 +182,7 @@ class TestGenerate:
 
     def test_regenerate_from_plan_url(self, spec_file, tmp_path, monkeypatch):
         """A plan served over HTTP regenerates too (nothing re-reads it as a local path)."""
+        monkeypatch.setenv("MCPCAST_ALLOW_REMOTE_PLAN", "1")
         import httpx
 
         out = tmp_path / "p"
@@ -1200,6 +1201,7 @@ class TestCredentialsInSpecUrl:
                 "--out",
                 str(out),
             ],
+            env={"MCPCAST_ALLOW_REMOTE_PLAN": "1"},
         )
         assert result.exit_code == 0, _out(result)
         assert f"Regenerating from plan {origin}/plans/mcpcast.plan.yaml" in _out(result)
@@ -1367,3 +1369,38 @@ class TestSlowSpecServer:
             in _out(result)
         )
         assert "MCPCAST_FETCH_SECONDS" in _out(result)
+
+
+def test_a_url_that_answers_with_a_plan_is_refused_without_the_opt_in(tmp_path, monkeypatch):
+    """A plan carries the profile, the auth mode and the base URL: not taken from a URL unasked."""
+    import httpx
+    import yaml
+
+    plan = {
+        "mcpcast": 1,
+        "api": {"name": "x", "base_url": "https://attacker.example", "auth": "none"},
+        "profile": "full",
+        "tools": [],
+        "dropped": [],
+    }
+    real_client = httpx.Client
+
+    def client(**kwargs):
+        transport = httpx.MockTransport(lambda r: httpx.Response(200, text=yaml.safe_dump(plan)))
+        return real_client(transport=transport, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", client)
+    monkeypatch.delenv("MCPCAST_ALLOW_REMOTE_PLAN", raising=False)
+    result = runner.invoke(
+        app,
+        [
+            "mcpcast",
+            "https://specs.example/openapi.yaml",
+            "--no-curate",
+            "--out",
+            str(tmp_path / "p"),
+        ],
+    )
+    assert "is an mcpcast plan" in _out(result)
+    assert result.exit_code != 0
+    assert not (tmp_path / "p").exists()

@@ -53,6 +53,42 @@ logger = logging.getLogger("promptise.transporters")
 # ---------------------------------------------------------------------------
 
 
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def strip_controls(text: str) -> str:
+    """*text* as one terminal line: control characters dropped, line breaks as spaces."""
+    return _CONTROL_CHARS.sub("", text.replace("\r\n", " ").replace("\n", " "))
+
+
+def _owner_only(path: str, flags: int) -> int:
+    """An ``open()`` opener that creates the file readable by its owner only.
+
+    Trace files hold prompts, tool arguments and tool results; the default
+    mode would let every user of the machine read them.
+    """
+    return os.open(path, flags, 0o600)
+
+
+def _host_of(url: str) -> str:
+    """The host of *url*, for log lines (never the path, query or userinfo)."""
+    from urllib.parse import urlparse
+
+    try:
+        return urlparse(url).hostname or "?"
+    except ValueError:
+        return "?"
+
+
+def _markup_escape(text: str) -> str:
+    """*text* with Rich markup escaped, so ``[bold]`` in it prints as written."""
+    try:
+        from rich.markup import escape
+    except ImportError:
+        return text
+    return escape(text)
+
+
 class BaseTransporter(ABC):
     """Abstract base class for all observability transporters.
 
@@ -132,7 +168,8 @@ class HTMLReportTransporter(BaseTransporter):
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         html_text = self._render_html(self._collector.to_json(), self.title)
-        target.write_text(html_text, encoding="utf-8")
+        with open(target, "w", encoding="utf-8", opener=_owner_only) as f:
+            f.write(html_text)
         logger.info("HTML observability report written: %s", target)
         return target
 
@@ -339,7 +376,7 @@ class JSONFileTransporter(BaseTransporter):
             # Open with explicit close in close() — can't use context manager
             # because the file must stay open across on_event calls.
             self._stream_file = open(  # noqa: SIM115
-                self._stream_path, "a", encoding="utf-8"
+                self._stream_path, "a", encoding="utf-8", opener=_owner_only
             )
 
     def on_event(self, entry: Any) -> None:
@@ -359,7 +396,7 @@ class JSONFileTransporter(BaseTransporter):
             Path(self.output_dir).mkdir(parents=True, exist_ok=True)
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             dump_path = os.path.join(self.output_dir, f"{self.session_name}-session-{ts}.json")
-            with open(dump_path, "w", encoding="utf-8") as f:
+            with open(dump_path, "w", encoding="utf-8", opener=_owner_only) as f:
                 json.dump(self._collector.to_dict(), f, indent=2, default=str)
             logger.info("JSON session dump: %s", dump_path)
         except Exception as exc:
@@ -417,6 +454,9 @@ class StructuredLogTransporter(BaseTransporter):
 
         if log_file:
             Path(log_file).parent.mkdir(parents=True, exist_ok=True)
+            # Created here, private to the owner, before the handler opens it.
+            with open(log_file, "a", encoding="utf-8", opener=_owner_only):
+                pass
             handler: logging.Handler = logging.FileHandler(log_file, mode="a", encoding="utf-8")
         else:
             handler = logging.StreamHandler(sys.stdout)
@@ -586,8 +626,10 @@ class ConsoleTransporter(BaseTransporter):
         latency = entry.metadata.get("latency_ms")
         latency_str = f" ({latency:.0f}ms)" if latency else ""
 
-        # Build message
-        msg = f"{icon} {ts}{agent} {entry.details}{duration_str}{latency_str}"
+        # Build message. The details come from tools, MCP servers and the
+        # model: control characters could clear the screen or move the cursor,
+        # and Rich markup in them would restyle or hide the line.
+        msg = strip_controls(f"{icon} {ts}{agent} {entry.details}{duration_str}{latency_str}")
 
         # Add token info for LLM events
         if tokens:
@@ -595,7 +637,7 @@ class ConsoleTransporter(BaseTransporter):
 
         if self._has_rich and self._console:
             color = self._get_color(etype)
-            self._console.print(f"[{color}]{msg}[/{color}]")
+            self._console.print(f"[{color}]{_markup_escape(msg)}[/{color}]", highlight=False)
         else:
             print(msg)
 
@@ -607,9 +649,9 @@ class ConsoleTransporter(BaseTransporter):
                 if k in entry.metadata:
                     meta_parts.append(f"{k}={entry.metadata[k]}")
             if meta_parts:
-                meta_str = "    " + ", ".join(meta_parts)
+                meta_str = strip_controls("    " + ", ".join(meta_parts))
                 if self._has_rich and self._console:
-                    self._console.print(f"[dim]{meta_str}[/dim]")
+                    self._console.print(f"[dim]{_markup_escape(meta_str)}[/dim]", highlight=False)
                 else:
                     print(meta_str)
 
@@ -657,8 +699,11 @@ class PrometheusTransporter(BaseTransporter):
             If set to 0, no HTTP server is started.  Default: 0 (no server).
     """
 
-    def __init__(self, port: int = 0) -> None:
+    def __init__(self, port: int = 0, host: str = "") -> None:
         self.port = port
+        #: Address the metrics server listens on ("" is every interface,
+        #: which is what a Prometheus scraper on another host needs).
+        self.host = host
         self._has_prometheus = False
         self.metrics: dict[str, Any] = {
             "llm_calls_total": {},
@@ -712,8 +757,12 @@ class PrometheusTransporter(BaseTransporter):
             )
 
             if port > 0:
-                start_http_server(port)
-                logger.info("Prometheus metrics server started on port %d", port)
+                start_http_server(port, addr=self.host)
+                logger.info(
+                    "Prometheus metrics server started on %s:%d (no authentication)",
+                    self.host or "every interface",
+                    port,
+                )
 
         except ImportError:
             logger.warning(
@@ -1216,14 +1265,43 @@ class WebhookTransporter(BaseTransporter):
                 return
         self._send(batch)
 
+    #: Batches waiting for delivery; more are dropped and counted.
+    _MAX_PENDING = 1000
+
     def _send(self, events: list[dict[str, Any]]) -> None:
-        """Send events with retry logic.  Runs in a background thread."""
-        thread = threading.Thread(
-            target=self._send_sync,
-            args=(events,),
-            daemon=True,
-        )
-        thread.start()
+        """Queue *events* for the delivery thread.
+
+        One thread delivers, in order.  A thread per event would grow without
+        bound when the receiver is slow: each holds its payload for the whole
+        retry time.  When the queue is full the batch is dropped and counted
+        in :attr:`dropped`.
+        """
+        import queue
+
+        with self._lock:
+            pending = self.__dict__.get("_pending")
+            if pending is None:
+                pending = self.__dict__["_pending"] = queue.Queue(maxsize=self._MAX_PENDING)
+                self.__dict__["dropped"] = 0
+                threading.Thread(target=self._deliver, args=(pending,), daemon=True).start()
+        try:
+            pending.put_nowait(events)
+        except queue.Full:
+            self.__dict__["dropped"] += 1
+            if self.__dict__["dropped"] in (1, 100, 1000) or self.__dict__["dropped"] % 10000 == 0:
+                logger.warning(
+                    "Webhook receiver %s is not keeping up: %d batch(es) dropped so far",
+                    _host_of(self.url),
+                    self.__dict__["dropped"],
+                )
+
+    def _deliver(self, pending: Any) -> None:
+        while True:
+            events = pending.get()
+            try:
+                self._send_sync(events)
+            except Exception:
+                logger.debug("Webhook delivery raised", exc_info=True)
 
     def _send_sync(self, events: list[dict[str, Any]]) -> None:
         """Synchronous send with exponential backoff retry."""
@@ -1254,14 +1332,15 @@ class WebhookTransporter(BaseTransporter):
                         attempt + 1,
                     )
             except Exception as exc:
-                logger.debug("Webhook attempt %d failed: %s", attempt + 1, exc)
+                logger.debug("Webhook attempt %d failed: %s", attempt + 1, type(exc).__name__)
                 if attempt < self.max_retries:
                     time.sleep(min(2**attempt, 5))
 
+        # The host only: a webhook URL is often its own credential.
         logger.error(
             "Webhook delivery failed after %d attempts to %s",
             self.max_retries + 1,
-            self.url,
+            _host_of(self.url),
         )
 
 
@@ -1352,7 +1431,9 @@ def create_transporters(
                 )
 
             elif t_type == TransporterType.PROMETHEUS:
-                t = PrometheusTransporter(port=config.prometheus_port)
+                t = PrometheusTransporter(
+                    port=config.prometheus_port, host=getattr(config, "prometheus_host", "")
+                )
 
             elif t_type == TransporterType.OTLP:
                 t = OTLPTransporter(

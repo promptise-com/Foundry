@@ -212,10 +212,14 @@ class ProjectManifest(_Section):
     def to_public_dict(self) -> dict[str, Any]:
         """The manifest as a dict for display, with nothing secret in it.
 
-        The manifest itself holds no secrets (tokens are read from the
-        environment), so this is the validated content plus the path and root.
+        The validated content plus the path and root, with the values of
+        ``[env] vars`` replaced by ``***``.
         """
         data = self.model_dump(mode="json")
+        # [env] vars may hold a connection string or a key: names only.
+        env = data.get("env")
+        if isinstance(env, dict) and isinstance(env.get("vars"), dict):
+            env["vars"] = dict.fromkeys(env["vars"], "***")
         data["path"] = str(self.path) if self.path else None
         data["root"] = str(self.root)
         return data

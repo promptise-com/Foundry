@@ -441,8 +441,10 @@ class WebhookApprovalHandler:
                             if not self._decided.claim(request.request_id, ttl=request.timeout):
                                 _log_replay("WebhookApprovalHandler", request.request_id)
                                 raise ApprovalReplayError(request.request_id)
+                            # Only JSON true approves: "false", "no" or
+                            # "denied" as strings are truthy in Python.
                             return ApprovalDecision(
-                                approved=data["approved"],
+                                approved=data["approved"] is True,
                                 modified_arguments=data.get("modified_arguments"),
                                 reviewer_id=data.get("reviewer_id"),
                                 reason=data.get("reason"),
@@ -1250,7 +1252,9 @@ class _ApprovalToolWrapper(WrappingTool):
             decision = await self._ask(request, deny_key, invocation)
         await policy.record_decision(request, decision)
 
-        if not decision.approved:
+        # ``is not True``: a handler that answers with a string or a number
+        # has not approved, whatever its truth value.
+        if decision.approved is not True:
             reason = decision.reason or "Action denied by reviewer."
             logger.info(
                 "Approval: DENIED %s (request_id=%s, decided_by=%s): %s",
@@ -1868,7 +1872,7 @@ def approval_elicitation_callback(
             )
             return decline
 
-        if not isinstance(decision, ApprovalDecision) or not decision.approved:
+        if not isinstance(decision, ApprovalDecision) or decision.approved is not True:
             reason = getattr(decision, "reason", None) or "denied by reviewer"
             await _record(
                 decision

@@ -1542,8 +1542,18 @@ class MCPServer:
                 all_mw.extend(_tdef.router_middleware)
             _compiled_chains[_tdef.name] = compile_middleware_chain(all_mw)
 
-        # Pre-compiled chain for tools registered after build (fallback)
-        _default_chain = compile_middleware_chain(list(middlewares))
+        def late_chain(tdef: Any) -> list[Any]:
+            """The middleware for a tool registered after build."""
+            if getattr(tdef, "max_concurrent", None):
+                from ._concurrency import PerToolConcurrencyLimiter, insert_per_tool_limiter
+
+                insert_per_tool_limiter(middlewares, PerToolConcurrencyLimiter())
+            if getattr(tdef, "rate_limit", None):
+                from ._rate_limit import DeclaredRateLimitMiddleware
+
+                if not any(isinstance(m, DeclaredRateLimitMiddleware) for m in middlewares):
+                    middlewares.append(DeclaredRateLimitMiddleware())
+            return [*middlewares, *(tdef.router_middleware or [])]
 
         note_session = self._note_session
         listed_tools = self._listed_tools
@@ -1774,15 +1784,15 @@ class MCPServer:
                 # Wrap handler with guard checks (guards run after
                 # middleware so auth middleware can populate roles first)
                 effective_handler = handler
-                if tdef.guards:
-                    from ._testing import check_guards
+                if tdef.guards or tdef.auth:
+                    from ._testing import check_access
 
-                    _guards = tdef.guards
+                    _tdef = tdef
                     _ctx = ctx
                     _real = handler
 
                     async def _guarded(**kw: Any) -> Any:
-                        await check_guards(_guards, _ctx)
+                        await check_access(_tdef, _ctx)
                         r = _real(**kw)
                         if asyncio.iscoroutine(r):
                             r = await r
@@ -1797,7 +1807,12 @@ class MCPServer:
 
                 # Use pre-compiled middleware chain (avoids per-request
                 # closure construction)
-                chain_fn = _compiled_chains.get(name, _default_chain)
+                chain_fn = _compiled_chains.get(name)
+                if chain_fn is None:
+                    # Registered while serving: compile its chain now, with its
+                    # router's middleware and its declared limits, like the
+                    # tools that were there at build.
+                    chain_fn = _compiled_chains[name] = compile_middleware_chain(late_chain(tdef))
                 cancel_token = ctx.state.get("_cancellation_token")
                 if cancel_token is None:
                     result = await chain_fn(ctx, effective_handler, arguments)

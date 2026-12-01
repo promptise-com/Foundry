@@ -175,7 +175,7 @@ graph TD
 
 1. **Tool loop**: If tools were called, re-enter the same node so the LLM sees tool results
 2. **NodeResult.next_node**: If the node explicitly set the next node in its execute() method (`ValidateNode`'s pass/fail, `PlanNode`'s re-plan)
-3. **LLM routing**: If output contains `route`, `_next`, `next_step`, or `goto` naming one of the node's transition keys (follows that transition) or a node in the graph
+3. **LLM routing**: If output contains `route`, `_next`, `next_step`, or `goto` naming one of the node's transition keys (follows that transition) or a node in the graph. In a graph that has a `HumanNode` or `GuardNode`, the model can only name one of the node's declared successors (its edges, transitions and `default_next`), so model output cannot route around an approval or a guard. The same holds for the `skip_to` graph action
 4. **Graph edges**: Conditional edges checked in priority order (highest first)
 5. **Node transitions**: For a dict output, the first `transitions` key whose value in the output is `True`, equals the key, or is any non-empty string
 6. **default_next**: Fallback node from the node's configuration
