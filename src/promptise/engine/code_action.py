@@ -326,8 +326,16 @@ async def write_text(session: Any, path: str, content: str) -> None:
         raise RuntimeError(f"sandbox write failed ({path}): {str(exc)[:200]}") from exc
 
 
-async def _read_text(session: Any, path: str) -> str | None:
-    res = await session.execute(f"cat {shlex.quote(path)}")
+#: Largest tool request a code-action program may write, in bytes.
+_MAX_REQUEST_BYTES = 1024 * 1024
+
+
+async def _read_text(session: Any, path: str, limit: int | None = None) -> str | None:
+    """A file's text; with *limit*, at most that many bytes plus one (to tell "too long")."""
+    command = (
+        f"cat {shlex.quote(path)}" if limit is None else f"head -c {limit + 1} {shlex.quote(path)}"
+    )
+    res = await session.execute(command)
     return res.stdout if res.success else None
 
 
@@ -623,15 +631,17 @@ class CodeActionNode(BaseNode):
                 if rid in served:
                     continue
                 served.add(rid)
-                raw = await _read_text(session, f"{_RPC_DIR}/{fn}")
+                # The program writes these files, so their size and shape are
+                # not trusted: read a bounded amount, and answer anything that
+                # does not parse as an unknown-tool call (once: no re-reading).
+                raw = await _read_text(session, f"{_RPC_DIR}/{fn}", limit=_MAX_REQUEST_BYTES)
                 if raw is None:
                     served.discard(rid)
                     continue
                 try:
-                    req = json.loads(raw)
-                except json.JSONDecodeError:
-                    served.discard(rid)
-                    continue
+                    req = json.loads(raw) if len(raw) <= _MAX_REQUEST_BYTES else {}
+                except (ValueError, RecursionError):
+                    req = {}
                 # The program writes these files: anything malformed is an
                 # unknown-tool call, not a crash of the bridge.
                 if not isinstance(req, dict):

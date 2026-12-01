@@ -58,6 +58,28 @@ from .state import ExecutionReport, GraphMutation, GraphState, NodeEvent, NodeFl
 logger = logging.getLogger("promptise.engine")
 
 
+def _model_may_jump_to(graph: PromptGraph, node: BaseNode, target: str) -> bool:
+    """Whether model output may send the run from *node* straight to *target*.
+
+    Any node of the graph (or ``"__end__"``), as documented, unless the graph
+    has a ``HumanNode`` or ``GuardNode``. Those are checks the graph's author
+    put on the path, and model output (which a tool result or a web page can
+    steer) must not route around them: in such a graph the model can only
+    pick among the node's declared successors.
+    """
+    if target != "__end__" and not graph.has_node(target):
+        return False
+    from .nodes import GuardNode, HumanNode
+
+    if not any(isinstance(n, (GuardNode, HumanNode)) for n in graph.nodes.values()):
+        return True
+    declared = {e.to_node for e in graph.get_edges_from(node.name)}
+    declared.update(node.transitions.values())
+    if node.default_next:
+        declared.add(node.default_next)
+    return target in declared or (target == "__end__" and not declared)
+
+
 class GraphExecutionError(RuntimeError):
     """A graph run ended on a node failure the graph did not recover from.
 
@@ -410,6 +432,7 @@ class PromptGraphEngine:
         config["_engine_model"] = self.model
         config["_max_iterations"] = self.max_iterations
         config["_engine_hooks"] = self.hooks
+        config["_allow_self_modification"] = self.allow_self_modification
         if self.compaction is not None and "_engine_compaction" not in config:
             config["_engine_compaction"] = self.compaction
         if self.tool_summary is not None and "_engine_tool_summary" not in config:
@@ -903,7 +926,7 @@ class PromptGraphEngine:
                     if target in node.transitions:
                         result.transition_reason = f"LLM routed via output.{route_key}={target!r}"
                         return node.transitions[target]
-                    if target == "__end__" or graph.has_node(target):
+                    if _model_may_jump_to(graph, node, target):
                         result.transition_reason = f"LLM routed via output.{route_key}={target!r}"
                         return target
 
@@ -1045,10 +1068,10 @@ class PromptGraphEngine:
 
         if action == "skip_to" and output.get("_target"):
             target = output["_target"]
-            if graph.has_node(target) or target == "__end__":
+            if isinstance(target, str) and _model_may_jump_to(graph, node, target):
                 logger.info("LLM skipped to node %r", target)
                 return True, str(target)
-            logger.warning("LLM tried to skip to unknown node %r", target)
+            logger.warning("LLM tried to skip to node %r, which it may not jump to", target)
             return False, None
 
         if action == "add_edge":

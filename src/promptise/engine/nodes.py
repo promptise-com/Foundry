@@ -2639,10 +2639,14 @@ class SubgraphNode(BaseNode):
             result.error = "No _engine_model in config"
             result.duration_ms = (time.perf_counter() - start) * 1000
             return result
+        # The parent engine's hooks and settings govern the subgraph too: a
+        # pre_tool gate or a budget hook must not stop at the subgraph's edge.
         engine = PromptGraphEngine(
             graph=self.subgraph,
             model=model,
             max_iterations=config.get("_max_iterations", 25),
+            hooks=list(config.get("_engine_hooks") or []),
+            allow_self_modification=bool(config.get("_allow_self_modification", True)),
         )
 
         if self.inherit_state:

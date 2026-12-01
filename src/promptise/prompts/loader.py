@@ -759,6 +759,10 @@ def load_prompt(
     return result
 
 
+#: Largest prompt file load_url reads.
+_MAX_PROMPT_FILE_BYTES = 1024 * 1024
+
+
 async def load_url(
     url: str,
     *,
@@ -790,32 +794,43 @@ async def load_url(
             "httpx is required for load_url(). Install it with: pip install httpx"
         ) from exc
 
-    # SSRF protection: reject private/internal URLs
-    import asyncio
-    import ipaddress
-    import socket
-    from urllib.parse import urlparse
+    # SSRF protection: the host is resolved once, refused unless every address
+    # is public, and the request goes to the address that was checked (no
+    # second DNS lookup, no redirects).
+    from .._outbound import BlockedTarget, pin_target
 
-    parsed = urlparse(url)
-    hostname = parsed.hostname or ""
     try:
-        loop = asyncio.get_running_loop()
-        addr_info = await loop.run_in_executor(None, socket.getaddrinfo, hostname, None)
-        for _, _, _, _, sockaddr in addr_info:
-            ip = ipaddress.ip_address(sockaddr[0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local:
-                raise PromptFileError(
-                    f"URL {url!r} resolves to private/internal address {ip}. "
-                    "Refusing to fetch for security reasons."
-                )
-    except socket.gaierror as exc:
+        target = await pin_target(url)
+    except BlockedTarget as exc:
+        raise PromptFileError(
+            f"URL {url!r} resolves to a private or internal address. "
+            "Refusing to fetch for security reasons."
+        ) from exc
+    except OSError as exc:
         raise PromptFileError(f"Cannot resolve hostname for {url!r}: {exc}") from exc
 
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.get(url)
+        async with (
+            httpx.AsyncClient(timeout=30.0, follow_redirects=False) as client,
+            client.stream(
+                "GET",
+                target.url,
+                headers={**target.headers, "Accept-Encoding": "gzip, deflate"},
+                extensions=target.extensions,
+            ) as resp,
+        ):
             resp.raise_for_status()
-            text = resp.text
+            coding = (resp.headers.get("content-encoding") or "").strip().lower()
+            if coding not in ("", "identity", "gzip", "x-gzip", "deflate"):
+                raise PromptFileError(f"unsupported Content-Encoding {coding!r}")
+            chunks: list[bytes] = []
+            received = 0
+            async for chunk in resp.aiter_bytes():
+                received += len(chunk)
+                if received > _MAX_PROMPT_FILE_BYTES:
+                    raise PromptFileError(f"larger than {_MAX_PROMPT_FILE_BYTES} bytes")
+                chunks.append(chunk)
+            text = b"".join(chunks).decode(resp.encoding or "utf-8", errors="replace")
     except Exception as exc:
         raise PromptFileError(f"Failed to fetch {url}: {exc}") from exc
 
@@ -830,8 +845,10 @@ async def load_url(
             f"Invalid YAML from {url}: expected dict, got {type(raw_data).__name__}"
         )
 
-    # Resolve env vars
-    raw_data = resolve_env_in_dict(raw_data)
+    # No ${ENV_VAR} expansion here: the file comes from another host, and
+    # expanding would put this machine's environment (API keys, passwords)
+    # into a prompt that host wrote. Local files loaded with load_prompt
+    # still expand them.
 
     # Validate
     try:

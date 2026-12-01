@@ -47,6 +47,9 @@ What `check_input` receives depends on how the prompt runs:
 
 ## Built-In Guards
 
+!!! note "Structured output is checked too"
+    `content_filter` and `length` check a structured result (a Pydantic model, a dict, a list, a message made of content blocks) through the text it holds, and return it unchanged.
+
 ### ContentFilterGuard
 
 Block or require specific words (case-insensitive) in both input and output.
