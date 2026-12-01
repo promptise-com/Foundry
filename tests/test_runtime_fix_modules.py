@@ -882,7 +882,9 @@ class TestSecretRotation:
         scope = await _scope(monkeypatch, default_ttl=0.01)
         await asyncio.sleep(0.03)
         assert scope.get("token") is None
-        await scope.rotate("token", "tok-fresh-789")
+        # An explicit lifetime: with the scope's 10 ms default, a slow runner
+        # can see the rotated secret expire before the next line reads it.
+        await scope.rotate("token", "tok-fresh-789", ttl=60)
         assert scope.get("token") == "tok-fresh-789"
 
     async def test_unknown_and_bad_rotations(self, monkeypatch) -> None:
