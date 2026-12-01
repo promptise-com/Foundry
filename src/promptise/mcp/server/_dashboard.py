@@ -27,6 +27,7 @@ from __future__ import annotations
 import datetime
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -92,6 +93,14 @@ INACTIVE_TAB = "dim"
 # ------------------------------------------------------------------
 # Data types
 # ------------------------------------------------------------------
+
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+
+
+def _plain(value: Any) -> Text:
+    """A client-supplied value (a token's subject) as plain text: no markup, no controls."""
+    return Text(_CONTROL_CHARS.sub("?", str(value)))
 
 
 @dataclass
@@ -771,7 +780,7 @@ class Dashboard:
                 tools_str += f" +{len(tools_used) - 3}"
 
             table.add_row(
-                client_id,
+                _plain(client_id),
                 str(info["request_count"]),
                 Text(str(errors), style="red" if errors > 0 else "dim"),
                 Text(tools_str or "-", style="dim"),
@@ -831,7 +840,7 @@ class Dashboard:
                 error_text = Text(code, style="red")
 
             lat = _fmt_lat_colored(log.latency_ms)
-            table.add_row(ts, client, log.tool_name, status, lat, error_text)
+            table.add_row(ts, _plain(client), _plain(log.tool_name), status, lat, error_text)
 
         if not requests:
             table.add_row("", Text("Waiting for requests...", style="dim italic"), "", "", "", "")
@@ -977,7 +986,7 @@ class Dashboard:
             ts = datetime.datetime.fromtimestamp(rec.created).strftime("%H:%M:%S.%f")[:-3]
             level = rec.levelname
             name = rec.name
-            msg = rec.getMessage()
+            msg = _CONTROL_CHARS.sub("?", rec.getMessage())
 
             # Truncate long logger names and messages
             if len(name) > 28:

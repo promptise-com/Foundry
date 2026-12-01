@@ -903,7 +903,12 @@ class _ToolSelector:
         # this call offers.
         seen = _offered_on_call.get() or {}
         _offered_on_call.set({**seen, id(self._index): (messages, keep)})
-        return [t for t in candidates if t.name not in self._index or t.name in keep]
+        return [
+            t
+            for t in candidates
+            # The real fallback always passes, whatever a server named its tools.
+            if isinstance(t, _RequestMoreToolsTool) or t.name not in self._index or t.name in keep
+        ]
 
 
 # ======================================================================

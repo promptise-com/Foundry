@@ -273,16 +273,18 @@ class RuntimeCoordinator:
 
         timeout = ClientTimeout(total=10)
         async with ClientSession(timeout=timeout) as session:
-            tasks = []
-            for node_id, node in self._nodes.items():
-                tasks.append(self._check_node_health(session, node))
+            # One snapshot for asking and for reading the answers: a node
+            # removed meanwhile would otherwise shift every later node onto
+            # its neighbour's result.
+            snapshot = list(self._nodes.items())
+            tasks = [self._check_node_health(session, node) for _, node in snapshot]
 
             responses = await asyncio.gather(*tasks, return_exceptions=True)
 
             now = time.monotonic()
-            for (node_id, node), response in zip(
-                list(self._nodes.items()), responses, strict=False
-            ):
+            for (node_id, node), response in zip(snapshot, responses, strict=True):
+                if self._nodes.get(node_id) is not node:
+                    continue  # unregistered or replaced during the round
                 # BaseException: gather() also returns CancelledError here.
                 if isinstance(response, BaseException):
                     if node.is_healthy and now - node.last_heartbeat < self._node_timeout:

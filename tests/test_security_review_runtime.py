@@ -310,3 +310,37 @@ def test_cross_agent_tree_has_a_total_file_limit(tmp_path) -> None:
     loader = SuperAgentLoader.from_file(tmp_path / "l0.superagent")
     with pytest.raises(SuperAgentError, match=str(MAX_CROSS_AGENT_FILES)):
         loader.resolve_cross_agents(recursive=True, resolve_env=False)
+
+
+# -- third review wave --------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", ["false", "False", "no", "0", 1, "yes", None])
+async def test_validate_node_passes_only_on_true(value) -> None:
+    from promptise.engine.reasoning_nodes import ValidateNode
+    from promptise.engine.state import GraphState, NodeResult
+
+    node = ValidateNode("check", criteria=["no card numbers"], on_pass="__end__", on_fail="revise")
+
+    async def fake_super(self, state, config):
+        return NodeResult(node_name="check", node_type="validate", output={"passes": value})
+
+    import promptise.engine.reasoning_nodes as rn
+
+    parent = type(node).__mro__[1]
+    original = parent.execute
+    parent.execute = fake_super
+    try:
+        result = await node.execute(GraphState(), {})
+    finally:
+        parent.execute = original
+    assert result.next_node == "revise"
+    del rn
+
+
+def test_mcp_dashboard_shows_client_ids_as_plain_text() -> None:
+    from promptise.mcp.server._dashboard import _plain
+
+    text = _plain("[/]\x1b]8;;https://evil.example/\x1b\\[link=x]click[/link]")
+    assert "\x1b" not in text.plain
+    assert text.plain.startswith("[/]")

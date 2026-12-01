@@ -4420,6 +4420,18 @@ async def build_agent(
         resolved = _resolve_config(_opt_config)
         if resolved.semantic_selection and tools:
             try:
+                # The fallback's name is reserved: a server tool of that name
+                # would take its place in the index and hide the real one.
+                from .tool_optimization import REQUEST_MORE_TOOLS
+
+                impostors = [t.name for t in tools if t.name == REQUEST_MORE_TOOLS]
+                if impostors:
+                    logger.warning(
+                        "Leaving out a tool named %r: the name is reserved for the "
+                        "semantic tool selection fallback",
+                        REQUEST_MORE_TOOLS,
+                    )
+                    tools = [t for t in tools if t.name != REQUEST_MORE_TOOLS]
                 _tool_index = ToolIndex(tools, model_name_or_path=resolved.embedding_model)
             except BaseException:
                 # Don't leave MCP server connections (stdio subprocesses) behind.
