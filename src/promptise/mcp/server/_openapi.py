@@ -21,7 +21,28 @@ import logging
 from typing import Any, Optional
 from urllib.parse import quote, urljoin, urlparse
 
+from ._errors import ToolError
+
 logger = logging.getLogger("promptise.server")
+
+#: Largest spec download, in bytes.
+_MAX_SPEC_BYTES = 20 * 1024 * 1024
+#: Schema nodes one spec may produce when its ``$ref`` pointers are inlined.
+#: Inlining copies a schema once per reference, so references that fan out
+#: level by level would otherwise grow without bound.
+_MAX_INLINED_NODES = 2_000_000
+# httpx decodes whatever Content-Encoding a server sends, one network read at
+# a time. gzip and deflate inflate a read by at most about a thousand times;
+# zstd or brotli can inflate one read to gigabytes before a size check runs.
+_ACCEPT_ENCODING = "gzip, deflate"
+_READABLE_ENCODINGS = frozenset({"", "identity", "gzip", "x-gzip", "deflate"})
+
+
+def _unreadable_encoding(headers: Any) -> str | None:
+    """The response's ``Content-Encoding`` if it is not one read here, else ``None``."""
+    value = (headers.get("content-encoding") or "").strip()
+    codings = {c.strip().lower() for c in value.split(",")}
+    return None if codings <= _READABLE_ENCODINGS else value
 
 
 def _is_private_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
@@ -105,6 +126,9 @@ class OpenAPIProvider:
         auth_header: Default auth header for requests (e.g.
             ``("Authorization", "Bearer tok-123")``).
         tags: Tags to apply to all generated tools.
+        max_response_bytes: Largest API response a tool reads, in bytes
+            (default 10 MB). A larger response is refused with a
+            ``RESPONSE_TOO_LARGE`` tool error, not buffered.
         allow_private: Allow the spec URL and the API base URL to be on a
             loopback, private or link-local address. Off by default, so a
             spec cannot point the generated tools at internal services (SSRF
@@ -122,7 +146,12 @@ class OpenAPIProvider:
         auth_header: tuple[str, str] | None = None,
         tags: list[str] | None = None,
         allow_private: bool = False,
+        max_response_bytes: int = 10 * 1024 * 1024,
     ) -> None:
+        if max_response_bytes <= 0:
+            raise ValueError("max_response_bytes must be positive")
+        self._max_response_bytes = max_response_bytes
+        self._inline_budget = _MAX_INLINED_NODES
         self._raw_spec = spec
         self._allow_private = allow_private
         self._base_url = base_url
@@ -147,9 +176,7 @@ class OpenAPIProvider:
 
                 if not self._allow_private:
                     _validate_url_not_private(raw)
-                resp = httpx.get(raw, timeout=30)
-                resp.raise_for_status()
-                return resp.json()
+                return json.loads(_fetch_spec(httpx, raw))
             except ImportError:
                 raise ImportError(
                     "httpx is required to fetch OpenAPI specs from URLs. "
@@ -337,6 +364,13 @@ class OpenAPIProvider:
 
     def _deref(self, node: Any, spec: dict[str, Any], _seen: frozenset[str] = frozenset()) -> Any:
         """Inline every local ``$ref`` in *node*, so clients get a self-contained schema."""
+        if isinstance(node, (dict, list)):
+            self._inline_budget -= 1
+            if self._inline_budget < 0:
+                raise ValueError(
+                    f"OpenAPI spec grows past {_MAX_INLINED_NODES} schema nodes when its "
+                    "$refs are inlined"
+                )
         if isinstance(node, dict):
             if "$ref" in node and isinstance(node["$ref"], str):
                 ref = node["$ref"]
@@ -358,6 +392,7 @@ class OpenAPIProvider:
             ``path``, ``summary``, and ``input_schema``.
         """
         self._spec = self._load_spec()
+        self._inline_budget = _MAX_INLINED_NODES
         self._operations = self._extract_operations(self._spec)
         return self._operations
 
@@ -422,6 +457,8 @@ class OpenAPIProvider:
             open_world_hint=True,
         )
 
+        max_bytes = self._max_response_bytes
+
         async def handler(**arguments: Any) -> Any:
             try:
                 import httpx
@@ -441,7 +478,15 @@ class OpenAPIProvider:
                 if value is None and location in ("path", "query", "header", "cookie"):
                     continue  # an explicit null: send nothing
                 if location == "path":
-                    url_path = url_path.replace(f"{{{key}}}", quote(_as_text(value), safe=""))
+                    segment = _as_text(value)
+                    # One real path segment only: an empty value or a dot segment
+                    # would resolve to a different endpoint than this tool's.
+                    if segment in ("", ".", "..") or any(ord(ch) < 32 for ch in segment):
+                        raise ToolError(
+                            f"Invalid value for path parameter {key!r}",
+                            code="VALIDATION_ERROR",
+                        )
+                    url_path = url_path.replace(f"{{{key}}}", quote(segment, safe=""))
                 elif location == "query":
                     query[key] = value
                 elif location == "header":
@@ -456,21 +501,46 @@ class OpenAPIProvider:
                 json_body = (
                     {**json_body, **body_fields} if isinstance(json_body, dict) else body_fields
                 )
+            headers["Accept-Encoding"] = _ACCEPT_ENCODING
             if auth_header:
                 headers[auth_header[0]] = auth_header[1]
 
-            async with httpx.AsyncClient(timeout=30, cookies=cookies or None) as client:
-                resp = await client.request(
+            async with (
+                httpx.AsyncClient(timeout=30, cookies=cookies or None) as client,
+                client.stream(
                     method,
                     f"{base_url}{url_path}",
                     params=query or None,
                     headers=headers,
                     json=json_body,
+                ) as resp,
+            ):
+                too_large = ToolError(
+                    f"{method} {path} returned more than {max_bytes} bytes",
+                    code="RESPONSE_TOO_LARGE",
                 )
+                coding = _unreadable_encoding(resp.headers)
+                if coding is not None:
+                    raise ToolError(
+                        f"{method} {path} answered with Content-Encoding {coding!r}; "
+                        "only uncompressed, gzip or deflate responses are read",
+                        code="UPSTREAM_ERROR",
+                    )
+                declared = resp.headers.get("content-length", "")
+                if declared.isdigit() and int(declared) > max_bytes:
+                    raise too_large
+                chunks: list[bytes] = []
+                received = 0
+                async for chunk in resp.aiter_bytes():
+                    received += len(chunk)
+                    if received > max_bytes:
+                        raise too_large
+                    chunks.append(chunk)
+                text = b"".join(chunks).decode(resp.encoding or "utf-8", errors="replace")
                 try:
-                    return resp.json()
-                except Exception:
-                    return {"status": resp.status_code, "body": resp.text}
+                    return json.loads(text)
+                except ValueError:
+                    return {"status": resp.status_code, "body": text}
 
         handler.__name__ = tool_name
         handler.__doc__ = description
@@ -488,6 +558,33 @@ class OpenAPIProvider:
         )
         server._tool_registry.register(tool_def)
         server._input_models[tool_name] = _arguments_model(tool_name, input_schema)
+
+
+def _fetch_spec(httpx: Any, url: str) -> str:
+    """Download a spec as text, refusing more than ``_MAX_SPEC_BYTES``."""
+    too_large = ValueError(f"OpenAPI spec at {url} is larger than {_MAX_SPEC_BYTES} bytes")
+    with (
+        httpx.Client(timeout=30) as client,
+        client.stream("GET", url, headers={"Accept-Encoding": _ACCEPT_ENCODING}) as resp,
+    ):
+        resp.raise_for_status()
+        coding = _unreadable_encoding(resp.headers)
+        if coding is not None:
+            raise ValueError(
+                f"OpenAPI spec at {url} is sent with Content-Encoding {coding!r}; "
+                "only uncompressed, gzip or deflate responses are read"
+            )
+        declared = resp.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > _MAX_SPEC_BYTES:
+            raise too_large
+        chunks: list[bytes] = []
+        received = 0
+        for chunk in resp.iter_bytes():
+            received += len(chunk)
+            if received > _MAX_SPEC_BYTES:
+                raise too_large
+            chunks.append(chunk)
+        return b"".join(chunks).decode(resp.encoding or "utf-8", errors="replace")
 
 
 _HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})

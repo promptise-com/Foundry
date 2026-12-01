@@ -253,13 +253,7 @@ async def test_allow_private_reaches_an_internal_api(requests: list[httpx.Reques
 def test_relative_servers_url_resolves_against_the_spec_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(
-        httpx,
-        "get",
-        lambda url, **kw: httpx.Response(
-            200, json=_one_op_spec([{"url": "/v1"}]), request=httpx.Request("GET", url)
-        ),
-    )
+    _serve_spec(monkeypatch, lambda r: httpx.Response(200, json=_one_op_spec([{"url": "/v1"}])))
     monkeypatch.setattr(
         "promptise.mcp.server._openapi._validate_url_not_private", lambda url, **kw: None
     )
@@ -285,3 +279,117 @@ def test_relative_servers_url_with_base_url_override_is_fine() -> None:
         _one_op_spec([{"url": "/v1"}]), base_url="https://api.example.com/v1"
     ).register(server)
     assert count == 1
+
+
+# ---------------------------------------------------------------------------
+# Limits
+# ---------------------------------------------------------------------------
+
+
+_REAL_CLIENT = httpx.Client
+
+
+def _serve_spec(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
+    """Route the provider's spec download through *handler*."""
+
+    def client(**kwargs: Any) -> httpx.Client:
+        return _REAL_CLIENT(transport=httpx.MockTransport(handler), **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", client)
+    monkeypatch.setattr(
+        "promptise.mcp.server._openapi._validate_url_not_private", lambda url, **kw: None
+    )
+
+
+def _api(monkeypatch: pytest.MonkeyPatch, answer: Any) -> None:
+    real = httpx.AsyncClient
+
+    class _Client(real):  # type: ignore[misc, valid-type]
+        def __init__(self, **kwargs: Any) -> None:
+            kwargs["transport"] = httpx.MockTransport(answer)
+            super().__init__(**kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _Client)
+
+
+async def _stream(data: bytes):
+    yield data
+
+
+def test_ref_fan_out_is_refused() -> None:
+    """Each level references the next eight times: 8**9 nodes from a 4 KB spec."""
+    levels, width = 9, 8
+    schemas: dict[str, Any] = {
+        f"S{i}": {
+            "type": "object",
+            "properties": {
+                f"p{j}": {"$ref": f"#/components/schemas/S{i + 1}"} for j in range(width)
+            },
+        }
+        for i in range(levels)
+    }
+    schemas[f"S{levels}"] = {"type": "string"}
+    spec = _one_op_spec([{"url": "https://api.example.com"}])
+    spec["components"] = {"schemas": schemas}
+    op = next(iter(next(iter(spec["paths"].values())).values()))
+    op["requestBody"] = {
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/S0"}}}
+    }
+    with pytest.raises(ValueError, match=r"\$refs are inlined"):
+        OpenAPIProvider(spec).parse()
+
+
+def test_spec_download_is_capped_and_reads_only_gzip_or_deflate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("promptise.mcp.server._openapi._MAX_SPEC_BYTES", 100)
+    _serve_spec(monkeypatch, lambda r: httpx.Response(200, content=iter([b"x" * 101])))
+    with pytest.raises(ValueError, match="larger than 100 bytes"):
+        OpenAPIProvider("https://api.example.com/openapi.json").parse()
+
+    sent: list[str] = []
+
+    def zstd(request: httpx.Request) -> httpx.Response:
+        sent.append(request.headers["accept-encoding"])
+        return httpx.Response(200, headers={"content-encoding": "zstd"}, content=iter([b"\x28"]))
+
+    _serve_spec(monkeypatch, zstd)
+    with pytest.raises(ValueError, match="Content-Encoding 'zstd'"):
+        OpenAPIProvider("https://api.example.com/openapi.json").parse()
+    assert sent == ["gzip, deflate"]
+
+
+async def _call_get_user(monkeypatch: pytest.MonkeyPatch, answer: Any, **kwargs: Any) -> Any:
+    _api(monkeypatch, answer)
+    server = MCPServer("users")
+    OpenAPIProvider(SPEC, **kwargs).register(server)
+    (result,) = await TestClient(server).call_tool("getUser", {"id": "7"})
+    return json.loads(result.text)
+
+
+async def test_response_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    big = lambda r: httpx.Response(200, content=_stream(b"x" * 101))  # noqa: E731
+    out = await _call_get_user(monkeypatch, big, max_response_bytes=100)
+    assert out["error"]["code"] == "RESPONSE_TOO_LARGE"
+
+    announced = lambda r: httpx.Response(200, headers={"content-length": "999"}, content=b"{}")  # noqa: E731
+    out = await _call_get_user(monkeypatch, announced, max_response_bytes=100)
+    assert out["error"]["code"] == "RESPONSE_TOO_LARGE"
+
+
+async def test_response_in_another_encoding_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    def zstd(request: httpx.Request) -> httpx.Response:
+        assert request.headers["accept-encoding"] == "gzip, deflate"
+        return httpx.Response(200, headers={"content-encoding": "zstd"}, content=_stream(b"\x28"))
+
+    out = await _call_get_user(monkeypatch, zstd)
+    assert out["error"]["code"] == "UPSTREAM_ERROR"
+
+
+@pytest.mark.parametrize("value", ["..", ".", ""])
+async def test_dot_segment_path_values_are_refused(
+    requests: list[httpx.Request], value: str
+) -> None:
+    (result,) = await _client().call_tool("getUser", {"id": value})
+    assert json.loads(result.text)["error"]["code"] == "VALIDATION_ERROR"
+    assert requests == []
