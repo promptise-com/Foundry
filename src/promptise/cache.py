@@ -27,6 +27,7 @@ import time
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from urllib.parse import quote
 from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
@@ -1308,11 +1309,15 @@ class SemanticCache:
 
     @staticmethod
     def _sanitize_scope_id(value: str) -> str:
-        """Sanitize a scope identifier — reject empty, replace delimiters."""
+        """A scope identifier with no ``:`` or ``/`` in it; empty for a blank id.
+
+        Percent-encoded, so two different ids never share a partition
+        (replacing ``:`` with ``_`` made ``google:123`` and ``google_123``
+        one user). Plain ids are unchanged.
+        """
         if not value or not value.strip():
             return ""
-        # Replace colons and slashes to prevent scope key confusion
-        return value.strip().replace(":", "_").replace("/", "_")
+        return quote(value, safe="")
 
     @classmethod
     def _scoped_user_id(cls, tenant_id: str | None, user_id: str) -> str:

@@ -1297,12 +1297,16 @@ def sanitize_memory_content(content: str) -> str:
     if len(content) > _MAX_INJECT_LENGTH:
         content = content[:_MAX_INJECT_LENGTH] + "... [truncated]"
 
-    # Prevent content from escaping the memory fence
-    content = content.replace(_MEMORY_FENCE_OPEN, "")
-    content = content.replace(_MEMORY_FENCE_CLOSE, "")
-
-    # Strip all injection pattern variants (case-insensitive, whitespace-tolerant)
-    content = _INJECTION_RE.sub("", content)
+    # Strip the fence markers and every injection pattern variant
+    # (case-insensitive, whitespace-tolerant). Repeated until nothing changes:
+    # removing one match can join the text around it into another
+    # ("</memory_</memory_context>context>").
+    while True:
+        cleaned = content.replace(_MEMORY_FENCE_OPEN, "").replace(_MEMORY_FENCE_CLOSE, "")
+        cleaned = _INJECTION_RE.sub("", cleaned)
+        if cleaned == content:
+            break
+        content = cleaned
 
     return content.strip()
 
