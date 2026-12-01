@@ -1286,6 +1286,14 @@ class PromptiseAgent:
 
         user_text = _extract_user_text(input) if input else ""
 
+        # Step 0.5: Guards of a Prompt used as instructions check the user
+        # message, as in ainvoke and astream_with_tools.
+        if self._prompt_config is not None and user_text:
+            checked_text = await self._check_prompt_input(user_text)
+            if checked_text != user_text:
+                input = _replace_last_user_text(input, checked_text)
+                user_text = checked_text
+
         # Step 1: Memory — search and inject context
         if self.provider is not None:
             from .memory import _format_memory_context, _inject_memory_into_messages
@@ -1319,6 +1327,8 @@ class PromptiseAgent:
             ):
                 if self._guardrails is not None:
                     chunk = await self._guard_answer_chunk(chunk)
+                if self._prompt_config is not None:
+                    chunk = await self._prompt_guard_answer_chunk(chunk)
                 last_chunk = chunk
                 yield chunk
         finally:
@@ -1329,6 +1339,30 @@ class PromptiseAgent:
         # Step 4: Memory — auto-store the exchange
         if self.provider is not None and user_text and last_chunk is not None:
             await self._maybe_store(user_text, last_chunk)
+
+    async def _prompt_guard_answer_chunk(self, chunk: Any) -> Any:
+        """Run the instruction Prompt's output guards on a chunk that ends in an answer.
+
+        Like :meth:`_guard_answer_chunk`: a guard that raises stops the
+        stream before the answer is yielded, and a rewrite replaces the
+        message in the yielded chunk only.
+        """
+        guards = self._prompt_guards("output")
+        messages = chunk.get("messages") if isinstance(chunk, dict) else None
+        if not guards or not messages or not isinstance(messages, list):
+            return chunk
+        last = messages[-1]
+        if getattr(last, "type", None) != "ai" or getattr(last, "tool_calls", None):
+            return chunk
+        text = _extract_response_text({"messages": [last]})
+        if not text:
+            return chunk
+        checked: Any = text
+        for guard in guards:
+            checked = await guard.check_output(checked)
+        if not isinstance(checked, str) or checked == text or not hasattr(last, "model_copy"):
+            return chunk
+        return {**chunk, "messages": [*messages[:-1], last.model_copy(update={"content": checked})]}
 
     async def _guard_answer_chunk(self, chunk: Any) -> Any:
         """Run the output guardrails on a stream chunk that ends in an answer.
@@ -2418,7 +2452,7 @@ class PromptiseAgent:
                 try:
                     if hasattr(self._conversation_store, "update_session"):
                         await self._conversation_store.update_session(
-                            session_id, user_id=user_id, title=message[:100]
+                            session_id, user_id=user_id, title=str(user_msg.content)[:100]
                         )
                 except Exception:
                     # Not raised (the reply is already generated and saved),
@@ -2604,21 +2638,44 @@ class PromptiseAgent:
             )
 
     async def _guard_input(self, input: Any) -> Any:
-        """Run the input guardrail on the user's message.
+        """Run the input guardrail on the user's messages.
 
-        Raises whatever the guard raises (``GuardrailViolation`` on a
-        block).  When the guard returns different text (a redaction), the
-        message is replaced with it in a copy of *input*, which is
-        returned; the caller's input is never mutated.
+        Every user message in the input is checked, not only the last one:
+        a caller can pass earlier turns too, and a secret or an injection in
+        one of them reaches the model just the same.  Raises whatever the
+        guard raises (``GuardrailViolation`` on a block).  When the guard
+        returns different text (a redaction), the message is replaced with
+        it in a copy of *input*, which is returned; the caller's input is
+        never mutated.
         """
         from .memory import _extract_user_text
 
         guard = self._guardrails
-        raw_text = _extract_user_text(input)
-        if guard is None or not raw_text:
+        if guard is None:
             return input
-        checked = await guard.check_input(raw_text)
-        if not isinstance(checked, str) or checked == raw_text:
+        if isinstance(input, dict) and isinstance(input.get("messages"), (list, tuple)):
+            messages = list(input["messages"])
+            if messages:
+                changed = False
+                for index, msg in enumerate(messages):
+                    if not _is_user_message(msg):
+                        continue
+                    new_msg = await self._guard_user_message(msg)
+                    if new_msg is not msg:
+                        messages[index] = new_msg
+                        changed = True
+                if not _is_user_message(messages[-1]):
+                    # Not recognisably a user message: check it as before.
+                    raw_last = _extract_user_text({"messages": [messages[-1]]})
+                    if raw_last:
+                        await self._checked_input_text(raw_last)
+                return {**input, "messages": messages} if changed else input
+
+        raw_text = _extract_user_text(input)
+        if not raw_text:
+            return input
+        checked = await self._checked_input_text(raw_text)
+        if checked == raw_text:
             return input
         replaced = _replace_user_text(input, checked)
         if replaced is None:
@@ -2628,6 +2685,55 @@ class PromptiseAgent:
             )
             return input
         return replaced
+
+    async def _checked_input_text(self, text: str) -> str:
+        """*text* after the input guardrail (the same text, or its redaction).
+
+        Results are remembered for this agent, so the earlier turns of a
+        conversation are not scanned again on every call.
+        """
+        import hashlib
+
+        cache: dict[str, str | None] = self.__dict__.setdefault("_input_check_cache", {})
+        key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+        if key in cache:
+            cached = cache[key]
+            return text if cached is None else cached
+        checked = await self._guardrails.check_input(text)  # type: ignore[union-attr]
+        result = checked if isinstance(checked, str) else text
+        if len(cache) >= 2048:
+            cache.pop(next(iter(cache)))
+        cache[key] = None if result == text else result
+        return result
+
+    async def _guard_user_message(self, msg: Any) -> Any:
+        """*msg* with its text passed through the input guardrail (a copy if it changed)."""
+        content = msg[1] if isinstance(msg, (tuple, list)) else _message_content(msg)
+        if isinstance(content, str):
+            if not content:
+                return msg
+            checked = await self._checked_input_text(content)
+            return msg if checked == content else _with_content(msg, checked)
+        if isinstance(content, list):
+            # Multimodal content: check each text part.
+            parts = list(content)
+            changed = False
+            for index, part in enumerate(parts):
+                if isinstance(part, str) and part:
+                    checked = await self._checked_input_text(part)
+                    if checked != part:
+                        parts[index], changed = checked, True
+                elif (
+                    isinstance(part, dict)
+                    and part.get("type") == "text"
+                    and isinstance(part.get("text"), str)
+                    and part["text"]
+                ):
+                    checked = await self._checked_input_text(part["text"])
+                    if checked != part["text"]:
+                        parts[index], changed = {**part, "text": checked}, True
+            return _with_content(msg, parts) if changed else msg
+        return msg
 
     @staticmethod
     def _replace_response_text(output: Any, new_text: str) -> Any:
@@ -2885,6 +2991,30 @@ def _static_prompt_text(prompt: Any) -> str:
     """The build-time render of a Prompt or PromptSuite (no context providers)."""
     render = getattr(prompt, "render", None) or getattr(prompt, "system_prompt", None)
     return str(render()) if callable(render) else str(prompt)
+
+
+def _is_user_message(msg: Any) -> bool:
+    """Whether *msg* is a user message: a dict, a LangChain message or a ``(role, text)`` pair."""
+    if isinstance(msg, dict):
+        return msg.get("role") in ("user", "human") or msg.get("type") == "human"
+    if isinstance(msg, (tuple, list)):
+        return len(msg) == 2 and msg[0] in ("user", "human")
+    return getattr(msg, "type", None) == "human"
+
+
+def _message_content(msg: Any) -> Any:
+    return msg.get("content") if isinstance(msg, dict) else getattr(msg, "content", None)
+
+
+def _with_content(msg: Any, content: Any) -> Any:
+    """A copy of *msg* with its content replaced."""
+    if isinstance(msg, dict):
+        return {**msg, "content": content}
+    if isinstance(msg, (tuple, list)):
+        return (msg[0], content)
+    if hasattr(msg, "model_copy"):
+        return msg.model_copy(update={"content": content})
+    return msg
 
 
 def _replace_last_user_text(input: Any, text: str) -> Any:
@@ -4080,6 +4210,48 @@ async def build_agent(
     if context_engine is not None and hasattr(context_engine, "_apply_model_profile"):
         context_engine._apply_model_profile(chat)
 
+    def _gate_node_tools(graph: Any, graph_tools: list[BaseTool]) -> None:
+        """Give the tools a custom graph's nodes carry the agent's gates.
+
+        ``PromptNode("act", tools=[wire_money])`` in a graph passed as
+        ``agent_pattern`` holds its own tool objects, which never went
+        through the wrapping above: without this, such a tool would run
+        with no approval request and its result would not be scanned.
+        """
+        nodes = getattr(graph, "nodes", None)
+        if not isinstance(nodes, dict):
+            return
+        by_name = {t.name: t for t in graph_tools}
+        for node in nodes.values():
+            own = getattr(node, "tools", None)
+            if not own or not isinstance(own, list):
+                continue
+            # Wrap from the originals, so a graph used for two agents is not
+            # wrapped twice.
+            originals = node.__dict__.setdefault("_ungated_tools", list(own))
+            gated: list[BaseTool] = []
+            for original in originals:
+                name = getattr(original, "name", None)
+                if name in by_name:
+                    gated.append(by_name[name])
+                    continue
+                wrapped = [original]
+                if approval is not None:
+                    from .approval import ApprovalPolicy, wrap_tools_with_approval
+
+                    if isinstance(approval, ApprovalPolicy):
+                        wrapped = wrap_tools_with_approval(
+                            wrapped, approval, event_notifier=events, agent_id=_obs_aid
+                        )
+                if guardrails is not None and getattr(guardrails, "scan_tool_results", False):
+                    from .guardrails import wrap_tools_with_guardrails
+
+                    wrapped = wrap_tools_with_guardrails(
+                        wrapped, guardrails, event_notifier=events, report_scope=_report_scope
+                    )
+                gated.extend(wrapped)
+            node.tools = gated
+
     def _build_graph(graph_tools: list[BaseTool]) -> Runnable[Any, Any]:
         """Build a PromptGraph engine with the given tools."""
         # Resolve agent_pattern (with backward compat for pattern)
@@ -4162,6 +4334,8 @@ async def build_agent(
                 blocks=graph_blocks,
                 max_node_iterations=max_agent_iterations,
             )
+
+        _gate_node_tools(graph, graph_tools)
 
         from langchain_core.language_models import BaseChatModel
 

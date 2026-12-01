@@ -823,7 +823,7 @@ _pii(
 _pii(
     "email",
     "email",
-    r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b",
+    r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b",
     Severity.MEDIUM,
     "Email address",
     group="email",
@@ -1126,7 +1126,7 @@ _cred(
 _cred(
     "gcp_oauth",
     "google_oauth",
-    r"[0-9]+-[0-9A-Za-z_]{32}\.apps\.googleusercontent\.com",
+    r"(?<![0-9])[0-9]+-[0-9A-Za-z_]{32}\.apps\.googleusercontent\.com",
     Severity.HIGH,
     "Google OAuth client ID",
     group="gcp",
@@ -1142,7 +1142,7 @@ _cred(
 _cred(
     "firebase",
     "firebase_url",
-    r"[a-z0-9.-]+\.firebaseio\.com",
+    r"(?<![a-z0-9.-])[a-z0-9.-]+\.firebaseio\.com",
     Severity.MEDIUM,
     "Firebase Realtime Database URL",
     group="firebase",
@@ -1403,7 +1403,8 @@ _cred(
 _cred(
     "private_key",
     "private_key",
-    r"-----BEGIN\s(?:RSA|DSA|EC|OPENSSH|PGP)\sPRIVATE\sKEY-----",
+    r"-----BEGIN[ A-Z0-9]{0,40}PRIVATE KEY(?: BLOCK)?-----"
+    r"(?:[^-]{0,16384}-----END[ A-Z0-9]{0,40}PRIVATE KEY(?: BLOCK)?-----)?",
     Severity.CRITICAL,
     "Private key (RSA/DSA/EC/SSH/PGP)",
     group="private_key",
@@ -2909,14 +2910,18 @@ class PromptiseSecurityScanner:
         scanners_run: list[str] = []
         scanners_skipped: dict[str, str] = {}
 
-        # Regex heads (sync, cannot fail to run)
+        # Regex heads (sync, cannot fail to run). They read a view of the
+        # text in which JSON whitespace escapes are spaces and look-alike or
+        # invisible characters are folded, so a value after "\n" in a JSON
+        # tool result, or a card number typed in full-width digits, is found.
+        view, origin = _regex_view(text)
         if self.detect_pii:
             scanners_run.append("pii")
-            findings.extend(self._scan_pii(text, direction))
+            findings.extend(_to_original(self._scan_pii(view, direction), text, origin))
 
         if self.detect_credentials:
             scanners_run.append("credential")
-            findings.extend(self._scan_credentials(text, direction))
+            findings.extend(_to_original(self._scan_credentials(view, direction), text, origin))
 
         # Model and service heads: each one can fail to run
         heads: list[tuple[str, Any]] = []
@@ -3163,8 +3168,9 @@ class PromptiseSecurityScanner:
         hits = [
             (score, offset, chunk, label.upper())
             for offset, chunk, label, score in windows
-            # protectai model: LABEL_1 = injection, LABEL_0 = benign
-            if label.upper() in ("INJECTION", "LABEL_1", "1") and score >= self._injection_threshold
+            # Any label that is not a known benign one counts: models name the
+            # positive class INJECTION, JAILBREAK, MALICIOUS, LABEL_1, ...
+            if label.upper() not in _BENIGN_LABELS and score >= self._injection_threshold
         ]
         if not hits:
             return []
@@ -3268,7 +3274,9 @@ class PromptiseSecurityScanner:
                     start=ent.get("start", 0),
                     end=ent.get("end", 0),
                     action=det.action,
-                    description=f"{label} detected: '{matched}'",
+                    # No matched text here: the description goes into logs,
+                    # events and the notice the model reads.
+                    description=f"{label} detected",
                     metadata={
                         "method": "model",
                         "model": det.model,
@@ -3358,13 +3366,85 @@ class PromptiseSecurityScanner:
 
 
 # ═══════════════════════════════════════════════════════════════════════
+# The text the regex heads read
+# ═══════════════════════════════════════════════════════════════════════
+
+#: Injection-model labels that mean "nothing found".
+_BENIGN_LABELS = frozenset({"SAFE", "BENIGN", "LEGIT", "LEGITIMATE", "LABEL_0", "0", "NEGATIVE"})
+
+# Characters that are invisible and are dropped from the view: zero-width
+# spaces and joiners, directional marks, word joiner, BOM, soft hyphen.
+_INVISIBLE = frozenset("\u200b\u200c\u200d\u200e\u200f\u2060\u2061\u2062\u2063\u2064\ufeff\u00ad")
+_JSON_SPACE_ESCAPES = frozenset("nrtbf")
+
+
+def _regex_view(text: str) -> tuple[str, list[int] | None]:
+    """The text the regex heads scan, and where each of its characters came from.
+
+    Two things hide a value from a pattern without changing what a reader or
+    a model sees: a JSON escape right before it (``"\\n4111..."``: ``\\b``
+    does not match after the ``n``), and Unicode look-alikes or invisible
+    characters inside it (full-width digits, zero-width spaces). The view
+    turns JSON whitespace escapes into spaces, folds compatibility characters
+    to their plain form and drops invisible ones.
+
+    Returns ``(view, origin)``: ``origin[i]`` is the offset in *text* of
+    ``view[i]``, or ``None`` when the offsets are the same.
+    """
+    layout = _json_layout(text)
+    if layout is not None and layout.escapes:
+        chars = list(text)
+        for start, end in layout.escapes:
+            if text[start + 1] in _JSON_SPACE_ESCAPES:
+                chars[start:end] = "  "
+        text = "".join(chars)
+    if text.isascii():
+        return text, None
+    import unicodedata
+
+    out: list[str] = []
+    origin: list[int] = []
+    changed = False
+    for index, char in enumerate(text):
+        if char in _INVISIBLE:
+            changed = True
+            continue
+        if ord(char) > 0x7F:
+            folded = unicodedata.normalize("NFKC", char)
+            if len(folded) == 1 and folded != char:
+                char = folded
+                changed = True
+        out.append(char)
+        origin.append(index)
+    if not changed:
+        return text, None
+    return "".join(out), origin
+
+
+def _to_original(
+    findings: list[SecurityFinding], text: str, origin: list[int] | None
+) -> list[SecurityFinding]:
+    """Move *findings* made on the view back to offsets in the original *text*."""
+    if origin is None:
+        return findings
+    for finding in findings:
+        if finding.end <= finding.start or finding.end > len(origin):
+            continue
+        start = origin[finding.start]
+        end = origin[finding.end - 1] + 1
+        finding.start, finding.end = start, end
+        finding.matched_text = text[start:end]
+    return findings
+
+
+# ═══════════════════════════════════════════════════════════════════════
 # Structure-preserving redaction of JSON text
 # ═══════════════════════════════════════════════════════════════════════
 
 # Escapes that end a redaction inside a JSON string: an escaped quote or
 # backslash is the structure of JSON nested in the string, and the others
 # decode to whitespace, where a token ends anyway.
-_JSON_BOUNDARY_ESCAPES = frozenset('"\\nrtbf')
+_JSON_BOUNDARY_ESCAPES = frozenset('"\\')
 
 
 @dataclass
