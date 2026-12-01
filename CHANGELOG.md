@@ -33,6 +33,8 @@ Fixes from a maintenance review and a security review of every module: the agent
 - `promptise validate` and `promptise agent` printed a file's keys with their control characters, and stats tables kept control characters in tool and model names. A cross-agent tree may load at most 64 files.
 - **`ValidateNode` without an `output_schema` passed on `"passes": "false"`** -- any non-empty string counted as a pass, so a validator used as a gate failed open. Only `true` passes.
 - **An MCP server tool named `request_more_tools` hid the semantic-selection fallback**; the name is now reserved. The MCP server's terminal dashboard printed a token's subject as Rich markup with its control characters, and the cluster health check could give a node its neighbour's result when a node was removed during the check.
+- **`Depends()` providers ran before authentication** -- a provider (a database connection, an API client) ran for every call, also one then refused by `AuthMiddleware`, a rate limit or a guard, and a provider that raised hid the refusal from the audit log. Providers now run when the call reaches the tool; Promptise's own request objects are still set up first.
+- **A code-action program could have its answer replaced** -- the last `RESULT:` line wins, so a printed tool result carrying its own `RESULT:` line became the answer. Each run now uses a marker with a random suffix that only the model sees.
 - **Cloud metadata credential requests went through `HTTP_PROXY`** (Entra, GCP), `MCPClient.fetch_token` put the token response in its error, and paginated `*/list` requests had no end.
 - **`AsymmetricJWTAuth` and `JwksAuth` accepted a token without `exp`** -- PyJWT checks `exp` only when the claim is there, so an IdP or signing service that left it out issued a credential that never expired. Both now require `exp`, like `JWTAuth` always has.
 - **A zstd or brotli response could take gigabytes before MCPcast's size caps refused it** -- httpx decodes a whole network read before the size check runs, and one zstd read can inflate to gigabytes (a 2 KB body reached over 250 MB in a test). The spec download, the generated upstream client and the wizard probe now ask for gzip or deflate only and refuse any other `Content-Encoding` unread. Projects generated from now on carry the check in their own `upstream.py`.
@@ -45,7 +47,9 @@ Fixes from a maintenance review and a security review of every module: the agent
 - **Cross-agent `context` is a user message** marked as untrusted, not a system message: the calling model writes it. Broadcast runs each peer once.
 - **`content_filter` and `length` guards check structured output** (a Pydantic model, dict or content blocks) through the text in it.
 - **Injection models: any label that is not a known benign one blocks** -- `JAILBREAK` or `MALICIOUS` never did. NER findings no longer carry the matched text in logs, events or the notice the model reads.
-- **`WebhookTransporter` uses one delivery thread and a bounded queue**; dropped batches are counted in `dropped`. `PrometheusTransporter` takes `prometheus_host`.
+- **`WebhookTransporter` uses one delivery thread and a bounded queue**; dropped batches are counted in `dropped`.
+- **The Prometheus endpoint listens on `127.0.0.1` by default** (`prometheus_host`, new): it has no authentication. Set `prometheus_host="0.0.0.0"` for a scraper on another host.
+- **MCPcast's evaluation sends only `GET` and `HEAD` requests to the live API**; a `POST` the classifier calls a search is answered by a mock.
 - **`OpenAPIProvider(max_response_bytes=...)`**, default 10 MB.
 
 ### Fixed

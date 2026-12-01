@@ -699,10 +699,10 @@ class PrometheusTransporter(BaseTransporter):
             If set to 0, no HTTP server is started.  Default: 0 (no server).
     """
 
-    def __init__(self, port: int = 0, host: str = "") -> None:
+    def __init__(self, port: int = 0, host: str = "127.0.0.1") -> None:
         self.port = port
-        #: Address the metrics server listens on ("" is every interface,
-        #: which is what a Prometheus scraper on another host needs).
+        #: Address the metrics server listens on.  Loopback by default: the
+        #: endpoint has no authentication.  "0.0.0.0" for a remote scraper.
         self.host = host
         self._has_prometheus = False
         self.metrics: dict[str, Any] = {
@@ -1432,7 +1432,8 @@ def create_transporters(
 
             elif t_type == TransporterType.PROMETHEUS:
                 t = PrometheusTransporter(
-                    port=config.prometheus_port, host=getattr(config, "prometheus_host", "")
+                    port=config.prometheus_port,
+                    host=getattr(config, "prometheus_host", "127.0.0.1"),
                 )
 
             elif t_type == TransporterType.OTLP:

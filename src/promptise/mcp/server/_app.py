@@ -1675,8 +1675,10 @@ class MCPServer:
                 # objects (Elicitor, SessionState, ...) into the dict.
                 ctx.state["_tool_arguments"] = dict(arguments)
 
-                # Resolve dependency injection
-                arguments = await di_resolver.resolve(handler, arguments)
+                # Resolve Promptise's own request objects now; the user's
+                # dependencies run inside the chain, after authentication
+                # (defer_dependencies below).
+                arguments = await di_resolver.resolve(handler, arguments, framework_only=True)
 
                 # Inject RequestContext into a ``ctx: RequestContext`` param, so
                 # the documented parameter pattern works on the live transports
@@ -1780,6 +1782,10 @@ class MCPServer:
                         raise refusal
 
                     handler = _refuse_without_session
+
+                from ._di import defer_dependencies
+
+                handler = defer_dependencies(di_resolver, handler)
 
                 # Wrap handler with guard checks (guards run after
                 # middleware so auth middleware can populate roles first)

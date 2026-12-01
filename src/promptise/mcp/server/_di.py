@@ -63,15 +63,28 @@ class DependencyResolver:
         self,
         func: Any,
         arguments: dict[str, Any],
+        *,
+        framework_only: bool = False,
     ) -> dict[str, Any]:
-        """Return *arguments* with ``Depends()`` markers resolved to values."""
+        """Return *arguments* with ``Depends()`` markers resolved to values.
+
+        With ``framework_only``, only Promptise's own request objects
+        (``BackgroundTasks``, ``Elicitor``, ...) are resolved: they must be
+        bound to the request before the middleware runs, and creating them
+        does nothing on its own.  Everything else (a database session, an
+        API client) is left for :func:`defer_dependencies`, so it runs only
+        once authentication, rate limits and guards have let the call
+        through.  A name already in *arguments* is not resolved again.
+        """
         sig = inspect.signature(func)
         resolved = dict(arguments)
 
         for name, param in sig.parameters.items():
-            if not isinstance(param.default, _DependsMarker):
+            if not isinstance(param.default, _DependsMarker) or name in arguments:
                 continue
             marker = param.default
+            if framework_only and not _is_framework_object(marker.dependency):
+                continue
             value = await self._resolve_one(marker)
             resolved[name] = value
 
@@ -123,3 +136,47 @@ class DependencyResolver:
         if marker.use_cache:
             self._cache[cache_key] = value
         return value
+
+
+def _is_framework_object(dependency: Any) -> bool:
+    """Whether *dependency* is one of Promptise's per-request objects."""
+    from ._background import BackgroundTasks
+    from ._cancellation import CancellationToken
+    from ._elicitation import Elicitor
+    from ._logging import ServerLogger
+    from ._progress import ProgressReporter
+    from ._sampling import Sampler
+    from ._session_state import SessionState
+
+    framework = (
+        BackgroundTasks,
+        CancellationToken,
+        Elicitor,
+        ServerLogger,
+        ProgressReporter,
+        Sampler,
+        SessionState,
+    )
+    return isinstance(dependency, type) and issubclass(dependency, framework)
+
+
+def defer_dependencies(resolver: DependencyResolver, handler: Any) -> Any:
+    """*handler* resolving its remaining ``Depends()`` when it is finally called.
+
+    The call reaches it only after the middleware chain and the guards, so a
+    dependency provider never runs for a caller that is refused.
+    """
+    if not any(
+        isinstance(p.default, _DependsMarker)
+        for p in inspect.signature(handler).parameters.values()
+    ):
+        return handler
+
+    async def run(**kwargs: Any) -> Any:
+        kwargs = await resolver.resolve(handler, kwargs)
+        result = handler(**kwargs)
+        if inspect.isawaitable(result):
+            result = await result
+        return result
+
+    return run

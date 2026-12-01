@@ -42,9 +42,11 @@ import asyncio
 import json
 import logging
 import re
+import secrets
 import shlex
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -54,6 +56,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from .base import BaseNode
 from .nodes import TOOL_SELECTOR_KEY, _override_model, record_failure, token_usage
 from .state import GraphState, NodeResult
+
+#: The answer marker of the code-action run in progress (random per run).
+_RUN_MARKER: ContextVar[str | None] = ContextVar("_RUN_MARKER", default=None)
 
 logger = logging.getLogger("promptise.engine.code_action")
 
@@ -231,15 +236,23 @@ def extract_code(text: str) -> str:
     return text.strip()
 
 
-def parse_result(stdout: str, marker: str) -> str:
-    """Extract the final answer from program stdout (last ``marker`` line)."""
-    answer = ""
-    for line in stdout.splitlines():
-        stripped = line.strip()
-        if stripped.startswith(marker):
-            answer = stripped[len(marker) :].strip()
-    if answer:
-        return answer
+def parse_result(stdout: str, marker: str, fallback_marker: str | None = None) -> str:
+    """Extract the final answer from program stdout (last ``marker`` line).
+
+    ``fallback_marker`` (the plain ``RESULT:``) is used only when no line has
+    *marker*: a program that follows the prompt prints the run's own marker,
+    so a printed tool result carrying the plain one cannot replace the answer.
+    """
+    for candidate in (marker, fallback_marker):
+        if not candidate:
+            continue
+        answer = ""
+        for line in stdout.splitlines():
+            stripped = line.strip()
+            if stripped.startswith(candidate):
+                answer = stripped[len(candidate) :].strip()
+        if answer:
+            return answer
     # Fallback: last non-empty line.
     for line in reversed(stdout.splitlines()):
         if line.strip():
@@ -458,7 +471,7 @@ class CodeActionNode(BaseNode):
             "string, inspect it before assuming a structure (don't call .get on a "
             "str). When unsure of the shape, handle both dict and string.\n"
             "- Do the work in Python — loops, sums, filtering, etc.\n"
-            f"- Print the final answer on the last line as: {self.result_marker} <answer>\n"
+            f"- Print the final answer on the last line as: {self._marker()} <answer>\n"
             + (
                 # The cap's value is deliberately not stated: told "at most N
                 # calls", models count their own calls and stop early, or slice
@@ -662,7 +675,27 @@ class CodeActionNode(BaseNode):
             await asyncio.sleep(0.03)
 
     # ── main pipeline ────────────────────────────────────────────────────────
+    def _marker(self) -> str:
+        """The answer marker of the run in progress (see :meth:`execute`)."""
+        return _RUN_MARKER.get() or self.result_marker
+
     async def execute(self, state: GraphState, config: dict[str, Any]) -> NodeResult:
+        """Run the node with an answer marker of its own.
+
+        The program prints its answer after the marker, and the last marker
+        line wins. With a fixed ``RESULT:`` a tool result the program prints
+        (a web page, an MCP server's answer) could carry its own marker line
+        and become the answer. The marker gets a random suffix for each run;
+        only the model sees it, in the prompt.
+        """
+        base = self.result_marker[:-1] if self.result_marker.endswith(":") else self.result_marker
+        token = _RUN_MARKER.set(f"{base}-{secrets.token_hex(4)}:")
+        try:
+            return await self._execute(state, config)
+        finally:
+            _RUN_MARKER.reset(token)
+
+    async def _execute(self, state: GraphState, config: dict[str, Any]) -> NodeResult:
         start = time.perf_counter()
         result = NodeResult(node_name=self.name, node_type="CodeActionNode")
 
@@ -739,7 +772,7 @@ class CodeActionNode(BaseNode):
                         budget_hits,
                         self.max_tool_calls,
                     )
-                answer = parse_result(run.stdout, self.result_marker)
+                answer = parse_result(run.stdout, self._marker(), self.result_marker)
                 result.total_tokens = result.prompt_tokens + result.completion_tokens
                 result.raw_output = answer
                 result.output = answer

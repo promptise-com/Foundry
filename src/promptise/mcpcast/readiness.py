@@ -503,6 +503,10 @@ class EvalTransport(httpx.AsyncBaseTransport):
         if (
             match is not None
             and self._live_reads
+            # Only requests that cannot change data reach the real API, however
+            # the spec describes the route: a POST classified as a search can
+            # still write, so it is answered by a mock.
+            and request.method in ("GET", "HEAD")
             and all(risk is RiskClass.READ for _, risk in matches)
         ):
             return await self._real.handle_async_request(request)
@@ -548,11 +552,10 @@ def mock_transport(
     *live_reads* is on); every other route — including a ``GET`` the
     classifier escalated — is answered by a mock.  Mock responses are built
     from each operation's success response schema when *operations* are
-    given, and echo the request otherwise.  A ``read`` tool is one the
-    classifier found to be a query from its method, its operation id and its
-    path: a ``POST`` counts only when its id or last path segment leads with
-    a query verb (``searchPets``, ``/pets/search``), never because of what
-    its summary says.
+    given, and echo the request otherwise.  Only ``GET`` and ``HEAD``
+    requests of ``read`` tools go live: a ``POST`` the classifier calls a
+    search is mocked too, so nothing that could change data reaches the real
+    API during an evaluation.
 
     Each route is expected under exactly the base the generated server uses
     for it — *base_url* when given, else the operation's own server, else

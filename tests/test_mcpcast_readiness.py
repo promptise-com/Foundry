@@ -858,7 +858,10 @@ class TestMocksByRisk:
         )
         transport = mock_transport(plan, live_reads=True)
         async with httpx.AsyncClient(transport=transport) as client:
-            assert (await client.post("https://m.example/v1/pets/search")).json() == {"live": True}
+            # a read-classified POST is still mocked: only GET/HEAD go live
+            assert (await client.post("https://m.example/v1/pets/search")).json()[
+                "mock"
+            ] == "searchPets"
             assert (await client.get("https://m.example/v1/admin/pets")).json()[
                 "mock"
             ] == "adminPets"
@@ -873,7 +876,7 @@ class TestMocksByRisk:
             assert (await client.post("https://m.example/v1/pets/7/photos")).json()[
                 "mock"
             ] == "addPhoto"
-        assert seen == ["POST /v1/pets/search", "GET /v1/pets/7"]
+        assert seen == ["GET /v1/pets/7"]
 
     @pytest.mark.asyncio
     async def test_a_gated_route_is_never_shadowed_by_a_templated_read(self, monkeypatch):

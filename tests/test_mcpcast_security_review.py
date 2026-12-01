@@ -71,7 +71,7 @@ async def test_eval_transport_matches_the_path_as_sent(monkeypatch) -> None:
                 }
             },
             "/users/{id}/search": {
-                "post": {
+                "get": {
                     "operationId": "searchUserItems",
                     "parameters": ID_PARAM,
                     "responses": {"200": {"description": "ok"}},
@@ -82,11 +82,16 @@ async def test_eval_transport_matches_the_path_as_sent(monkeypatch) -> None:
     plan = mcpcast(spec, name="users", auth="none", profile=SafetyProfile.FULL)
     transport = mock_transport(plan, live_reads=True)
     async with httpx.AsyncClient(transport=transport) as client:
-        # id "42/search" for the write route travels percent-encoded
+        # an id of "42/search" travels percent-encoded: one segment, so it
+        # matches no read route and stays off the real API
+        await client.get("https://api.example.com/users/42%2Fsearch")
         await client.post("https://api.example.com/users/42%2Fsearch", json={})
         assert live == []
-        await client.post("https://api.example.com/users/42/search", json={})
-        assert live == ["POST /users/42/search"]
+        await client.get("https://api.example.com/users/42/search")
+        assert live == ["GET /users/42/search"]
+        # a write never goes live
+        await client.post("https://api.example.com/users/42", json={})
+        assert live == ["GET /users/42/search"]
 
 
 def test_operation_named_advertise_does_not_shadow_the_decorator() -> None:

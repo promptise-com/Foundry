@@ -889,7 +889,7 @@ graph = PromptGraph("coder", nodes=[
 | `sandbox_factory` | `async () -> SandboxSession` | `None` | Called once per program (the first and each repair), so every program runs in a fresh session, cleaned up afterwards. `build_agent(agent_pattern="code-action")` sets it from `sandbox=`. Without one the node fails with "code-action requires a sandbox" |
 | `model_override` | `Any` | `None` | Model for this node: a chat model, a `Model`, or a model id string such as `"openai:gpt-5-mini"` (resolved like `PromptNode`'s; before 1.7.0 a string made the call fail) |
 | `max_repairs` | `int` | `1` | How often a failed program (a crash, or one that hit `max_tool_calls`) is sent back for a fix |
-| `result_marker` | `str` | `"RESULT:"` | Prefix of the stdout line that holds the answer (the last such line wins; without one, the last non-empty stdout line is the answer) |
+| `result_marker` | `str` | `"RESULT:"` | Base of the stdout prefix that holds the answer. Each run asks for `RESULT-<random>:`, so a tool result the program prints cannot pose as the answer; the last such line wins. Without one, the last plain `RESULT:` line, then the last non-empty stdout line is the answer |
 | `exec_timeout` | `int` | `120` | Seconds the program may run in the sandbox |
 | `max_tool_calls` | `int` | `50` | Most bridged tool calls per program. Reaching it fails the program; with no repairs left the engine raises `CodeActionBudgetError`. `0` disables the cap |
 | `**kwargs` | | | All BaseNode parameters |

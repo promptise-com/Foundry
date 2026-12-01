@@ -249,8 +249,9 @@ class TestClient:
             # before DI injects framework objects — parity with the live path
             ctx.state["_tool_arguments"] = dict(arguments)
 
-            # 2) Resolve dependency injection
-            arguments = await di_resolver.resolve(handler, arguments)
+            # 2) Resolve Promptise's own request objects; the user's
+            #    dependencies run inside the chain (defer_dependencies below)
+            arguments = await di_resolver.resolve(handler, arguments, framework_only=True)
 
             # 2b) Auto-inject RequestContext-typed params
             arguments = _inject_context(handler, arguments, ctx)
@@ -283,6 +284,9 @@ class TestClient:
 
             # 4) Wrap handler with guard checks (guards run after
             #    middleware so auth middleware can populate roles first)
+            from ._di import defer_dependencies
+
+            handler = defer_dependencies(di_resolver, handler)
             effective_handler = handler
             if tdef.guards or tdef.auth:
                 _tdef = tdef

@@ -164,8 +164,12 @@ async def _run(
                 arguments = {}
         ctx.state["_tool_arguments"] = dict(arguments)
 
-        arguments = await di_resolver.resolve(handler, arguments)
+        arguments = await di_resolver.resolve(handler, arguments, framework_only=True)
         arguments = inject_context(handler, arguments, ctx)
+        # The user's dependencies run when the chain reaches the handler.
+        from ._di import defer_dependencies
+
+        handler = defer_dependencies(di_resolver, handler)
 
         # Guards run inside the chain, after AuthMiddleware has populated
         # the client's roles — the same order as for tools.
