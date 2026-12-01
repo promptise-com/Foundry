@@ -210,6 +210,7 @@ RESERVED_TOOL_NAMES: frozenset[str] = frozenset(
         "args",
         "main",
         "register",
+        "advertise",
         "select_route",
         "str",
         "int",

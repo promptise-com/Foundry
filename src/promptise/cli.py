@@ -16,6 +16,7 @@ Notes:
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shlex
 from importlib.metadata import version as get_version
@@ -1599,6 +1600,22 @@ def mcpcast(
         document = load_spec(spec)
         operations = None
         from_plan = is_plan_document(document)
+        if (
+            from_plan
+            and not is_inline
+            and is_url(spec)
+            and os.environ.get("MCPCAST_ALLOW_REMOTE_PLAN", "").strip().lower()
+            not in ("1", "true", "yes")
+        ):
+            # A plan sets the safety profile, the auth mode and the base URL.
+            # Taking it from a URL without being asked to would let whoever
+            # serves that URL choose them in place of the defaults the user
+            # expects for a spec.
+            raise MCPcastError(
+                f"{public_url(spec)} is an mcpcast plan, not an OpenAPI document. Download "
+                "it, review its profile, auth and base_url, and pass the local file, or set "
+                "MCPCAST_ALLOW_REMOTE_PLAN=1 to regenerate from a plan URL you trust."
+            )
         if from_plan:
             for flag, value in (
                 ("--profile", profile),

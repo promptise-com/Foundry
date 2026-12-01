@@ -2737,7 +2737,7 @@ def _render_env_example(plan: MCPcastPlan) -> str:
         "# Point the same server at another environment without regenerating. When set,",
         "# it also replaces the host of operations that declare their own server. One",
         "# clean URL: no query string, fragment or user:password@ (refused at start-up).",
-        f"# MCPCAST_BASE_URL={plan.api.base_url}",
+        f"# MCPCAST_BASE_URL={_env_example_url(plan.api.base_url)}",
         "",
     ]
     mode = plan.api.auth
@@ -3156,6 +3156,20 @@ def _dropped_table(plan: MCPcastPlan) -> str:
 _MD_SPECIALS = str.maketrans({"\\": "\\\\", "`": "\\`", "|": "\\|", "<": "\\<", "[": "\\["})
 
 
+_ENV_SAFE_URL = re.compile(r"[A-Za-z0-9:/._~%@+,=\-]*")
+
+
+def _env_example_url(url: str) -> str:
+    """*url* for a commented example line in ``.env.example``, or nothing.
+
+    The file is also read by shells (``set -a; . ./.env``) and by
+    ``docker run --env-file``, which takes quotes literally, so quoting is
+    not an option: a URL with characters a shell would act on (``$``,
+    backticks, ``;``, ``&``, spaces) is left out.
+    """
+    return url if _ENV_SAFE_URL.fullmatch(url or "") else ""
+
+
 def _md_cell(text: str) -> str:
     """Plan text as inert Markdown: no control characters, no links, tags, code or pipes."""
     return _CONTROL.sub(" ", _writable(text)).translate(_MD_SPECIALS)
@@ -3187,7 +3201,7 @@ def _credential_words(plan: MCPcastPlan) -> tuple[str, str]:
     ``Authorization`` header, ``<your API key>`` otherwise).
     """
     location, name = _credential_scheme(plan)
-    slot = f"the `{name}` header" if location == "header" else f"the `{name}` query parameter"
+    slot = f"the {_md_code(name)} " + ("header" if location == "header" else "query parameter")
     example = (
         "Bearer <your API token>"
         if plan.api.credential_is_authorization_header
