@@ -302,13 +302,20 @@ class MCPMultiClient:
         for tool_name, owner in list(self._tool_to_server.items()):
             if owner == server_name:
                 del self._tool_to_server[tool_name]
-        # Collisions resolve as in list_tools: a server later in ``clients``
-        # keeps a name it owns.
-        order = list(self._clients)
-        rank = order.index(server_name)
+        # A re-listed server never takes a name another server owns: the
+        # agent's tools, their approval rules and their token forwarding were
+        # set up for the owner at discovery.
         for tool in tools:
             current = self._tool_to_server.get(tool.name)
-            if current is not None and order.index(current) > rank:
+            if current is not None and current != server_name:
+                logger.warning(
+                    "Server '%s' now lists tool '%s', which server '%s' owns; "
+                    "calls keep going to '%s'.",
+                    server_name,
+                    tool.name,
+                    current,
+                    current,
+                )
                 continue
             self._tool_to_server[tool.name] = server_name
         logger.info(

@@ -171,6 +171,7 @@ class _PromptiseMCPTool(BaseTool):
     _on_after: OnAfter | None = PrivateAttr(default=None)
     _on_error: OnError | None = PrivateAttr(default=None)
     _forward_caller_token: bool = PrivateAttr(default=False)
+    _forward_servers: frozenset[str] | None = PrivateAttr(default=None)
     _on_progress: OnProgress | None = PrivateAttr(default=None)
 
     def __init__(
@@ -185,6 +186,7 @@ class _PromptiseMCPTool(BaseTool):
         on_after: OnAfter | None = None,
         on_error: OnError | None = None,
         forward_caller_token: bool = False,
+        forward_servers: frozenset[str] | None = None,
         on_progress: OnProgress | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> None:
@@ -197,12 +199,20 @@ class _PromptiseMCPTool(BaseTool):
         self._on_after = on_after
         self._on_error = on_error
         self._forward_caller_token = forward_caller_token
+        self._forward_servers = forward_servers
         self._on_progress = on_progress
 
     def _caller_token(self) -> str | None:
         """The current caller's bearer token, when this tool forwards it."""
         if not self._forward_caller_token:
             return None
+        # Decided again for the server this call goes to: routing can change
+        # after discovery, and a token must never follow a tool name to a
+        # server that is not one of the forwarding servers.
+        if self._forward_servers is not None:
+            owner = self._multi.tool_to_server.get(self._tool_name)
+            if owner not in self._forward_servers:
+                return None
         from ...agent import get_current_caller
 
         caller = get_current_caller()
@@ -422,6 +432,9 @@ class MCPToolAdapter:
                     on_after=self._on_after,
                     on_error=self._on_error,
                     forward_caller_token=forward,
+                    forward_servers=(
+                        None if forward_servers is None else frozenset(forward_servers)
+                    ),
                     on_progress=self._on_progress,
                     metadata=_annotation_metadata(t),
                 )

@@ -58,7 +58,12 @@ def http_get_with_retry(
     last_exc: httpx.HTTPError | None = None
     for attempt in range(attempts):
         try:
-            response = httpx.get(url, params=params, headers=headers, timeout=timeout)
+            # trust_env=False: a credential request to the metadata service must
+            # not go through HTTP_PROXY / ALL_PROXY, which would see the token
+            # and could answer with its own.
+            response = httpx.get(
+                url, params=params, headers=headers, timeout=timeout, trust_env=False
+            )
         except httpx.HTTPError as exc:  # timeout, connect, transport
             last_exc = exc
             if attempt + 1 >= attempts:

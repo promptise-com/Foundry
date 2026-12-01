@@ -96,7 +96,7 @@ One tool per peer. The primary agent uses this to delegate a specific task to a 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `message` | `str` | Yes | The message to forward to the peer agent (becomes a user message). |
-| `context` | `str \| None` | No | Optional caller context (constraints, partial results, style guide). Injected as a system message before the user message. |
+| `context` | `str \| None` | No | Optional caller context (constraints, partial results, style guide). Sent as a user message before the request, marked as untrusted context from the calling agent. |
 
 The model cannot choose a timeout: it is set in Python (see [Timeouts](#timeouts)).
 
@@ -123,7 +123,7 @@ Added only with `build_agent(..., include_broadcast=True)`. A single tool that f
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `message` | `str` | Yes | The message sent to all selected peers. |
-| `context` | `str \| None` | No | Caller context, sent to every peer as a system message before the message (as with `ask_agent_<name>`). |
+| `context` | `str \| None` | No | Caller context, sent to every peer as a user message before the message (as with `ask_agent_<name>`). It is written by the calling model, so the peer gets it marked as untrusted, never as a system message. |
 | `peers` | `list[str] \| None` | No | Subset of peer names to consult. If omitted, all registered peers are queried. |
 
 **Return value:** A `dict[str, str]` mapping each peer name to its response text (or `"Timed out"` / `"Error: <message>"`). Each peer uses its own timeout.
@@ -246,7 +246,7 @@ With `trace_tools=True`, delegations print like any other tool call, and with `o
 
 ### Using Context
 
-The optional `context` parameter lets the caller inject constraints or partial results into the peer's conversation. It is inserted as a system message before the user message.
+The optional `context` parameter lets the caller inject constraints or partial results into the peer's conversation. It is inserted as a user message before the request and marked as untrusted, because the calling model writes it. Only the delegation line the framework adds is a system message.
 
 ```python
 # The LLM might produce a tool call like:

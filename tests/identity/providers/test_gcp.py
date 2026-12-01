@@ -21,6 +21,8 @@ def _mock_get(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
     transport = httpx.MockTransport(handler)
 
     def mocked_get(url: str, **kwargs: Any) -> httpx.Response:
+        # trust_env is a client setting: the provider must turn it off.
+        assert kwargs.pop("trust_env") is False
         with httpx.Client(transport=transport) as client:
             return client.get(url, **kwargs)
 

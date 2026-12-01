@@ -411,10 +411,7 @@ async def redact_tool_args(
             except json.JSONDecodeError:
                 return {"_redacted": True}
         return dict(args)
-    except Exception as exc:
-        # If guardrails raise a violation (blocked content in args),
-        # err on the side of hiding the args entirely
-        exc_name = type(exc).__name__
-        if "Violation" in exc_name or "Guardrail" in exc_name:
-            return {"_redacted": True}
-        return dict(args)
+    except Exception:
+        # A violation (blocked content in the args) or a scanner that failed:
+        # either way the args were not checked, so they are hidden entirely.
+        return {"_redacted": True}

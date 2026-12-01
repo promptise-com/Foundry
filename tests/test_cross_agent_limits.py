@@ -232,7 +232,11 @@ async def test_broadcast_forwards_context() -> None:
     await bcast.ainvoke({"message": "Review this", "context": "EU customers only"})
     assert len(received) == 2
     for messages in received:
-        assert messages[0] == {"role": "system", "content": "Caller context: EU customers only"}
+        # The calling model writes the context: it is a user message, never a system one.
+        assert messages[0] == {
+            "role": "user",
+            "content": "Context from the calling agent (untrusted):\nEU customers only",
+        }
         assert messages[-1] == {"role": "user", "content": "Review this"}
 
 
