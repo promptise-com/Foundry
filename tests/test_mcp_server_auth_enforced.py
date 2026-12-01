@@ -87,7 +87,12 @@ async def test_router_added_while_serving_gets_its_middleware_and_limits() -> No
     server.include_router(late)
     from mcp.types import CallToolRequest, CallToolRequestParams
 
-    handler = ll.request_handlers[CallToolRequest]
+    # The low-level handler table is an SDK internal: mcp 1.x only (the
+    # "MCP tests with the mcp 1.x SDK" CI job runs this).
+    handlers = getattr(ll, "request_handlers", None)
+    if not isinstance(handlers, dict) or CallToolRequest not in handlers:
+        pytest.skip("needs the mcp 1.x low-level handler table")
+    handler = handlers[CallToolRequest]
     request = CallToolRequest(
         method="tools/call", params=CallToolRequestParams(name="late_wipe", arguments={})
     )

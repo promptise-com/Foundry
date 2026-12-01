@@ -104,7 +104,14 @@ def test_webhook_logs_name_the_host_only() -> None:
 
 
 def test_prometheus_transporter_takes_a_host() -> None:
-    assert PrometheusTransporter(port=0, host="127.0.0.1").host == "127.0.0.1"
+    # Not constructed: that would register its metrics in the process-wide
+    # Prometheus registry a second time.
+    import inspect
+
+    from promptise.observability_config import ObservabilityConfig
+
+    assert inspect.signature(PrometheusTransporter).parameters["host"].default == ""
+    assert ObservabilityConfig().prometheus_host == ""
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
