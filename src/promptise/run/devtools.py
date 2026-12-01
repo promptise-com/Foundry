@@ -10,6 +10,7 @@ agent, model and tool.
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 from typing import IO, Any
@@ -278,5 +279,7 @@ def write_report(path: Path, bus: EventBus, *, extra: dict[str, Any] | None = No
         **(extra or {}),
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, default=str, indent=1), encoding="utf-8")
+    # Owner-only: the report holds prompts and tool input and output.
+    with open(path, "w", encoding="utf-8", opener=lambda p, flags: os.open(p, flags, 0o600)) as f:
+        f.write(json.dumps(report, default=str, indent=1))
     return path

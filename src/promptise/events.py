@@ -75,6 +75,12 @@ _SECRET_KEYS = (
     "client[-_]?secret",
     "password",
     "passwd",
+    "secret",
+    "(?:aws[-_]?)?secret[-_]?(?:access[-_]?)?key",
+    "private[-_]?key",
+    "(?:auth[-_]?|session[-_]?|bearer[-_]?)?token",
+    "cookie",
+    "set-cookie",
 )
 _SECRET_KEY_RE = _re.compile("(?i:" + "|".join(_SECRET_KEYS) + ")")
 
@@ -184,7 +190,9 @@ def _redact_tree(value: Any) -> Any:
     if isinstance(value, dict):
         return {
             _redact_text(k) if isinstance(k, str) else k: (
-                "[REDACTED]" if _is_secret_key(k) and isinstance(v, str) else _redact_tree(v)
+                # Whatever the value is: a list, a number or a nested object
+                # under a credential key is the credential too.
+                "[REDACTED]" if _is_secret_key(k) and v is not None else _redact_tree(v)
             )
             for k, v in value.items()
         }
@@ -381,6 +389,13 @@ _PRIVATE_NETWORK_HINT = (
 )
 
 
+def _delivery_error(exc: BaseException) -> str:
+    """What failed, without the exception text: httpx puts the URL in it, and a
+    webhook URL is often its own credential."""
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return f"{type(exc).__name__} (HTTP {status})" if status else type(exc).__name__
+
+
 class WebhookSink:
     """Deliver events via HTTP POST to a webhook URL.
 
@@ -552,7 +567,7 @@ class WebhookSink:
                         "WebhookSink: attempt %d failed for %s: %s, retrying in %.1fs",
                         attempt + 1,
                         event.event_type,
-                        exc,
+                        _delivery_error(exc),
                         delay,
                     )
                     await asyncio.sleep(delay)
@@ -562,7 +577,7 @@ class WebhookSink:
                         "WebhookSink: failed to deliver %s after %d attempts: %s",
                         event.event_type,
                         self._max_retries + 1,
-                        exc,
+                        _delivery_error(exc),
                     )
 
     async def close(self) -> None:

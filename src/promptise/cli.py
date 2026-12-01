@@ -237,7 +237,12 @@ def list_tools(
                         schema_str = json.dumps(raw, indent=2)
                     except Exception:
                         schema_str = str(schema)
-                table.add_row(tool.name, tool.description or "", schema_str)
+                # Names, descriptions and schemas come from the MCP servers.
+                table.add_row(
+                    _console_safe(tool.name),
+                    _console_safe(tool.description or ""),
+                    _console_safe(schema_str),
+                )
 
             console.print(table)
         finally:
@@ -476,13 +481,13 @@ def _inline_chat(
                         caller=_local_caller(),
                     )
                 except Exception as exc:
-                    console.print(f"[red]Error during run:[/red] {exc}")
+                    console.print(f"[red]Error during run:[/red] {_console_safe(str(exc))}")
                     continue
 
                 final_text = _extract_final_answer(result)
                 console.print(
                     Panel(
-                        escape(final_text or "(no content)"),
+                        _console_safe_text(final_text or "(no content)"),
                         title="Final LLM Answer",
                         style="bold green",
                     )
@@ -631,13 +636,13 @@ def agent(
                         caller=_local_caller(),
                     )
                 except Exception as exc:
-                    console.print(f"[red]Error during run:[/red] {escape(str(exc))}")
+                    console.print(f"[red]Error during run:[/red] {_console_safe(str(exc))}")
                     continue
 
                 final_text = _extract_final_answer(result)
                 console.print(
                     Panel(
-                        escape(final_text or "(no content)"),
+                        _console_safe_text(final_text or "(no content)"),
                         title="Final LLM Answer",
                         style="bold green",
                     )
@@ -1248,6 +1253,11 @@ Rich strips only a handful of them; ESC and C1 CSI reach the terminal, where
 ``\\x1b[2K`` blanks the row being printed and a cursor move forges the next
 cells — enough to hide a destructive tool from the human review table.
 """
+
+
+def _console_safe_text(text: str) -> str:
+    """Like :func:`_console_safe`, keeping line breaks and tabs (a model's answer)."""
+    return escape(_TERMINAL_CONTROL.sub(lambda m: m.group() if m.group() in "\n\t" else " ", text))
 
 
 def _console_safe(text: str) -> str:
