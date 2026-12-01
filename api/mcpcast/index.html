@@ -20705,7 +20705,9 @@ planner drops it with that reason, exactly like an unresolvable
             <td>
               <div class="doc-md-description">
                 <p>If the document has no <code>paths</code>, or <code>info</code> or
-<code>paths</code> is not a mapping — defects of the whole document.</p>
+<code>paths</code> is not a mapping — defects of the whole document — or
+if inlining its <code>$ref</code> pointers would produce more than
+<code>MCPCAST_MAX_SPEC_NODES</code> nodes.</p>
               </div>
             </td>
           </tr>
