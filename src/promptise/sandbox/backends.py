@@ -633,8 +633,7 @@ class DockerBackend(SandboxBackend):
             buffers = (bytearray(), bytearray())
             cut = [False, False]
             for frames in api.exec_start(docker_exec, stream=True, demux=True):
-                if stop.is_set():
-                    break
+                # Keep what arrived (a timed-out command's last output), then stop.
                 for index, chunk in enumerate(frames or (None, None)):
                     if not chunk:
                         continue
@@ -643,6 +642,8 @@ class DockerBackend(SandboxBackend):
                         buffers[index].extend(chunk[:room])
                     if len(chunk) > max(room, 0):
                         cut[index] = True
+                if stop.is_set():
+                    break
             exit_code = None
             if not stop.is_set():
                 with contextlib.suppress(Exception):
@@ -687,12 +688,14 @@ class DockerBackend(SandboxBackend):
                         "container could not be restarted"
                     )
                 # Once its processes are gone the exec returns; collect
-                # whatever it printed before the deadline.
-                stop.set()
+                # whatever it printed before the deadline. Only then stop the
+                # read, for a command that could not be killed.
                 try:
-                    exec_result = await asyncio.wait_for(future, timeout=10)
+                    exec_result = await asyncio.wait_for(asyncio.shield(future), timeout=10)
                 except Exception:
                     exec_result = None
+                finally:
+                    stop.set()
                 stdout, stderr = self._decode(exec_result)
                 return CommandResult(
                     exit_code=-1,
