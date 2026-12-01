@@ -71,6 +71,10 @@ _YAML_BACKSLASH_HINT = (
 )
 
 
+#: Most cross-agent files one .superagent tree may load.
+MAX_CROSS_AGENT_FILES = 64
+
+
 class SuperAgentLoader:
     """Load and parse .superagent configuration files.
 
@@ -274,6 +278,7 @@ class SuperAgentLoader:
         *,
         recursive: bool = True,
         resolve_env: bool = True,
+        _budget: list[int] | None = None,
     ) -> dict[str, SuperAgentLoader]:
         """Load and resolve cross-agent references.
 
@@ -306,6 +311,10 @@ class SuperAgentLoader:
             return {}
 
         cross_loaders: dict[str, SuperAgentLoader] = {}
+        # One count for the whole tree: cycles are refused below, but files
+        # that reference each other in a diamond would be loaded once per
+        # path, which doubles with every level.
+        budget = _budget if _budget is not None else [MAX_CROSS_AGENT_FILES]
 
         for name, config in self.schema.cross_agents.items():
             # Resolve path relative to current file
@@ -316,6 +325,12 @@ class SuperAgentLoader:
                 chain_str = " -> ".join(str(p) for p in self._loading_chain)
                 raise SuperAgentError(
                     f"Circular cross-agent reference detected: {chain_str} -> {ref_path}"
+                )
+
+            budget[0] -= 1
+            if budget[0] < 0:
+                raise SuperAgentError(
+                    f"The cross-agent tree loads more than {MAX_CROSS_AGENT_FILES} files"
                 )
 
             # Load referenced agent
@@ -330,7 +345,9 @@ class SuperAgentLoader:
                     cross_loader.resolve_env_vars()
                 if recursive:
                     # Recursively resolve its cross-agents too
-                    cross_loader.resolve_cross_agents(recursive=True, resolve_env=resolve_env)
+                    cross_loader.resolve_cross_agents(
+                        recursive=True, resolve_env=resolve_env, _budget=budget
+                    )
 
                 cross_loaders[name] = cross_loader
 

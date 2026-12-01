@@ -81,7 +81,8 @@ def strip_controls(value: Any) -> Any:
     if isinstance(value, str):
         return _CONTROLS.sub("", value) if _CONTROLS.search(value) else value
     if isinstance(value, dict):
-        return {k: strip_controls(v) for k, v in value.items()}
+        # Keys too: tool and model names become keys (stats tables).
+        return {strip_controls(k): strip_controls(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [strip_controls(v) for v in value]
     return value

@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import logging
 import posixpath
 import shlex
+import threading
 import time
 import uuid
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Any
 
 from .config import DEFAULT_CAP_DROP, NetworkMode, SandboxConfig, parse_size
@@ -23,6 +26,19 @@ logger = logging.getLogger(__name__)
 
 #: Seconds between progress lines while an image is pulled.
 _PULL_PROGRESS_SECONDS = 10.0
+
+
+#: Most output kept from one command, per stream (stdout, stderr).
+MAX_OUTPUT_BYTES = 4 * 1024 * 1024
+#: Largest file ``read_file`` returns.
+MAX_FILE_BYTES = 4 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class _StreamedExec:
+    exit_code: int
+    output: tuple[bytes, bytes]
+    truncated: tuple[bool, bool]
 
 
 class SandboxBackend(ABC):
@@ -599,13 +615,42 @@ class DockerBackend(SandboxBackend):
 
         exec_id = uuid.uuid4().hex
         environment = {**self._environment(), EXEC_MARKER_ENV: exec_id}
+        stop = threading.Event()
 
         def _exec() -> Any:
-            return container.exec_run(
-                cmd=["bash", "-c", command],
+            # Streamed, keeping at most MAX_OUTPUT_BYTES of each stream:
+            # exec_run(demux=True) holds the whole output in host memory, and
+            # the container's memory limit does not cover that. ``stop`` ends
+            # the read when the call times out or is cancelled.
+            api = client.api
+            created = api.exec_create(
+                container.id,
+                ["bash", "-c", command],
                 workdir=workdir,
-                demux=True,  # Separate stdout/stderr
                 environment=environment,
+            )
+            docker_exec = created["Id"] if isinstance(created, dict) else created
+            buffers = (bytearray(), bytearray())
+            cut = [False, False]
+            for frames in api.exec_start(docker_exec, stream=True, demux=True):
+                if stop.is_set():
+                    break
+                for index, chunk in enumerate(frames or (None, None)):
+                    if not chunk:
+                        continue
+                    room = MAX_OUTPUT_BYTES - len(buffers[index])
+                    if room > 0:
+                        buffers[index].extend(chunk[:room])
+                    if len(chunk) > max(room, 0):
+                        cut[index] = True
+            exit_code = None
+            if not stop.is_set():
+                with contextlib.suppress(Exception):
+                    exit_code = api.exec_inspect(docker_exec).get("ExitCode")
+            return _StreamedExec(
+                exit_code=exit_code if isinstance(exit_code, int) else -1,
+                output=(bytes(buffers[0]), bytes(buffers[1])),
+                truncated=(cut[0], cut[1]),
             )
 
         start_time = time.perf_counter()
@@ -615,6 +660,14 @@ class DockerBackend(SandboxBackend):
         try:
             try:
                 exec_result = await asyncio.wait_for(asyncio.shield(future), timeout=timeout)
+            except asyncio.CancelledError:
+                # The call was cancelled (a run limit, a client that went
+                # away): stop the command too, or it keeps running and the
+                # host keeps reading its output.
+                stop.set()
+                with contextlib.suppress(Exception):
+                    await asyncio.shield(self._kill_exec(container, exec_id))
+                raise
             except asyncio.TimeoutError:
                 timed_out = True
                 note = f"Command timed out after {timeout} seconds"
@@ -635,6 +688,7 @@ class DockerBackend(SandboxBackend):
                     )
                 # Once its processes are gone the exec returns; collect
                 # whatever it printed before the deadline.
+                stop.set()
                 try:
                     exec_result = await asyncio.wait_for(future, timeout=10)
                 except Exception:
@@ -669,12 +723,18 @@ class DockerBackend(SandboxBackend):
 
     @staticmethod
     def _decode(exec_result: Any) -> tuple[str, str]:
-        """Decode a demuxed ``exec_run`` result into (stdout, stderr)."""
+        """Decode a demuxed exec result into (stdout, stderr), noting a cut-off stream."""
         if exec_result is None or exec_result.output is None:
             return "", ""
         stdout_bytes, stderr_bytes = exec_result.output
         stdout = stdout_bytes.decode("utf-8", errors="replace") if stdout_bytes else ""
         stderr = stderr_bytes.decode("utf-8", errors="replace") if stderr_bytes else ""
+        cut = getattr(exec_result, "truncated", (False, False))
+        note = f"\n[output cut off after {MAX_OUTPUT_BYTES:,} bytes]"
+        if cut[0]:
+            stdout += note
+        if cut[1]:
+            stderr += note
         return stdout, stderr
 
     async def _kill_exec(self, container: Any, exec_id: str) -> bool:
@@ -763,12 +823,16 @@ class DockerBackend(SandboxBackend):
         Raises:
             FileNotFoundError: If file doesn't exist
         """
+        # At most MAX_FILE_BYTES: a link to /dev/zero or a huge file would
+        # otherwise be read into host memory whole.
         result = await self.execute_command(
             container_id,
-            f"cat -- {shlex.quote(file_path)}",
+            f"head -c {MAX_FILE_BYTES + 1} -- {shlex.quote(file_path)}",
             timeout=30,
             workdir="/tmp",  # nosec B108 - container path, not host
         )
+        if result.success and len(result.stdout.encode("utf-8", "replace")) > MAX_FILE_BYTES:
+            raise ValueError(f"{file_path} is larger than {MAX_FILE_BYTES:,} bytes")
 
         if not result.success:
             raise FileNotFoundError(f"File not found or not readable: {file_path}")

@@ -68,7 +68,7 @@ def _version_callback(
     try:
         loaded = load_dotenv_if_present()
     except ModelSetupError as exc:
-        err.print(f"[red]Error:[/red] {escape(str(exc))}")
+        err.print(f"[red]Error:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(code=2)
     if loaded:
         err.print(f"[dim].env loaded from {escape(loaded)}[/dim]")
@@ -571,10 +571,11 @@ def agent(
         loader.resolve_cross_agents(recursive=True)
     except SuperAgentValidationError as exc:
         console.print("[red]Configuration validation failed:[/red]")
-        console.print(str(exc))
+        # The messages quote the file's own keys and values.
+        console.print(_console_safe_text(str(exc)))
         raise typer.Exit(1)
     except SuperAgentError as exc:
-        console.print(f"[red]Failed to load configuration:[/red] {escape(str(exc))}")
+        console.print(f"[red]Failed to load configuration:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(1)
 
     # Report CLI overrides
@@ -607,7 +608,8 @@ def agent(
             # One line, not a traceback: the cause (e.g. a stdio server that
             # exits at startup) is in the message and the server's stderr.
             console.print(
-                f"[red]Failed to start the agent:[/red] {escape(str(exc))}", soft_wrap=True
+                f"[red]Failed to start the agent:[/red] {_console_safe_text(str(exc))}",
+                soft_wrap=True,
             )
             return 1
 
@@ -841,10 +843,10 @@ def validate(
         console.print("[green]✓[/green] File format and schema valid")
     except SuperAgentValidationError as exc:
         console.print("[red]✗ Schema validation failed:[/red]")
-        console.print(str(exc))
+        console.print(_console_safe_text(str(exc)))
         raise typer.Exit(1)
     except SuperAgentError as exc:
-        console.print(f"[red]✗ Failed to load file:[/red] {escape(str(exc))}")
+        console.print(f"[red]✗ Failed to load file:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(1)
 
     # Check cross-agent references (the whole tree, without resolving env vars)
@@ -853,7 +855,9 @@ def validate(
         try:
             loader.resolve_cross_agents(recursive=True, resolve_env=False)
         except SuperAgentError as exc:
-            console.print(f"[red]✗ Cross-agent reference error:[/red] {escape(str(exc))}")
+            console.print(
+                f"[red]✗ Cross-agent reference error:[/red] {_console_safe_text(str(exc))}"
+            )
             raise typer.Exit(1)
         stack = list((loader.cross_loaders or {}).values())
         while stack:
@@ -867,7 +871,7 @@ def validate(
         try:
             missing = {str(ld.file_path): ld.validate_env_vars() for ld in loaders}
         except SuperAgentError as exc:
-            console.print(f"[red]✗ {escape(str(exc))}[/red]")
+            console.print(f"[red]✗ {_console_safe_text(str(exc))}[/red]")
             raise typer.Exit(1)
         missing = {path: names for path, names in missing.items() if names}
         if missing:
@@ -962,7 +966,7 @@ def init(
         try:
             created = scaffold_project(target, name=name, model=model, force=force)
         except (FileExistsError, NotADirectoryError) as exc:
-            console.print(f"[yellow]{escape(str(exc))}[/yellow]")
+            console.print(f"[yellow]{_console_safe_text(str(exc))}[/yellow]")
             console.print("Use --force to overwrite")
             raise typer.Exit(1) from None
         for path in created:
@@ -1140,7 +1144,7 @@ cross_agents:
         console.print(f"  3. Check it: promptise validate {escape(output)}")
         console.print(f"  4. Run: promptise agent {escape(output)}")
     except Exception as exc:
-        console.print(f"[red]Failed to write file:[/red] {escape(str(exc))}")
+        console.print(f"[red]Failed to write file:[/red] {_console_safe_text(str(exc))}")
         raise typer.Exit(1)
 
 
