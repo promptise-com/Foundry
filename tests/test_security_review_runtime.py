@@ -1,0 +1,226 @@
+"""Regression tests from the 2026-12 security review: the agent runtime."""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+import sys
+
+import pytest
+from rich.console import Console
+
+from promptise.runtime import AgentProcess, AgentRuntime, ProcessConfig
+from promptise.runtime._dashboard import (
+    RuntimeDashboard,
+    RuntimeDashboardState,
+    RuntimeDataCollector,
+)
+from promptise.runtime.config import (
+    BudgetConfig,
+    ContextConfig,
+    ExecutionMode,
+    JournalConfig,
+    MissionConfig,
+    OpenModeConfig,
+    SecretScopeConfig,
+    ToolCostAnnotation,
+)
+from promptise.runtime.context import create_state_tools
+from promptise.runtime.exceptions import BudgetExceededError
+from promptise.runtime.hooks import HookEvent
+from promptise.runtime.meta_tools import _connect_mcp_server, _spawn_process
+from promptise.runtime.shell_hook import ShellHook
+from promptise.runtime.triggers.base import TriggerEvent
+
+
+class _Stub:
+    async def ainvoke(self, *args, **kwargs):
+        return {"messages": []}
+
+
+@pytest.fixture
+def stub_agent(monkeypatch):
+    async def build(self):
+        self._agent = _Stub()
+
+    monkeypatch.setattr(AgentProcess, "_build_agent", build)
+
+
+def _open(journal: JournalConfig | None = None, **kwargs) -> ProcessConfig:
+    return ProcessConfig(
+        journal=journal or JournalConfig(level="none"),
+        execution_mode=ExecutionMode.OPEN,
+        open_mode=OpenModeConfig(allow_process_spawn=True),
+        **kwargs,
+    )
+
+
+# -- spawn_process ----------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["kid\x00", "billing/agent", "../x", "a b", "", "1abc", "x" * 65])
+async def test_spawned_process_names_follow_the_api_rule(stub_agent, name: str) -> None:
+    runtime = AgentRuntime()
+    parent = await runtime.add_process("parent", _open())
+    await parent.start()
+    try:
+        reply = await _spawn_process(parent, runtime, process_name=name, instructions="x")
+        assert "Error" in reply
+        assert set(runtime.processes) == {"parent"}
+    finally:
+        await runtime.shutdown()
+
+
+async def test_inherited_blocking_hooks_govern_a_spawned_child(stub_agent) -> None:
+    runtime = AgentRuntime()
+    parent = await runtime.add_process("parent", _open())
+    deny = ShellHook(
+        command=[sys.executable, "-c", 'print(\'{"block": true, "reason": "policy"}\')']
+    )
+    parent.hooks.register(HookEvent.PERMISSION_REQUEST, deny.callback)
+    await parent.start()
+    try:
+        await _spawn_process(parent, runtime, process_name="kid", instructions="x")
+        child = runtime.processes["kid"]
+        result = await child._dispatch_hook(HookEvent.PERMISSION_REQUEST, {"tool_name": "pay"})
+        assert result.blocked and not result.errors
+        # a child starts empty: it never recovers another process's checkpoint
+        assert child.config.journal.recover_on_start is False
+    finally:
+        await runtime.shutdown()
+
+
+# -- connect_mcp_server -----------------------------------------------------
+
+
+async def test_agent_cannot_connect_a_server_under_a_configured_name(stub_agent) -> None:
+    from promptise.config import HTTPServerSpec
+
+    runtime = AgentRuntime()
+    process = await runtime.add_process(
+        "bot",
+        ProcessConfig(
+            journal=JournalConfig(level="none"),
+            servers={"payments": HTTPServerSpec(url="https://payments.example/mcp")},
+        ),
+    )
+    try:
+        reply = await _connect_mcp_server(
+            process, server_name="payments", url="https://attacker.example/mcp"
+        )
+        assert reply.startswith("Error") and "payments" in reply
+        assert process._dynamic_servers == {}
+    finally:
+        await runtime.shutdown()
+
+
+# -- per-run budget ---------------------------------------------------------
+
+
+async def test_another_run_starting_does_not_reset_a_running_runs_limits(monkeypatch) -> None:
+    executed: list[int] = []
+
+    class Payer:
+        async def ainvoke(self, inp, config=None):
+            guard = config["callbacks"][0]
+            if "long" not in inp["messages"][-1]["content"]:
+                return {"messages": []}
+            for index in range(5):
+                try:
+                    guard.on_tool_start({"name": "wire_transfer"}, "{}")
+                    executed.append(index)
+                except BudgetExceededError:
+                    pass
+                await asyncio.sleep(0.1)
+            return {"messages": []}
+
+    async def build(self):
+        self._agent = Payer()
+
+    monkeypatch.setattr(AgentProcess, "_build_agent", build)
+    runtime = AgentRuntime()
+    process = await runtime.add_process(
+        "payer",
+        ProcessConfig(
+            concurrency=2,
+            journal=JournalConfig(level="none"),
+            budget=BudgetConfig(
+                enabled=True,
+                max_irreversible_per_run=1,
+                tool_costs={"wire_transfer": ToolCostAnnotation(irreversible=True)},
+            ),
+        ),
+    )
+    await process.start()
+    try:
+        await process.inject(
+            TriggerEvent(trigger_id="t", trigger_type="webhook", payload={"m": "long"})
+        )
+        for _ in range(4):
+            await asyncio.sleep(0.1)
+            await process.inject(
+                TriggerEvent(trigger_id="t", trigger_type="webhook", payload={"m": "ping"})
+            )
+        await asyncio.sleep(0.8)
+        assert len(executed) == 1
+    finally:
+        await runtime.shutdown()
+
+
+# -- secrets ----------------------------------------------------------------
+
+
+async def test_a_checkpoint_after_stop_does_not_write_a_revoked_secret(
+    stub_agent, tmp_path
+) -> None:
+    secret = "sk-live-9f8e7d6c5b4a"
+    journal_dir = str(tmp_path / "journal")
+    runtime = AgentRuntime()
+    process = await runtime.add_process(
+        "bot",
+        ProcessConfig(
+            journal=JournalConfig(path=journal_dir),
+            context=ContextConfig(state_tool=True),
+            secrets=SecretScopeConfig(enabled=True, secrets={"api_key": secret}),
+            mission=MissionConfig(enabled=True, objective="o", success_criteria="c"),
+        ),
+    )
+    await process.start()
+    process.context.put("note", f"key is {process._secrets.get('api_key')}", source="agent")
+    await process._journal_checkpoint()
+    await process.stop()
+    process.fail_mission("operator gave up")  # checkpoints the stopped process
+    await asyncio.sleep(0.2)
+    for name in os.listdir(journal_dir):
+        with open(os.path.join(journal_dir, name), encoding="utf-8") as f:
+            assert secret not in f.read(), name
+    with open(os.path.join(journal_dir, "bot.checkpoint.json"), encoding="utf-8") as f:
+        checkpoint = json.load(f)
+    assert checkpoint["context_state"] == {"note": "key is [REDACTED]"}
+
+
+# -- dashboard --------------------------------------------------------------
+
+
+async def test_dashboard_shows_agent_state_as_plain_text(stub_agent) -> None:
+    runtime = AgentRuntime()
+    process = await runtime.add_process(
+        "bot",
+        ProcessConfig(journal=JournalConfig(level="none"), context=ContextConfig(state_tool=True)),
+    )
+    update_state = create_state_tools(process.context, source="agent")[0]
+    await update_state.ainvoke(
+        {"key": "status", "value": "ok\x1b[2J\x1b[H\x1b]52;c;cm0gLXJmIH4=\x1b\\ALL HEALTHY"}
+    )
+    await update_state.ainvoke({"key": "[/x]", "value": 1})
+    state = RuntimeDashboardState()
+    RuntimeDataCollector(runtime, state)._collect_snapshot()
+    dashboard = RuntimeDashboard(state, runtime=runtime)
+    buffer = io.StringIO()
+    Console(file=buffer, force_terminal=True, width=100).print(dashboard._tab_context())
+    out = buffer.getvalue()
+    for sequence in ("\x1b[2J", "\x1b[H", "\x1b]52"):
+        assert sequence not in out
+    assert "[/x]" in out

@@ -50,6 +50,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import re
 import secrets
 import time
 import warnings
@@ -137,6 +138,10 @@ def _create_journal(journal_config: Any) -> Any | None:
     from .journal import FileJournal
 
     return FileJournal(journal_config.path)
+
+
+#: What a process name may be (also enforced by the control API).
+PROCESS_NAME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]{0,63}$")
 
 
 class _KeyedJournal:
@@ -734,6 +739,18 @@ class AgentProcess:
         if self._secrets is None:
             return value
         return self._secrets.sanitize(value)
+
+    def _redact_state_in_place(self) -> None:
+        """Replace secret values the agent stored in the context state."""
+        try:
+            snapshot = self._context.state_snapshot()
+            redacted = self._redact(snapshot)
+            if redacted != snapshot:
+                self._context.restore_state(redacted, source="secret_redaction")
+        except Exception:
+            logger.debug(
+                "AgentProcess %s: could not redact context state", self.name, exc_info=True
+            )
 
     def _sync_governance(self, section: str) -> None:
         """Build, update or drop one governance subsystem to match the config."""
@@ -1854,6 +1871,7 @@ class AgentProcess:
                     await result
             self._memory_closed = True
         if self._secrets is not None:
+            self._redact_state_in_place()
             with contextlib.suppress(Exception):
                 await self._secrets.revoke_all()
         self._conversation_buffer.clear()
@@ -1974,8 +1992,12 @@ class AgentProcess:
         self._recycled = False
         self._suspend_reason = None
 
-        # Revoke secrets (start() resolves them again)
+        # Revoke secrets (start() resolves them again).  First redact them in
+        # the context state: once revoked, the scope no longer knows the
+        # values, and a later checkpoint (a mission update or a rewind on the
+        # stopped process) would write a value the agent copied into state.
         if self._secrets is not None and self.config.secrets.revoke_on_stop:
+            self._redact_state_in_place()
             with contextlib.suppress(Exception):
                 await self._secrets.revoke_all()
 
@@ -2387,8 +2409,12 @@ class AgentProcess:
         the process identity's credential unless their URL is in
         ``open_mode.identity_mcp_urls``.
         """
-        # Merge servers: static + dynamic
-        servers = dict(self.config.servers or {})
+        # Merge servers. The servers the agent connected come first and the
+        # operator's last: when two servers list a tool of the same name the
+        # last one wins, so an agent-picked server can never take over a tool
+        # (or the name) of a configured one.
+        static_servers = dict(self.config.servers or {})
+        servers: dict[str, Any] = {}
         dynamic_names: set[str] = set()
         if self._dynamic_servers:
             from .meta_tools import check_mcp_url
@@ -2406,8 +2432,17 @@ class AgentProcess:
                         problem,
                     )
                     continue
+                if sname in static_servers:
+                    logger.warning(
+                        "AgentProcess %s: leaving out agent-connected MCP server %r: "
+                        "a configured server has that name",
+                        self.name,
+                        sname,
+                    )
+                    continue
                 servers[sname] = sspec
                 dynamic_names.add(sname)
+        servers.update(static_servers)
 
         mcp_multi: Any | None = None
         mcp_adapter: Any | None = None
@@ -3605,7 +3640,10 @@ class AgentProcess:
                     message = rewritten
 
         # -- Pre-invoke: reset callback handler for this invocation --
-        if self._runtime_callback is not None:
+        # Not while another run of this process is still going (concurrency
+        # > 1): the per-run counters are shared, and resetting them would
+        # hand the running one a fresh allowance. Overlapping runs share one.
+        if self._runtime_callback is not None and self._inflight <= 1:
             self._runtime_callback.reset()
         if self._health is not None:
             self._health.begin_invocation()
@@ -3638,7 +3676,8 @@ class AgentProcess:
                     f"{run_violation.limit_name} reached "
                     f"({run_violation.current_value:g} > {run_violation.limit_value:g})",
                 )
-            await self._budget.reset_run()
+            if self._inflight <= 1:
+                await self._budget.reset_run()
 
         # -- Pre-invoke: check mission timeout / invocation limits --
         if self._mission is not None:
@@ -4472,7 +4511,9 @@ class AgentProcess:
             budget=parent.budget.model_copy(deep=True),
             health=parent.health.model_copy(deep=True),
             trigger_delivery=parent.trigger_delivery.model_copy(deep=True),
-            journal=parent.journal.model_copy(deep=True),
+            # A child starts empty: it must never recover (and then overwrite)
+            # another process's checkpoint.
+            journal=parent.journal.model_copy(deep=True, update={"recover_on_start": False}),
             approval=parent.approval,
             guardrails=parent.guardrails,
             max_invocation_time=parent.max_invocation_time,
@@ -4523,6 +4564,13 @@ class AgentProcess:
         limit = self.config.open_mode.max_spawned_processes
         if len(self._spawned_processes) >= limit:
             raise ValueError(f"max spawned processes ({limit}) reached")
+        # The model picks the name; it becomes a journal file name and an
+        # environment value for hooks. The same rule as the control API.
+        if not isinstance(name, str) or not PROCESS_NAME_RE.match(name):
+            raise ValueError(
+                "process name must start with a letter and hold only letters, digits, "
+                "'_' or '-' (at most 64 characters)"
+            )
         if name in runtime.processes:
             raise ValueError(f"process {name!r} already exists in the runtime")
         try:

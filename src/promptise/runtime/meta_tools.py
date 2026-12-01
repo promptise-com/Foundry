@@ -388,6 +388,11 @@ async def _connect_mcp_server(
     """
     if server_name in process._dynamic_servers:
         return f"Error: server '{server_name}' already connected"
+    if server_name in (process.config.servers or {}):
+        return (
+            f"Error: '{server_name}' is the name of a server this agent was configured "
+            "with; pick another name"
+        )
     problem = await check_mcp_url(process, url)
     if problem is not None:
         return f"Error: {problem}"
