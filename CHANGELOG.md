@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Fixes from a maintenance review of the MCP server, MCPcast, the sandbox and the code-action node.
+
+### Security
+
+- **`AsymmetricJWTAuth` and `JwksAuth` accepted a token without `exp`** -- PyJWT checks `exp` only when the claim is there, so an IdP or signing service that left it out issued a credential that never expired. Both now require `exp`, like `JWTAuth` always has.
+- **A zstd or brotli response could take gigabytes before MCPcast's size caps refused it** -- httpx decodes a whole network read before the size check runs, and one zstd read can inflate to gigabytes (a 2 KB body reached over 250 MB in a test). The spec download, the generated upstream client and the wizard probe now ask for gzip or deflate only and refuse any other `Content-Encoding` unread. Projects generated from now on carry the check in their own `upstream.py`.
+- **Inlining a spec's `$ref`s had no size limit** -- `MCPCAST_MAX_SPEC_NODES` checked the spec as parsed, but each reference is copied when it is inlined, so a 64 KB spec whose references fan out grew past a gigabyte. Inlining now counts against the same budget. Stripe's spec inlines to about 524,000 nodes and GitHub's to about 171,000, inside the default 2,000,000.
+- **The model could raise `sandbox_exec`'s timeout without limit** -- the tool's `timeout` argument replaced `SandboxConfig.timeout`, so a command could run for days. It can now only shorten the configured timeout.
+- **`register_batch_tool`: a batch could call the batch tool** -- each level of nesting multiplied one request's work by up to twice `max_parallel`. A nested batch call is now refused. Declared `rate_limit` and `max_concurrent` already held across batches on a running server; a test now covers that.
+
+### Fixed
+
+- **`JWTAuth` answered some malformed tokens with `INTERNAL_ERROR`** -- a header or payload that is valid JSON but not an object, or a non-numeric `exp` or `nbf`, raised inside the provider and logged a stack trace. These are now authentication errors.
+- **A `roles` claim given as a string was split into letters** -- `"roles": "admin"` became the roles `a`, `d`, `m`, `i`, `n`. Roles are now read from a list or a space-separated string, the way `scope` already was.
+- **The code-action tool bridge kept running after a failed or cancelled run** -- it polled the cleaned-up sandbox every 30 ms indefinitely. It now stops with the run.
+- **A malformed tool request from a code-action program stopped the bridge** -- a request file that was not a JSON object, or had a non-string tool name, crashed the bridge, so the program's later tool calls waited until `exec_timeout`. It is now answered as a call to an unknown tool.
+- **MCPcast sent boolean and array path parameters as Python text** -- `True` and `['a', 'b']` went into the URL. They are now `true`/`false` and comma-separated, OpenAPI's default style.
+- **MCPcast with PyYAML 6.0.4 reported a deeply nested spec with a different message** -- 6.0.4 stops deep nesting in its scanner. The spec was still refused; the message is now the same "nested too deeply" on every PyYAML version.
+
 ## 1.11.0 — 2026-11-02
 
 Fixes from the full guide review on 1.10.1 and from building the demo system on `promptise run`: keyless Azure OpenAI, a function as approval-classifier fallback, the input `BLOCK` warning where it applies, whole lines from `promptise audit verify`, the TUI's MCP tab for runtime agents, and current model examples.

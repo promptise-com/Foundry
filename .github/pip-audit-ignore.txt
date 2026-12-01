@@ -9,7 +9,8 @@
 # which tenant a permission applies to. Promptise embeds Chroma as a local
 # client (docs/core/memory.md says not to expose a shared Chroma server), so
 # the exploit path is not reachable from Promptise itself.
-# Review: when chromadb publishes a release that fixes them, or 2026-12-01.
+# Checked 2026-11-30: still no fixed release (latest 1.5.9).
+# Review: when chromadb publishes a release that fixes them, or 2027-01-15.
 GHSA-36p7-vc44-83pf
 GHSA-f4j7-r4q5-qw2c
 GHSA-2wm9-hf6c-p5cr

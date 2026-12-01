@@ -195,3 +195,23 @@ async def test_backend_kill_container_defaults_to_stop():
     backend = Minimal(SandboxConfig())
     await backend.kill_container("cid")
     backend.stop_container.assert_awaited_once_with("cid")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("asked", "sent"), [(10**7, 30), (5, 5), (None, 30), (0, 30), (-1, 30)])
+async def test_sandbox_exec_timeout_is_capped_at_the_config(asked, sent):
+    """The model may shorten the operator's timeout, never extend it."""
+    from promptise.sandbox.session import CommandResult, SandboxSession
+    from promptise.sandbox.tools import SandboxExecTool
+
+    seen = []
+
+    class _Backend:
+        async def execute_command(self, cid, command, timeout, workdir):
+            seen.append(timeout)
+            return CommandResult(exit_code=0, stdout="ok", stderr="", timeout=False, duration=0)
+
+    tool = SandboxExecTool(SandboxSession("c1", _Backend(), SandboxConfig(timeout=30)))
+    args = {"command": "true"} if asked is None else {"command": "true", "timeout": asked}
+    await tool.ainvoke(args)
+    assert seen == [sent]

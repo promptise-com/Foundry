@@ -65,6 +65,13 @@ def _llm_result(text: str = "answer", prompt_tokens: int = 12, completion_tokens
     )
 
 
+async def _fire(handler: Any, event: str, *args: Any, **kwargs: Any) -> None:
+    """Call a LangChain callback the way LangChain does: await it if it is async."""
+    result = getattr(handler, event)(*args, **kwargs)
+    if asyncio.iscoroutine(result):
+        await result
+
+
 class _SimulatedGraph:
     """Fake agent graph that fires the LangChain callbacks a real run fires.
 
@@ -81,7 +88,9 @@ class _SimulatedGraph:
         handlers = [h for h in (config or {}).get("callbacks", []) if hasattr(h, "on_llm_start")]
         llm_run, tool_run = uuid4(), uuid4()
         for h in handlers:
-            h.on_llm_start(
+            await _fire(
+                h,
+                "on_llm_start",
                 {"kwargs": {"model_name": "gpt-5-mini"}},
                 ["System: be brief\nHuman: hi"],
                 run_id=llm_run,
@@ -89,14 +98,16 @@ class _SimulatedGraph:
         if self.llm_delay:
             await asyncio.sleep(self.llm_delay)
         for h in handlers:
-            h.on_llm_end(_llm_result(), run_id=llm_run)
-            h.on_tool_start({"name": "check_stock"}, "{'sku': 'MS-30'}", run_id=tool_run)
+            await _fire(h, "on_llm_end", _llm_result(), run_id=llm_run)
+            await _fire(
+                h, "on_tool_start", {"name": "check_stock"}, "{'sku': 'MS-30'}", run_id=tool_run
+            )
         await asyncio.sleep(0.02)
         for h in handlers:
             if self.tool_fails:
-                h.on_tool_error(RuntimeError("Unknown SKU MS-30."), run_id=tool_run)
+                await _fire(h, "on_tool_error", RuntimeError("Unknown SKU MS-30."), run_id=tool_run)
             else:
-                h.on_tool_end('{"units": 6}', run_id=tool_run, name="check_stock")
+                await _fire(h, "on_tool_end", '{"units": 6}', run_id=tool_run, name="check_stock")
         return {"messages": [*input.get("messages", []), AIMessage(content="6 in stock")]}
 
 
@@ -152,7 +163,12 @@ class TestCacheWithObservability:
         from promptise.cache import SemanticCache
 
         inner = _SimulatedGraph()
-        agent = _observed_agent(inner=inner, cache=SemanticCache(embedding=_Embed()))
+        agent = _observed_agent(
+            inner=inner,
+            cache=SemanticCache(
+                embedding=_Embed(), read_only_tools=["check_stock"], cache_tool_turns=True
+            ),
+        )
         caller = CallerContext(user_id="u1")
         with caplog.at_level(logging.WARNING):
             first = await agent.ainvoke(USER_MSG, caller=caller)
@@ -697,7 +713,12 @@ class TestOTLPTraces:
         from promptise.cache import SemanticCache
 
         provider, exporter = otel
-        agent = _otlp_agent(provider, cache=SemanticCache(embedding=_Embed()))
+        agent = _otlp_agent(
+            provider,
+            cache=SemanticCache(
+                embedding=_Embed(), read_only_tools=["check_stock"], cache_tool_turns=True
+            ),
+        )
         caller = CallerContext(user_id="u1")
         await agent.ainvoke(USER_MSG, caller=caller)
         await agent.ainvoke(USER_MSG, caller=caller)
@@ -753,14 +774,18 @@ class _LeakyGraph(_SimulatedGraph):
         handlers = [h for h in (config or {}).get("callbacks", []) if hasattr(h, "on_llm_start")]
         ok, failed = uuid4(), uuid4()
         for h in handlers:
-            h.on_tool_start(
+            await _fire(
+                h,
+                "on_tool_start",
                 {"name": "charge"},
                 str({"api_key": API_KEY, "auth": BEARER, "dsn": DB_URL}),
                 run_id=ok,
             )
-            h.on_tool_end(f'{{"receipt_to": "{EMAIL}"}}', run_id=ok, name="charge")
-            h.on_tool_start({"name": "refund"}, "{}", run_id=failed)
-            h.on_tool_error(PermissionError(f"key {API_KEY} rejected"), run_id=failed)
+            await _fire(h, "on_tool_end", f'{{"receipt_to": "{EMAIL}"}}', run_id=ok, name="charge")
+            await _fire(h, "on_tool_start", {"name": "refund"}, "{}", run_id=failed)
+            await _fire(
+                h, "on_tool_error", PermissionError(f"key {API_KEY} rejected"), run_id=failed
+            )
         return {"messages": [*input.get("messages", []), AIMessage(content="done")]}
 
 

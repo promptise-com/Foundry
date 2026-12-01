@@ -22,6 +22,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Mapping
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -29,6 +30,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from ._encoding import ACCEPT_ENCODING, unreadable_encoding
 from .schema import CredentialLocation, HttpMethod, MCPcastError, _scrub_tree
 
 __all__ = [
@@ -56,6 +58,12 @@ _METHODS: tuple[str, ...] = ("get", "head", "post", "put", "patch", "delete", "o
 # like Stripe's, whose mutually recursive schemas grow exponentially per hop
 # (3 hops already expand to >200 MB of JSON).
 _MAX_REF_DEPTH = 2
+
+# Nodes ``_deref`` may still produce in this ``extract_operations`` call. The
+# node budget checks the document as parsed; inlining copies a schema once per
+# reference, so a small spec whose refs fan out could otherwise grow to
+# gigabytes. ``None`` outside ``extract_operations`` (no limit).
+_INLINE_BUDGET: ContextVar[list[int] | None] = ContextVar("_INLINE_BUDGET", default=None)
 _DEFAULT_MAX_SPEC_BYTES = 20 * 1024 * 1024
 _DEFAULT_FETCH_SECONDS = 60.0
 MAX_DOCUMENT_NODES = 2_000_000
@@ -369,9 +377,15 @@ def _fetch(url: str, *, cancelled: Callable[[], bool] | None = None) -> str:
     try:
         with (
             httpx.Client(timeout=30, follow_redirects=True) as client,
-            client.stream("GET", url) as resp,
+            client.stream("GET", url, headers={"Accept-Encoding": ACCEPT_ENCODING}) as resp,
         ):
             resp.raise_for_status()
+            coding = unreadable_encoding(resp.headers)
+            if coding is not None:
+                raise MCPcastError(
+                    f"spec at {shown} is sent with Content-Encoding {coding!r}; MCPcast reads "
+                    "uncompressed, gzip or deflate responses"
+                )
             declared = resp.headers.get("content-length")
             if declared and declared.isdigit() and int(declared) > limit:
                 raise too_large
@@ -757,8 +771,20 @@ def extract_operations(
 
     Raises:
         MCPcastError: If the document has no ``paths``, or ``info`` or
-            ``paths`` is not a mapping — defects of the whole document.
+            ``paths`` is not a mapping — defects of the whole document — or
+            if inlining its ``$ref`` pointers would produce more than
+            ``MCPCAST_MAX_SPEC_NODES`` nodes.
     """
+    token = _INLINE_BUDGET.set([_max_document_nodes()])
+    try:
+        return _extract_operations(spec, base_url=base_url, spec_url=spec_url)
+    finally:
+        _INLINE_BUDGET.reset(token)
+
+
+def _extract_operations(
+    spec: Mapping[str, Any], *, base_url: str | None, spec_url: str | None
+) -> list[Operation]:
     if spec_url:
         spec_url = public_url(spec_url)
     info = spec.get("info")
@@ -1292,10 +1318,19 @@ def _deref(node: Any, spec: Mapping[str, Any], _hops: int = 0) -> Any:
         _UnresolvedRef: For an external reference (``other.yaml#/X``) or a
             local one that points nowhere — never silently ``{}``.
     """
+    if not isinstance(node, (list, dict)):
+        return node
+    budget = _INLINE_BUDGET.get()
+    if budget is not None:
+        budget[0] -= 1
+        if budget[0] < 0:
+            raise MCPcastError(
+                "spec grows past MCPCAST_MAX_SPEC_NODES "
+                f"({_max_document_nodes()}) when its $refs are inlined; raise "
+                "MCPCAST_MAX_SPEC_NODES if the spec is trusted"
+            )
     if isinstance(node, list):
         return [_deref(item, spec, _hops) for item in node]
-    if not isinstance(node, dict):
-        return node
     ref = node.get("$ref")
     if isinstance(ref, str):
         if _hops >= _MAX_REF_DEPTH:

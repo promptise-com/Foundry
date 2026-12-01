@@ -163,6 +163,33 @@ class TestLoadSpec:
         with pytest.raises(MCPcastError, match="could not fetch.*ConnectError"):
             load_spec("https://example.invalid/openapi.json")
 
+    def test_url_fetch_reads_only_gzip_or_deflate(self, monkeypatch):
+        """zstd/brotli can inflate one read past the cap before it is checked."""
+        import gzip
+
+        sent: list[str] = []
+        body = json.dumps(SPEC).encode()
+
+        def zstd(request: httpx.Request) -> httpx.Response:
+            sent.append(request.headers.get("accept-encoding", ""))
+            # a stream, like the network: the guard must run before anything is decoded
+            return httpx.Response(
+                200, headers={"content-encoding": "zstd"}, content=iter([b"\x28\xb5"])
+            )
+
+        _mock_http(monkeypatch, zstd)
+        with pytest.raises(MCPcastError, match="Content-Encoding 'zstd'"):
+            load_spec("https://h.example/openapi.json")
+        assert sent == ["gzip, deflate"]
+
+        _mock_http(
+            monkeypatch,
+            lambda r: httpx.Response(
+                200, headers={"content-encoding": "gzip"}, content=gzip.compress(body)
+            ),
+        )
+        assert load_spec("https://h.example/openapi.json") == SPEC
+
     def test_url_fetch_is_streamed_and_capped(self, monkeypatch):
         """A redirect can land anywhere: the body is never buffered past the cap."""
         body = json.dumps(SPEC).encode()
@@ -1570,3 +1597,44 @@ class TestRefNamedProperties:
         spec["paths"]["/odd"] = {"$ref": {"not": "a pointer"}, "get": {"operationId": "odd"}}
         ids = [o.operation_id for o in extract_operations(spec)]
         assert ids == ["registerSchema", "odd"]
+
+
+class TestInlineBudget:
+    @staticmethod
+    def _fan_out_spec(ops: int) -> dict:
+        """A has 20 properties that each $ref B (50 properties); every operation returns A."""
+        b = {"type": "object", "properties": {f"b{i}": {"type": "string"} for i in range(50)}}
+        a = {
+            "type": "object",
+            "properties": {f"a{i}": {"$ref": "#/components/schemas/B"} for i in range(20)},
+        }
+        paths = {
+            f"/r{n}": {
+                "get": {
+                    "operationId": f"r{n}",
+                    "responses": {
+                        "200": {
+                            "description": "ok",
+                            "content": {
+                                "application/json": {"schema": {"$ref": "#/components/schemas/A"}}
+                            },
+                        }
+                    },
+                }
+            }
+            for n in range(ops)
+        }
+        return {
+            "openapi": "3.0.3",
+            "info": {"title": "fan", "version": "1"},
+            "servers": [{"url": "https://api.example.com"}],
+            "paths": paths,
+            "components": {"schemas": {"A": a, "B": b}},
+        }
+
+    def test_ref_fan_out_is_bounded_by_the_node_budget(self, monkeypatch):
+        spec = self._fan_out_spec(10)
+        assert len(extract_operations(spec)) == 10
+        monkeypatch.setenv("MCPCAST_MAX_SPEC_NODES", "2000")
+        with pytest.raises(MCPcastError, match=r"\$refs are inlined"):
+            extract_operations(spec)

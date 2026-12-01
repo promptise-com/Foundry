@@ -454,9 +454,10 @@ class JWTAuth(_RevocableJWT):
         except Exception:
             raise AuthenticationError("Invalid JWT header")
 
-        if header.get("alg") != "HS256":
+        if not isinstance(header, dict) or header.get("alg") != "HS256":
+            alg = header.get("alg") if isinstance(header, dict) else None
             raise AuthenticationError(
-                f"Unsupported JWT algorithm: {header.get('alg')!r}. Only HS256 is accepted."
+                f"Unsupported JWT algorithm: {alg!r}. Only HS256 is accepted."
             )
 
         # Verify signature
@@ -477,6 +478,8 @@ class JWTAuth(_RevocableJWT):
             payload = json.loads(payload_json)
         except Exception:
             raise AuthenticationError("Invalid JWT payload")
+        if not isinstance(payload, dict):
+            raise AuthenticationError("Invalid JWT payload")
 
         # Check expiry — require exp claim to prevent indefinite tokens
         now = time.time()
@@ -485,14 +488,20 @@ class JWTAuth(_RevocableJWT):
                 "Token missing 'exp' (expiry) claim. Tokens without expiry are not accepted.",
                 suggestion="Include an 'exp' claim when generating JWT tokens.",
             )
-        if payload["exp"] < now:
+        exp = payload["exp"]
+        if isinstance(exp, bool) or not isinstance(exp, (int, float)):
+            raise AuthenticationError("Token 'exp' claim must be a number")
+        if exp < now:
             raise AuthenticationError(
                 "Token expired",
                 suggestion="Request a new authentication token",
             )
 
         # Check not-before
-        if "nbf" in payload and payload["nbf"] > now:
+        nbf = payload.get("nbf")
+        if nbf is not None and (isinstance(nbf, bool) or not isinstance(nbf, (int, float))):
+            raise AuthenticationError("Token 'nbf' claim must be a number")
+        if nbf is not None and nbf > now:
             raise AuthenticationError("Token not yet valid")
 
         _check_audience_and_issuer(payload, self._audiences, self._issuer)
@@ -664,7 +673,8 @@ class AsymmetricJWTAuth(_RevocableJWT):
                 "Install with: pip install PyJWT cryptography"
             )
 
-        kwargs: dict[str, Any] = {"algorithms": [self._algorithm]}
+        # PyJWT checks exp only when present; require it like JWTAuth does.
+        kwargs: dict[str, Any] = {"algorithms": [self._algorithm], "options": {"require": ["exp"]}}
         if self._audiences:
             kwargs["audience"] = list(self._audiences)
         if self._issuer is not None:
@@ -1045,11 +1055,13 @@ class JwksAuth(_RevocableJWT):
             )
 
         # Audience is required (enforced at construction); issuer is verified
-        # when configured. Signature + exp are always verified by PyJWT.
+        # when configured. Signature and exp are verified by PyJWT; exp is
+        # required, since PyJWT only checks it when the claim is present.
         kwargs: dict[str, Any] = {
             "algorithms": self._algorithms,
             "audience": self._audience,
             "leeway": self._leeway,
+            "options": {"require": ["exp"]},
         }
         if self._issuer is not None:
             kwargs["issuer"] = self._issuer
@@ -1377,6 +1389,15 @@ class APIKeyAuth:
 # =====================================================================
 
 
+def _claim_roles(value: Any) -> set[str]:
+    """Roles from a JWT ``roles`` claim: a list of strings or one space-separated string."""
+    if isinstance(value, str):
+        return set(value.split())
+    if isinstance(value, (list, tuple, set)):
+        return {r for r in value if isinstance(r, str)}
+    return set()
+
+
 def _build_client_context_from_jwt(
     payload: dict[str, Any],
     client_id: str,
@@ -1402,7 +1423,7 @@ def _build_client_context_from_jwt(
             ``tenant_id`` unset (tenant guards then fail closed).
     """
     # Roles: merge JWT "roles" claim with any provider-supplied roles
-    jwt_roles = set(payload.get("roles", []))
+    jwt_roles = _claim_roles(payload.get("roles"))
     all_roles = (existing_roles or set()) | jwt_roles
 
     # Scopes: parse space-separated "scope" claim (RFC 8693 / OAuth 2.0)
@@ -1570,7 +1591,7 @@ class AuthMiddleware:
 
         # Merge roles back to ctx.state for backward compatibility
         # with guards that read from ctx.state["roles"]
-        jwt_roles = set(jwt_payload.get("roles", []))
+        jwt_roles = _claim_roles(jwt_payload.get("roles"))
         ctx.state["roles"] = existing_roles | jwt_roles
 
         # Run enrichment hook if configured

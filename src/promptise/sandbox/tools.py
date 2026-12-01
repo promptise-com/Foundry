@@ -18,7 +18,10 @@ class SandboxExecInput(BaseModel):
     """Input schema for sandbox_exec tool."""
 
     command: str = Field(..., description="Shell command to execute in the sandbox")
-    timeout: int | None = Field(None, description="Optional timeout in seconds (default: 300)")
+    timeout: int | None = Field(
+        None,
+        description="Optional timeout in seconds; capped at the sandbox's configured timeout",
+    )
 
 
 class SandboxReadFileInput(BaseModel):
@@ -84,11 +87,14 @@ A command that exceeds its timeout is killed.
 
     async def _arun(self, command: str, timeout: int | None = None) -> str:
         """Execute command asynchronously."""
+        # The model may ask for less time than the operator's limit, never more.
+        limit = self.session.config.timeout
+        timeout = limit if not timeout or timeout <= 0 else min(timeout, limit)
         try:
             result = await self.session.execute(command, timeout=timeout)
 
             if result.timeout:
-                return f"ERROR: Command timed out after {timeout or self.session.config.timeout} seconds"
+                return f"ERROR: Command timed out after {timeout} seconds"
 
             output_parts = []
 
