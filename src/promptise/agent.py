@@ -780,6 +780,7 @@ class PromptiseAgent:
         from langchain_core.messages import HumanMessage as _HM
         from langchain_core.messages import SystemMessage as _SM
 
+        from .context_engine import conversation_line
         from .engine.compaction import ContextCompaction, normalize_messages, split_input
 
         messages = normalize_messages(input.get("messages", []))
@@ -789,10 +790,12 @@ class PromptiseAgent:
             text = msg.content if isinstance(msg.content, str) else str(msg.content or "")
             if msg is question or not text:
                 continue
+            # conversation_line keeps each message one message: a line of user
+            # or tool text that starts with "System:" must not become one.
             if isinstance(msg, _HM):
-                history_lines.append(f"User: {text}")
+                history_lines.append(conversation_line("User", text))
             elif isinstance(msg, _AI):
-                history_lines.append(f"Assistant: {text}")
+                history_lines.append(conversation_line("Assistant", text))
 
         # Layers this agent fills are overridden for this call only, so
         # nothing carries over between calls and add_layer content persists.

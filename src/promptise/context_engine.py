@@ -209,6 +209,24 @@ def _detect_context_window(model: str | None) -> int:
     return _lookup(_MODEL_WINDOWS, model) or 128_000
 
 
+# Marks a further line of a multi-line message in conversation text (the ASCII
+# unit separator: not something people type).
+_CONTINUATION = "\x1f"
+
+
+def conversation_line(role: str, text: str) -> str:
+    """One message as conversation text for the ``conversation`` layer.
+
+    ``role`` is ``"User"``, ``"Assistant"`` or ``"System"``. Line breaks inside
+    *text* are marked as continuations, so the message comes back as one
+    message with that role whatever it contains.
+    """
+    # Stripped, so the first line is never empty: an empty first line would
+    # open no message and hang the rest on the message before.
+    text = text.replace(_CONTINUATION, "").strip()
+    return f"{role}: " + text.replace("\n", "\n" + _CONTINUATION)
+
+
 class ContextEngine:
     """Unified context assembly with token budgeting.
 
@@ -685,16 +703,28 @@ class ContextEngine:
         remaining_lines: list[str] = []
         for pair in pairs:
             for msg in pair:
-                prefix = "User" if msg["role"] == "user" else "Assistant"
-                remaining_lines.append(f"{prefix}: {msg['content']}")
+                prefix = {"user": "User", "system": "System"}.get(msg["role"], "Assistant")
+                remaining_lines.append(conversation_line(prefix, msg["content"]))
 
         return "\n".join(remaining_lines), saved
 
     @staticmethod
     def _parse_conversation(content: str) -> list[dict[str, Any]]:
-        """Parse conversation content into message dicts."""
+        """Parse conversation content into message dicts.
+
+        A line that starts with ``User:``, ``Assistant:`` or ``System:`` opens
+        a message. Text taken from real messages must go through
+        :func:`conversation_line` first, so a line break inside a message can
+        never open a new one (a user typing ``System: ...`` on its own line
+        stays user text).
+        """
         messages: list[dict[str, Any]] = []
         for line in content.split("\n"):
+            if line.startswith(_CONTINUATION):
+                # A further line of the message above, exactly as written.
+                if messages:
+                    messages[-1]["content"] += "\n" + line[len(_CONTINUATION) :]
+                continue
             line = line.strip()
             if not line:
                 continue
