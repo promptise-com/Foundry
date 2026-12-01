@@ -45,10 +45,39 @@ from mcp.types import (
 from ._context import RequestContext, clear_context, set_context
 from ._di import DependencyResolver
 from ._errors import AuthenticationError, MCPError, ValidationError
+from ._guards import needs_identity
 from ._middleware import MiddlewareChain
 from ._validation import defer_validation_error, validate_arguments
 
 logger = logging.getLogger("promptise.server.testing")
+
+
+async def check_access(definition: Any, ctx: RequestContext) -> None:
+    """The last check before a handler runs: the guards, then ``auth=True``.
+
+    ``auth=True`` is enforced here as well as in ``AuthMiddleware``. If no
+    ``AuthMiddleware`` ran for this call (none installed, a mounted server
+    whose middleware was not carried over, a router added while serving), the
+    request has no client id and is refused instead of served.
+
+    A definition with an identity guard (roles, scopes, client id, tenant) is
+    covered by that guard, which passes only when a middleware put the
+    identity it asks for on the request.
+    """
+    if definition.guards:
+        await check_guards(definition.guards, ctx)
+    if (
+        getattr(definition, "auth", False)
+        and ctx.client_id is None
+        and not needs_identity(definition.guards)
+    ):
+        raise AuthenticationError(
+            "Authentication required",
+            suggestion=(
+                "No AuthMiddleware authenticated this call. Add one with "
+                "server.add_middleware(AuthMiddleware(...))."
+            ),
+        )
 
 
 async def check_guards(guards: list[Any], ctx: RequestContext) -> None:
@@ -255,13 +284,13 @@ class TestClient:
             # 4) Wrap handler with guard checks (guards run after
             #    middleware so auth middleware can populate roles first)
             effective_handler = handler
-            if tdef.guards:
-                _guards = tdef.guards
+            if tdef.guards or tdef.auth:
+                _tdef = tdef
                 _ctx = ctx
                 _real = handler
 
                 async def _guarded(**kw: Any) -> Any:
-                    await check_guards(_guards, _ctx)
+                    await check_access(_tdef, _ctx)
                     r = _real(**kw)
                     if asyncio.iscoroutine(r):
                         r = await r
