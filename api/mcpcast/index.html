@@ -23417,8 +23417,11 @@ the HTTP method: only routes of <code>read</code> tools reach the real API (when
 <em>live_reads</em> is on); every other route — including a <code>GET</code> the
 classifier escalated — is answered by a mock.  Mock responses are built
 from each operation's success response schema when <em>operations</em> are
-given, and echo the request otherwise.  Nothing that changes data ever
-reaches the real API during an evaluation.</p>
+given, and echo the request otherwise.  A <code>read</code> tool is one the
+classifier found to be a query from its method, its operation id and its
+path: a <code>POST</code> counts only when its id or last path segment leads with
+a query verb (<code>searchPets</code>, <code>/pets/search</code>), never because of what
+its summary says.</p>
 <p>Each route is expected under exactly the base the generated server uses
 for it — <em>base_url</em> when given, else the operation's own server, else
 the plan's <code>api.base_url</code> (the resolution order of the generated

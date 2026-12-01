@@ -31531,6 +31531,41 @@ cancelled right away.</p>
                   <code>0.0</code>
             </td>
           </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>max_pending</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Most jobs that may wait at once; another submission
+gets a retryable <code>QUEUE_FULL</code> error.  <code>0</code> means no limit.</p>
+              </div>
+            </td>
+            <td>
+                  <code>10000</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>max_pending_per_client</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Most waiting jobs one owner (client and
+tenant) may have; <code>0</code> means no limit.  Keeps one caller from
+filling the queue for everyone.</p>
+              </div>
+            </td>
+            <td>
+                  <code>1000</code>
+            </td>
+          </tr>
       </tbody>
     </table>
         <div class="language-text highlight"><pre><span></span><code>server = MCPServer(name="analytics")
@@ -34859,6 +34894,24 @@ the spec was not loaded from a URL.</p>
             </td>
             <td>
                   <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>max_response_bytes</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Largest API response a tool reads, in bytes
+(default 10 MB). A larger response is refused with a
+<code>RESPONSE_TOO_LARGE</code> tool error, not buffered.</p>
+              </div>
+            </td>
+            <td>
+                  <code>10 * 1024 * 1024</code>
             </td>
           </tr>
           <tr class="doc-section-item">

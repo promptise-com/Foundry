@@ -8123,6 +8123,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#promptise.observability_config.ObservabilityConfig.prometheus_host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        prometheus_host
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#promptise.observability_config.ObservabilityConfig.prometheus_port" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -11280,6 +11291,17 @@
     <span class="md-ellipsis">
       
         output_dir
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#promptise.observability_config.ObservabilityConfig.prometheus_host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        prometheus_host
       
     </span>
   </a>
@@ -14506,6 +14528,32 @@ request or trace.</p>
     <div class="doc doc-contents ">
 
         <p>Directory for HTML and JSON output files.</p>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h4 id="promptise.observability_config.ObservabilityConfig.prometheus_host" class="doc doc-heading">
+            <code class="highlight language-python"><span class="n">prometheus_host</span> <span class="o">=</span> <span class="s1">''</span></code>
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small>
+      <small class="doc doc-label doc-label-instance-attribute"><code>instance-attribute</code></small>
+  </span>
+
+<a href="#promptise.observability_config.ObservabilityConfig.prometheus_host" class="headerlink" title="Link to this section">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+        <p>Address the Prometheus metrics endpoint listens on.  The default,
+<code>""</code>, is every interface, so a scraper on another host can reach it;
+the endpoint has no authentication and shows agent ids, model names and
+tool names.  Set <code>"127.0.0.1"</code> to keep it on this machine.</p>
 
     </div>
 
