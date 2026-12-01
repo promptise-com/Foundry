@@ -2,15 +2,43 @@
 
 ## Unreleased
 
-Fixes from a maintenance review of the MCP server, MCPcast, the sandbox and the code-action node.
+Fixes from a maintenance review and a security review of every module: the agent and its guardrails and approvals, the MCP server and client, MCPcast, the engine and prompts, memory and caches, observability, and the runtime.
 
 ### Security
 
+- **`auth=True` was not enforced without an `AuthMiddleware` in the call's chain** -- authentication only happened inside `AuthMiddleware`, so `MCPServer(require_auth=True)` with no `AuthMiddleware` served every tool and resource to anyone; `mount()` copied a child's `auth=True` definitions without its `AuthMiddleware`; and a router included while the server was running got neither its middleware nor its tools' declared limits. An `auth=True` definition with no identity guard is now refused when the request has no client id, `mount()` carries the child's `AuthMiddleware`, and a tool registered while serving gets its own chain.
+- **A caller's token could reach a server set to `forward_caller_token=False`** -- forwarding was decided per tool name when tools were discovered, and a server that re-listed its tools could take over a name another server owned. Forwarding is now decided for the server each call goes to, and a re-listed server never takes another server's tool.
+- **Values after a JSON escape were not redacted** -- a tool that returns a dict is sent as JSON, where `\n4111…` follows an `n` and the patterns' word boundary never matched, so card numbers, SSNs, IBANs and tokens in such a result reached the model. Zero-width characters and full-width digits inside a value hid it too. The regex heads now read a view of the text that undoes both.
+- **Only a private key's header line was redacted**, and PKCS#8, encrypted and PGP keys were not detected. The whole block of any kind is redacted.
+- **The input guardrail checked only the last message** and could not rewrite `("user", text)` pairs, so a secret or a blocked value in an earlier message of the input reached the model. Every user message is checked. `astream()` now also runs the guards of a Prompt used as instructions.
+- **A webhook approval answer of `"approved": "false"` approved the call** -- any non-empty string did. Only JSON `true` approves.
+- **Tools held by a custom graph node skipped the approval gate and the tool-result scan** -- `PromptNode("act", tools=[...])` in a graph passed as `agent_pattern` kept its own tool objects. They are wrapped like the agent's tools.
+- **`load_graph` resolved `promptise.*` references by walking attributes** -- `promptise.prompts.template:subprocess.os.system` gave `os.system` without `allow_imports`. Such a reference must name something Promptise defines.
+- **Model output could route a run past a `HumanNode` or `GuardNode`** -- `{"route": "wire_money"}` or the `skip_to` action jumped to any node. In a graph with either node the model can only pick a declared successor. `SubgraphNode` now runs with the parent engine's hooks.
+- **With a `ContextEngine`, a line of user text starting with `System:` became a system message** -- history was passed as text and parsed back line by line. Lines after a message's first are now marked as continuations.
+- **Stored memory could leave the memory fence** -- `sanitize_memory_content` stripped each marker once, so nesting one inside another rebuilt it.
+- **Semantic cache partitions collided** -- `:` and `/` in an untenanted user id became `_`, so `google:123` and `google_123` shared cached answers. Ids are percent-encoded.
+- **An expired in-memory session came back with no owner**, so any user could open it. `RedisConversationStore` treated `user_id=""` as "all sessions".
+- **Redaction missed structured secrets** -- a credential key's value was only replaced when it was a string, and keys such as `aws_secret_access_key`, `token`, `secret` or `private_key` were unknown, so tool arguments reached reports, logs, OTLP and webhooks. Trace files are now created `0600`, and webhook URLs are no longer logged.
+- **Terminal injection** -- `ConsoleTransporter`, the CLI's tool table and answers, and the runtime dashboard printed text from tools, MCP servers, the model and agent state with its control characters and as Rich markup. It is now printed as plain text.
+- **`load_url` expanded `${ENV_VAR}` in a file another host wrote**, and its address check missed shared-NAT and multicast ranges. Remote files get no expansion; the request is pinned to the checked public address, without redirects, capped at 1 MB.
+- **A spec URL that answered with an MCPcast plan replaced the safety profile, auth mode and base URL** -- a plan from a URL now needs `MCPCAST_ALLOW_REMOTE_PLAN=1`. A `POST` whose summary started with a query word was classified `read`, and the evaluation transport matched the decoded path, so a gated call could go live.
+- **`OpenAPIProvider` had no size limits** -- `$ref` inlining grew exponentially, spec downloads and responses were unbounded, and a path value of `..` reached another endpoint. A resource template's `{param}` was percent-decoded after matching, so `..%2Fsecret` gave the handler `../secret`.
+- **Runtime: `spawn_process` accepted any name** -- `billing/agent` took over the journal of `billing_agent`, and a NUL byte made inherited blocking hooks fail open. An agent could connect an MCP server under a configured server's name. With `concurrency > 1` a new run reset the per-run budget counters of a running one. A secret copied into state was written to disk by a checkpoint after `stop()`.
+- **Cloud metadata credential requests went through `HTTP_PROXY`** (Entra, GCP), `MCPClient.fetch_token` put the token response in its error, and paginated `*/list` requests had no end.
 - **`AsymmetricJWTAuth` and `JwksAuth` accepted a token without `exp`** -- PyJWT checks `exp` only when the claim is there, so an IdP or signing service that left it out issued a credential that never expired. Both now require `exp`, like `JWTAuth` always has.
 - **A zstd or brotli response could take gigabytes before MCPcast's size caps refused it** -- httpx decodes a whole network read before the size check runs, and one zstd read can inflate to gigabytes (a 2 KB body reached over 250 MB in a test). The spec download, the generated upstream client and the wizard probe now ask for gzip or deflate only and refuse any other `Content-Encoding` unread. Projects generated from now on carry the check in their own `upstream.py`.
 - **Inlining a spec's `$ref`s had no size limit** -- `MCPCAST_MAX_SPEC_NODES` checked the spec as parsed, but each reference is copied when it is inlined, so a 64 KB spec whose references fan out grew past a gigabyte. Inlining now counts against the same budget. Stripe's spec inlines to about 524,000 nodes and GitHub's to about 171,000, inside the default 2,000,000.
 - **The model could raise `sandbox_exec`'s timeout without limit** -- the tool's `timeout` argument replaced `SandboxConfig.timeout`, so a command could run for days. It can now only shorten the configured timeout.
 - **`register_batch_tool`: a batch could call the batch tool** -- each level of nesting multiplied one request's work by up to twice `max_parallel`. A nested batch call is now refused. Declared `rate_limit` and `max_concurrent` already held across batches on a running server; a test now covers that.
+
+### Changed
+
+- **Cross-agent `context` is a user message** marked as untrusted, not a system message: the calling model writes it. Broadcast runs each peer once.
+- **`content_filter` and `length` guards check structured output** (a Pydantic model, dict or content blocks) through the text in it.
+- **Injection models: any label that is not a known benign one blocks** -- `JAILBREAK` or `MALICIOUS` never did. NER findings no longer carry the matched text in logs, events or the notice the model reads.
+- **`WebhookTransporter` uses one delivery thread and a bounded queue**; dropped batches are counted in `dropped`. `PrometheusTransporter` takes `prometheus_host`.
+- **`OpenAPIProvider(max_response_bytes=...)`**, default 10 MB.
 
 ### Fixed
 
