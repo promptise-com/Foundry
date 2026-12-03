@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-12-03
 
 Fixes from a maintenance review and a security review of every module: the agent and its guardrails and approvals, the MCP server and client, MCPcast, the engine and prompts, memory and caches, observability, and the runtime.
+
+### Upgrading from 1.11
+
+- **JWT tokens need `exp`** with `AsymmetricJWTAuth` and `JwksAuth`, as with `JWTAuth`.
+- **`auth=True` without an `AuthMiddleware` now refuses calls** instead of serving them: add `AuthMiddleware(...)` to a server built with `require_auth=True`.
+- **An MCPcast plan from a URL needs `MCPCAST_ALLOW_REMOTE_PLAN=1`**; a local plan file works as before.
+- **The Prometheus endpoint listens on `127.0.0.1`**: set `prometheus_host="0.0.0.0"` for a scraper on another host.
+- **In a graph with a `HumanNode` or `GuardNode`, model routing (`route`, `goto`, `skip_to`) is limited to the node's declared successors.**
+- **Cross-agent `context` arrives as a user message** marked untrusted, not a system message.
+- **`Depends()` providers run after authentication and guards**, not before.
+- **Redaction replaces any value under keys such as `token`, `secret` or `private_key`**, whatever its type.
 
 ### Security
 
