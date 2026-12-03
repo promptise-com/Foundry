@@ -14538,7 +14538,7 @@ request or trace.</p>
 
 
 <h4 id="promptise.observability_config.ObservabilityConfig.prometheus_host" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">prometheus_host</span> <span class="o">=</span> <span class="s1">''</span></code>
+            <code class="highlight language-python"><span class="n">prometheus_host</span> <span class="o">=</span> <span class="s1">'127.0.0.1'</span></code>
 
   <span class="doc doc-labels">
       <small class="doc doc-label doc-label-class-attribute"><code>class-attribute</code></small>
@@ -14550,10 +14550,11 @@ request or trace.</p>
 
     <div class="doc doc-contents ">
 
-        <p>Address the Prometheus metrics endpoint listens on.  The default,
-<code>""</code>, is every interface, so a scraper on another host can reach it;
-the endpoint has no authentication and shows agent ids, model names and
-tool names.  Set <code>"127.0.0.1"</code> to keep it on this machine.</p>
+        <p>Address the Prometheus metrics endpoint listens on.  The endpoint has
+no authentication and shows agent ids, model names and tool names, so by
+default it is reachable from this machine only.  Set <code>"0.0.0.0"</code> (every
+interface) for a scraper on another host, behind a firewall or network
+policy that limits who can reach the port.</p>
 
     </div>
 
