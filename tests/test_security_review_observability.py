@@ -110,8 +110,9 @@ def test_prometheus_transporter_takes_a_host() -> None:
 
     from promptise.observability_config import ObservabilityConfig
 
-    assert inspect.signature(PrometheusTransporter).parameters["host"].default == ""
-    assert ObservabilityConfig().prometheus_host == ""
+    # loopback by default: the endpoint has no authentication
+    assert inspect.signature(PrometheusTransporter).parameters["host"].default == "127.0.0.1"
+    assert ObservabilityConfig().prometheus_host == "127.0.0.1"
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")

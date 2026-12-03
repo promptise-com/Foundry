@@ -248,7 +248,7 @@ agent.collector.add_transporter(CallbackTransporter(callback=my_handler))
 | `webhook_headers` | `dict[str, str]` | `{}` | Custom HTTP headers for webhooks |
 | `otlp_endpoint` | `str` | `"http://localhost:4317"` | gRPC endpoint for OTLP |
 | `prometheus_port` | `int` | `9090` | Port for Prometheus metrics |
-| `prometheus_host` | `str` | `""` | Address the metrics endpoint listens on. The default is every interface, so a scraper on another host can reach it. The endpoint has no authentication and shows agent ids, model names and tool names: set `"127.0.0.1"` to keep it on this machine |
+| `prometheus_host` | `str` | `"127.0.0.1"` | Address the metrics endpoint listens on. The endpoint has no authentication and shows agent ids, model names and tool names, so by default only this machine can reach it. Set `"0.0.0.0"` for a scraper on another host, behind a firewall or network policy |
 | `on_event` | `Callable \| None` | `None` | User callback for CALLBACK transporter |
 | `correlation_id` | `str \| None` | `None` | Added to every structured-log line and OpenTelemetry span |
 

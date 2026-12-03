@@ -199,11 +199,12 @@ class ObservabilityConfig:
     prometheus_port: int = 9090
     """Port for the Prometheus metrics endpoint."""
 
-    prometheus_host: str = ""
-    """Address the Prometheus metrics endpoint listens on.  The default,
-    ``""``, is every interface, so a scraper on another host can reach it;
-    the endpoint has no authentication and shows agent ids, model names and
-    tool names.  Set ``"127.0.0.1"`` to keep it on this machine."""
+    prometheus_host: str = "127.0.0.1"
+    """Address the Prometheus metrics endpoint listens on.  The endpoint has
+    no authentication and shows agent ids, model names and tool names, so by
+    default it is reachable from this machine only.  Set ``"0.0.0.0"`` (every
+    interface) for a scraper on another host, behind a firewall or network
+    policy that limits who can reach the port."""
 
     on_event: Callable[..., Any] | None = None
     """User callback for the CALLBACK transporter.  Receives a single

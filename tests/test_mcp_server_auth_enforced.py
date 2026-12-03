@@ -136,3 +136,42 @@ async def test_readiness_resource_does_not_carry_exception_text() -> None:
     health.register_resources(server)
     text = str(await TestClient(server).read_resource("health://readiness"))
     assert "hunter2" not in text and "not_ready" in text
+
+
+async def test_dependency_providers_run_only_after_authentication() -> None:
+    from promptise.mcp.server import Depends
+
+    ran: list[str] = []
+
+    def database() -> str:
+        ran.append("db")
+        return "conn"
+
+    server = MCPServer("s")
+    server.add_middleware(_keys())
+
+    @server.tool(auth=True)
+    async def query(sql: str, db: str = Depends(database)) -> str:
+        return f"{db}:{sql}"
+
+    for _ in range(3):
+        refused = await TestClient(server).call_tool("query", {"sql": "x"})
+        assert _code(refused) == "AUTHENTICATION_ERROR"
+    assert ran == []
+    ok = await TestClient(server, meta={"x-api-key": "k1"}).call_tool("query", {"sql": "x"})
+    assert ok[0].text == "conn:x" and ran == ["db"]
+
+
+async def test_framework_objects_still_arrive_through_depends() -> None:
+    from promptise.mcp.server import BackgroundTasks, Depends
+
+    done: list[str] = []
+    server = MCPServer("s")
+
+    @server.tool()
+    async def kick(bg: BackgroundTasks = Depends(BackgroundTasks)) -> str:
+        bg.add(lambda: done.append("ran"))
+        return "queued"
+
+    out = await TestClient(server).call_tool("kick", {})
+    assert out[0].text == "queued"
