@@ -8,7 +8,24 @@ from typing import Any
 import httpx
 import pytest
 
-from promptise.mcp.server import MCPServer, OpenAPIProvider, TestClient
+from promptise._outbound import PinnedTarget
+from promptise.mcp.server import MCPServer, OpenAPIProvider, TestClient, _openapi
+
+
+@pytest.fixture(autouse=True)
+def _no_dns_pinning(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests check how calls map to requests, against made-up hosts.
+
+    Resolving and pinning each request (tested in test_openapi_path_ssrf.py)
+    would need real DNS for them, so it passes the URL through unchanged.
+    """
+
+    async def passthrough(url: str, **kwargs: Any) -> PinnedTarget:
+        return PinnedTarget(url)
+
+    monkeypatch.setattr("promptise._outbound.pin_target", passthrough)
+    monkeypatch.setattr(_openapi, "_pin_sync", lambda url: (url, {}, {}))
+
 
 SPEC: dict[str, Any] = {
     "openapi": "3.0.0",

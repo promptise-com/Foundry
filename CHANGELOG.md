@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.12.1 — 2026-12-06
+
+Security fixes for `OpenAPIProvider`: a spec can no longer send a generated tool's request to an internal host.
+
+### Upgrading from 1.12.0
+
+- **A spec path must start with `/`**, as OpenAPI requires; a spec with another path is refused when it is loaded.
+- **Each tool call resolves the API's host and connects to the checked address**; pass `allow_private=True` only for an internal API you trust.
+- **`auth_header` without `base_url` logs a warning**: pass `base_url` so the spec cannot choose where your credential goes.
+
+### Security
+
+- **A spec path could send an `OpenAPIProvider` tool's request to an internal host** ([GHSA-q823-288j-v9xj](https://github.com/promptise-com/Foundry/security/advisories/GHSA-q823-288j-v9xj)) -- the private-address check ran on the base URL only, and each request went to the base URL followed by the spec's path. With a base URL that has no path, a path such as `@127.0.0.1:9001/internal` made `127.0.0.1` the host. A path must now start with `/` (OpenAPI requires it), and a request whose scheme, host or port differs from the base URL's is refused. Affects 1.0.0 to 1.12.0. Reported by Aleksandr Kovalko ([@gistrec](https://github.com/gistrec)).
+- **`OpenAPIProvider` checked the API's address only when the spec was loaded** -- each request resolved the host again, so a DNS answer that changed later (DNS rebinding), or a host that did not resolve at load time, could send a tool's request to an internal address. Every request, and the spec download, now resolves the host, refuses a private answer and connects to the address that was checked.
+- **A spec could hand the `Host` and framing headers to the tool caller** -- a header parameter named `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `TE`, `Upgrade` or `Trailer` became a tool argument. Such parameters are now dropped with a warning.
+- **Spec text reached the model without a limit** -- an operation's summary or a parameter's description became a tool description of any length. Each is now cut to 1,000 characters.
+- **`OpenAPIProvider` logs a warning when `auth_header` is used without `base_url`**: the spec's `servers` entry then decides where the credential is sent.
+
 ## 1.12.0 — 2026-12-03
 
 Fixes from a maintenance review and a security review of every module: the agent and its guardrails and approvals, the MCP server and client, MCPcast, the engine and prompts, memory and caches, observability, and the runtime.

@@ -103,8 +103,83 @@ def _validate_url_not_private(url: str, *, hint: str = _INTERNAL_API_HINT) -> No
             raise ValueError(f"URL {url!r} resolves to private/internal IP {ip}. {hint}")
 
 
+#: Request headers a spec may not hand to the tool caller: they decide where
+#: and how the request is framed, not what it asks for.
+_RESERVED_HEADERS = frozenset(
+    {"host", "content-length", "transfer-encoding", "connection", "te", "upgrade", "trailer"}
+)
+#: Longest description a spec puts in front of the model, per tool or argument.
+#: Spec text is untrusted: a hostile spec could otherwise fill the model's
+#: context with instructions.
+_MAX_DESCRIPTION_CHARS = 1000
+
+
+def _cap(text: Any) -> str:
+    """*text* as a string of at most ``_MAX_DESCRIPTION_CHARS`` characters."""
+    text = "" if text is None else str(text)
+    if len(text) <= _MAX_DESCRIPTION_CHARS:
+        return text
+    return text[: _MAX_DESCRIPTION_CHARS - 1] + "\u2026"
+
+
+def _pin_sync(url: str) -> tuple[str, dict[str, str], dict[str, Any]]:
+    """Resolve *url*'s host now, refuse a non-public answer, and pin to it.
+
+    The synchronous twin of :func:`promptise._outbound.pin_target`, for the
+    spec download: returns the URL naming the checked IP, the ``Host``
+    header and the httpx extensions (TLS server name), so httpx never
+    resolves the name again.
+    """
+    import socket
+
+    parsed = urlparse(url)
+    host = parsed.hostname or ""
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    addresses = [ipaddress.ip_address(str(info[4][0]).split("%", 1)[0]) for info in infos]
+    if not addresses:
+        raise ValueError(f"{host!r} did not resolve")
+    for ip in addresses:
+        if _is_private_ip(ip):
+            raise ValueError(
+                f"URL {url!r} resolves to private/internal IP {ip}. {_INTERNAL_API_HINT}"
+            )
+    ip = addresses[0]
+    netloc = f"[{ip}]" if ip.version == 6 else str(ip)
+    if parsed.port:
+        netloc += f":{parsed.port}"
+    userinfo, at, host_header = parsed.netloc.rpartition("@")
+    if at:
+        netloc = f"{userinfo}@{netloc}"
+    extensions: dict[str, Any] = {"sni_hostname": host} if parsed.scheme == "https" else {}
+    return parsed._replace(netloc=netloc).geturl(), {"Host": host_header}, extensions
+
+
 def _is_absolute_http(url: str) -> bool:
     return url.startswith("http://") or url.startswith("https://")
+
+
+def _origin(url: str) -> tuple[str, str, int | None]:
+    """Scheme, host and port of *url*, as httpx will connect to them."""
+    import httpx
+
+    parsed = httpx.URL(url)
+    return parsed.scheme, parsed.host, parsed.port
+
+
+def _check_path_key(path: Any) -> None:
+    """Refuse a spec path that does not start with ``/``.
+
+    The request URL is the base URL followed by the path, so a path such as
+    ``@127.0.0.1:9001/x``, ``:8080/x`` or ``.attacker.example/x`` would change
+    the host or port after the base URL passed the private-address check.
+    OpenAPI requires every path to begin with ``/``.
+    """
+    if not isinstance(path, str) or not path.startswith("/"):
+        raise ValueError(
+            f"OpenAPI path {path!r} must start with '/': a path is appended to the "
+            "base URL and must not change its host or port"
+        )
 
 
 class OpenAPIProvider:
@@ -124,7 +199,10 @@ class OpenAPIProvider:
         include: Only include operations matching these operation IDs.
         exclude: Exclude operations matching these operation IDs.
         auth_header: Default auth header for requests (e.g.
-            ``("Authorization", "Bearer tok-123")``).
+            ``("Authorization", "Bearer tok-123")``). It is sent to the base
+            URL, so pass ``base_url`` too unless you trust whoever wrote the
+            spec: otherwise the spec's ``servers`` entry decides where your
+            credential goes.
         tags: Tags to apply to all generated tools.
         max_response_bytes: Largest API response a tool reads, in bytes
             (default 10 MB). A larger response is refused with a
@@ -132,7 +210,10 @@ class OpenAPIProvider:
         allow_private: Allow the spec URL and the API base URL to be on a
             loopback, private or link-local address. Off by default, so a
             spec cannot point the generated tools at internal services (SSRF
-            protection). Turn it on only for an internal API you trust.
+            protection). The address is checked again on every request and
+            the request goes to the address that was checked, so a DNS answer
+            that changes later cannot reach an internal host. Turn it on only
+            for an internal API you trust.
     """
 
     def __init__(
@@ -174,9 +255,7 @@ class OpenAPIProvider:
             try:
                 import httpx
 
-                if not self._allow_private:
-                    _validate_url_not_private(raw)
-                return json.loads(_fetch_spec(httpx, raw))
+                return json.loads(_fetch_spec(httpx, raw, pin=not self._allow_private))
             except ImportError:
                 raise ImportError(
                     "httpx is required to fetch OpenAPI specs from URLs. "
@@ -230,7 +309,15 @@ class OpenAPIProvider:
         if base and _is_absolute_http(base) and not self._allow_private:
             _validate_url_not_private(base)
 
+        if self._auth_header and self._base_url is None:
+            logger.warning(
+                "OpenAPIProvider: auth_header is sent to %r, the address the spec names. "
+                "Pass base_url= so the spec cannot choose where your credential goes.",
+                base,
+            )
+
         for path, methods in paths.items():
+            _check_path_key(path)
             if "$ref" in methods:
                 methods = {**self._resolve_ref(methods["$ref"], spec), **methods}
             # Path-level parameters apply to every operation on the path;
@@ -303,10 +390,17 @@ class OpenAPIProvider:
             location = param.get("in", "query")
             if not name or name in properties:
                 continue
+            if location == "header" and str(name).lower() in _RESERVED_HEADERS:
+                logger.warning(
+                    "OpenAPI: header parameter %r is not offered to callers: it decides "
+                    "where and how the request is sent",
+                    name,
+                )
+                continue
             if location == "body":
                 # Swagger 2.x body parameter: the whole JSON body
                 schema = self._deref(param.get("schema", {}), spec)
-                properties[name] = {**schema, "description": param.get("description", name)}
+                properties[name] = {**schema, "description": _cap(param.get("description", name))}
                 locations[name] = "body:whole"
             else:
                 # Swagger 2.x puts the type on the parameter itself
@@ -314,7 +408,7 @@ class OpenAPIProvider:
                     k: param[k] for k in ("type", "format", "items", "enum") if k in param
                 }
                 schema = self._deref(schema or {"type": "string"}, spec)
-                properties[name] = {**schema, "description": param.get("description", name)}
+                properties[name] = {**schema, "description": _cap(param.get("description", name))}
                 locations[name] = location
             if param.get("required", False) or location == "path":
                 required.append(name)
@@ -441,7 +535,7 @@ class OpenAPIProvider:
         from ._types import ToolAnnotations
 
         tool_name = f"{self._prefix}{op['operation_id']}"
-        description = op.get("summary") or op.get("description") or tool_name
+        description = _cap(op.get("summary") or op.get("description") or tool_name)
         method = op["method"]
         path = op["path"]
         base_url = op["base_url"]
@@ -458,6 +552,7 @@ class OpenAPIProvider:
         )
 
         max_bytes = self._max_response_bytes
+        pin = not self._allow_private
 
         async def handler(**arguments: Any) -> Any:
             try:
@@ -505,14 +600,51 @@ class OpenAPIProvider:
             if auth_header:
                 headers[auth_header[0]] = auth_header[1]
 
+            url = f"{base_url}{url_path}"
+            # The base URL passed the private-address check; the request must
+            # go to that same scheme, host and port.
+            if _is_absolute_http(base_url) and _origin(url) != _origin(base_url):
+                raise ToolError(
+                    f"{method} {path}: the request URL leaves the API's host",
+                    code="VALIDATION_ERROR",
+                )
+
+            # Resolve the host again for this request and send it to the
+            # address checked here: a DNS answer that changed since the spec
+            # was loaded cannot move the request to an internal host.
+            extensions: dict[str, Any] = {}
+            if pin:
+                from promptise._outbound import BlockedTarget, pin_target
+
+                try:
+                    target = await pin_target(url)
+                except BlockedTarget as exc:
+                    raise ToolError(
+                        f"{method} {path}: the API's host now resolves to a private or "
+                        "internal address; the request was not sent",
+                        code="VALIDATION_ERROR",
+                    ) from exc
+                except OSError as exc:
+                    raise ToolError(
+                        f"{method} {path}: the API's host did not resolve",
+                        code="UPSTREAM_ERROR",
+                        retryable=True,
+                    ) from exc
+                url = target.url
+                headers = {**headers, **target.headers}
+                extensions = target.extensions
+
             async with (
-                httpx.AsyncClient(timeout=30, cookies=cookies or None) as client,
+                httpx.AsyncClient(
+                    timeout=30, cookies=cookies or None, follow_redirects=False
+                ) as client,
                 client.stream(
                     method,
-                    f"{base_url}{url_path}",
+                    url,
                     params=query or None,
                     headers=headers,
                     json=json_body,
+                    extensions=extensions,
                 ) as resp,
             ):
                 too_large = ToolError(
@@ -560,12 +692,22 @@ class OpenAPIProvider:
         server._input_models[tool_name] = _arguments_model(tool_name, input_schema)
 
 
-def _fetch_spec(httpx: Any, url: str) -> str:
-    """Download a spec as text, refusing more than ``_MAX_SPEC_BYTES``."""
+def _fetch_spec(httpx: Any, url: str, *, pin: bool = True) -> str:
+    """Download a spec as text, refusing more than ``_MAX_SPEC_BYTES``.
+
+    With *pin*, the host is resolved here, refused unless every address is
+    public, and the download goes to the address that was checked.
+    """
     too_large = ValueError(f"OpenAPI spec at {url} is larger than {_MAX_SPEC_BYTES} bytes")
+    target, extra, extensions = _pin_sync(url) if pin else (url, {}, {})
     with (
-        httpx.Client(timeout=30) as client,
-        client.stream("GET", url, headers={"Accept-Encoding": _ACCEPT_ENCODING}) as resp,
+        httpx.Client(timeout=30, follow_redirects=False) as client,
+        client.stream(
+            "GET",
+            target,
+            headers={**extra, "Accept-Encoding": _ACCEPT_ENCODING},
+            extensions=extensions,
+        ) as resp,
     ):
         resp.raise_for_status()
         coding = _unreadable_encoding(resp.headers)
