@@ -255,13 +255,13 @@ For a curated, typed server (descriptions written for agents, selected operation
 | `prefix` | `""` | Prepended to tool names as given (include your own `_`) |
 | `include` | All | Only these operation IDs |
 | `exclude` | None | Skip these operation IDs |
-| `auth_header` | None | `(header_name, value)` sent on every request |
+| `auth_header` | None | `(header_name, value)` sent on every request, to the base URL. Pass `base_url` with it unless you wrote the spec yourself: otherwise the spec decides where the credential goes, and a warning is logged |
 | `tags` | `[]` | Tags for all generated tools |
 | `allow_private` | `False` | Allow a spec URL or base URL on a loopback, private or link-local address. Turn it on only for an internal API you trust |
 
 Tool names are the `operationId` (or `<method>_<path>`) with `-` and `/` replaced by `_`.
 
-By default, a spec URL or base URL that resolves to a private or loopback address is refused, so a spec cannot point the tools at internal services. To bridge an internal API on purpose, pass `allow_private=True`:
+By default, a spec URL or base URL that resolves to a private or loopback address is refused, so a spec cannot point the tools at internal services. The host is resolved again for every request and the request is sent to the address that was checked, so a DNS answer that changes after the spec is loaded (DNS rebinding) cannot reach an internal host either. Redirects are not followed. To bridge an internal API on purpose, pass `allow_private=True`:
 
 ```python
 provider = OpenAPIProvider(
@@ -270,7 +270,16 @@ provider = OpenAPIProvider(
 )
 ```
 
-`register()` raises a `ValueError` when the tools would have no absolute API address: the spec has no `servers` entry, or a relative one and no spec URL to resolve it against. Pass `base_url` in that case.
+`register()` raises a `ValueError` when the tools would have no absolute API address: the spec has no `servers` entry, or a relative one and no spec URL to resolve it against. Pass `base_url` in that case. It also refuses a spec whose path does not start with `/`, as OpenAPI requires, and a call whose request would leave the base URL's scheme, host or port.
+
+### A spec you did not write
+
+Treat a third-party spec as untrusted input:
+
+- **Pass `base_url` yourself** when you also pass `auth_header`, so your credential goes only to the API you meant.
+- **Its text reaches the model.** Summaries and descriptions become tool and argument descriptions, cut to 1,000 characters each. Read them before you expose the tools, as you would any tool description.
+- **The method decides the annotations.** A `GET` operation is marked read-only whatever it does, so don't let approval rules trust `read_only_hint` alone for generated tools; gate them by name with `include` / `exclude` or an approval policy.
+- **Some headers stay out of the caller's hands.** Header parameters named `Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `TE`, `Upgrade` or `Trailer` are dropped from the tool's inputs with a warning.
 
 ---
 
