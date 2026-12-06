@@ -34873,7 +34873,10 @@ the spec was not loaded from a URL.</p>
             <td>
               <div class="doc-md-description">
                 <p>Default auth header for requests (e.g.
-<code>("Authorization", "Bearer tok-123")</code>).</p>
+<code>("Authorization", "Bearer tok-123")</code>). It is sent to the base
+URL, so pass <code>base_url</code> too unless you trust whoever wrote the
+spec: otherwise the spec's <code>servers</code> entry decides where your
+credential goes.</p>
               </div>
             </td>
             <td>
@@ -34926,7 +34929,10 @@ the spec was not loaded from a URL.</p>
                 <p>Allow the spec URL and the API base URL to be on a
 loopback, private or link-local address. Off by default, so a
 spec cannot point the generated tools at internal services (SSRF
-protection). Turn it on only for an internal API you trust.</p>
+protection). The address is checked again on every request and
+the request goes to the address that was checked, so a DNS answer
+that changes later cannot reach an internal host. Turn it on only
+for an internal API you trust.</p>
               </div>
             </td>
             <td>

@@ -3791,6 +3791,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#a-spec-you-did-not-write" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A spec you did not write
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -10137,6 +10148,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#a-spec-you-did-not-write" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A spec you did not write
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -10937,7 +10959,7 @@
 <tr>
 <td><code>auth_header</code></td>
 <td>None</td>
-<td><code>(header_name, value)</code> sent on every request</td>
+<td><code>(header_name, value)</code> sent on every request, to the base URL. Pass <code>base_url</code> with it unless you wrote the spec yourself: otherwise the spec decides where the credential goes, and a warning is logged</td>
 </tr>
 <tr>
 <td><code>tags</code></td>
@@ -10952,13 +10974,21 @@
 </tbody>
 </table>
 <p>Tool names are the <code>operationId</code> (or <code>&lt;method&gt;_&lt;path&gt;</code>) with <code>-</code> and <code>/</code> replaced by <code>_</code>.</p>
-<p>By default, a spec URL or base URL that resolves to a private or loopback address is refused, so a spec cannot point the tools at internal services. To bridge an internal API on purpose, pass <code>allow_private=True</code>:</p>
+<p>By default, a spec URL or base URL that resolves to a private or loopback address is refused, so a spec cannot point the tools at internal services. The host is resolved again for every request and the request is sent to the address that was checked, so a DNS answer that changes after the spec is loaded (DNS rebinding) cannot reach an internal host either. Redirects are not followed. To bridge an internal API on purpose, pass <code>allow_private=True</code>:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">provider</span> <span class="o">=</span> <span class="n">OpenAPIProvider</span><span class="p">(</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>    <span class="s2">"http://10.0.4.12:8080/openapi.json"</span><span class="p">,</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="n">allow_private</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>   <span class="c1"># this API lives on the internal network</span>
 </span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="p">)</span>
 </span></code></pre></div>
-<p><code>register()</code> raises a <code>ValueError</code> when the tools would have no absolute API address: the spec has no <code>servers</code> entry, or a relative one and no spec URL to resolve it against. Pass <code>base_url</code> in that case.</p>
+<p><code>register()</code> raises a <code>ValueError</code> when the tools would have no absolute API address: the spec has no <code>servers</code> entry, or a relative one and no spec URL to resolve it against. Pass <code>base_url</code> in that case. It also refuses a spec whose path does not start with <code>/</code>, as OpenAPI requires, and a call whose request would leave the base URL's scheme, host or port.</p>
+<h3 id="a-spec-you-did-not-write">A spec you did not write<a class="headerlink" href="#a-spec-you-did-not-write" title="Link to this section">&para;</a></h3>
+<p>Treat a third-party spec as untrusted input:</p>
+<ul>
+<li><strong>Pass <code>base_url</code> yourself</strong> when you also pass <code>auth_header</code>, so your credential goes only to the API you meant.</li>
+<li><strong>Its text reaches the model.</strong> Summaries and descriptions become tool and argument descriptions, cut to 1,000 characters each. Read them before you expose the tools, as you would any tool description.</li>
+<li><strong>The method decides the annotations.</strong> A <code>GET</code> operation is marked read-only whatever it does, so don't let approval rules trust <code>read_only_hint</code> alone for generated tools; gate them by name with <code>include</code> / <code>exclude</code> or an approval policy.</li>
+<li><strong>Some headers stay out of the caller's hands.</strong> Header parameters named <code>Host</code>, <code>Content-Length</code>, <code>Transfer-Encoding</code>, <code>Connection</code>, <code>TE</code>, <code>Upgrade</code> or <code>Trailer</code> are dropped from the tool's inputs with a warning.</li>
+</ul>
 <hr />
 <h2 id="batch-tool-calls">Batch Tool Calls<a class="headerlink" href="#batch-tool-calls" title="Link to this section">&para;</a></h2>
 <h3 id="when-you-need-it_4">When you need it<a class="headerlink" href="#when-you-need-it_4" title="Link to this section">&para;</a></h3>
@@ -11686,7 +11716,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 24, 2026 22:32:29 UTC">2026-10-24</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 6, 2026 20:27:39 UTC">2026-12-06</span>
   </span>
 
     
