@@ -21,6 +21,7 @@ import inspect
 import json
 import logging
 import secrets
+import warnings
 import weakref
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
@@ -218,8 +219,17 @@ class MCPServer:
         name: Server name advertised to MCP clients.
         version: Server version string.
         instructions: Optional instructions sent to clients on initialisation.
-        require_auth: Force ``auth=True`` on every registered tool,
-            resource and prompt.
+        auth: An auth provider (``JWTAuth``, ``JwksAuth``, ``APIKeyAuth``,
+            your own) or a ready ``AuthMiddleware``.  The server
+            authenticates with it before any other middleware, and every
+            tool, resource and prompt needs a verified caller unless it is
+            registered with ``public=True``.  A caller without valid
+            credentials is shown only the public ones in ``tools/list``,
+            ``resources/list`` and ``prompts/list``.  Without ``auth=``,
+            a definition is protected only when it says ``auth=True``,
+            ``roles=`` or has an identity guard.
+        require_auth: Force authentication on every registered tool,
+            resource and prompt, with no ``public=True`` exceptions.
         require_tenant: Make tenant identity a server-wide invariant: every
             tool, resource and prompt authenticates and carries a
             ``RequireTenant`` guard, so a client whose token lacks the
@@ -259,6 +269,7 @@ class MCPServer:
         instructions: str | None = None,
         auto_manifest: bool = True,
         shutdown_timeout: float | None = 30.0,
+        auth: Any = None,
         require_auth: bool = False,
         require_tenant: bool = False,
         hide_unauthorized_tools: bool = False,
@@ -310,6 +321,12 @@ class MCPServer:
 
         # Auth provider (auto-tracked from AuthMiddleware for transport gating)
         self._auth_provider: Any = None
+        # MCPServer(auth=...): authenticated unless public=True
+        self._auth_default = False
+        self._auth_middleware: Any = None
+        self._public_warned: set[str] = set()
+        if auth is not None:
+            self._install_auth(auth)
 
         # Exception handler registry
         from ._exception_handlers import ExceptionHandlerRegistry
@@ -356,6 +373,8 @@ class MCPServer:
         timeout: float | None = None,
         guards: list[Any] | None = None,
         roles: list[str] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         # Tool annotations (MCP spec hints)
         title: str | None = None,
         read_only_hint: bool | None = None,
@@ -380,6 +399,12 @@ class MCPServer:
             auth: Require authentication for this tool.
             rate_limit: Rate limit string, e.g. ``"100/min"``.
             timeout: Per-call timeout in seconds.
+            public: ``True`` opens the tool to callers without credentials
+                on a server created with ``auth=``.  Cannot be combined with
+                ``auth=True``, ``roles=`` or an identity guard.
+            guard: One guard or guard expression, for example
+                ``HasRole("admin") | HasScope("users:write")``.  Applies in
+                addition to ``guards=`` and ``roles=``.
             guards: Access control guards (checked before handler).  A
                 built-in identity guard (``RequireAuth``, ``HasRole``,
                 ``HasScope``, ``RequireClientId``, tenant guards) implies
@@ -423,9 +448,7 @@ class MCPServer:
                 \"\"\"Search records.\"\"\"
                 return await db.search(query, limit)
         """
-        # Force auth when server requires it
-        if self._require_auth:
-            auth = True
+        auth = self._server_auth(auth, public, "tool")
 
         # roles shorthand → HasRole guard
         all_guards = list(guards or [])
@@ -468,6 +491,8 @@ class MCPServer:
                 timeout=timeout,
                 guards=all_guards,
                 roles=roles,
+                public=public,
+                guard=guard,
                 annotations=annotations,
                 max_concurrent=max_concurrent,
                 requires_approval=requires_approval,
@@ -500,6 +525,8 @@ class MCPServer:
         auth: bool = False,
         roles: list[str] | None = None,
         guards: list[Any] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         rate_limit: str | None = None,
         timeout: float | None = None,
     ) -> Callable[..., Any]:
@@ -525,6 +552,8 @@ class MCPServer:
                 ``TimeoutMiddleware``).
         """
 
+        auth = self._server_auth(auth, public, "resource")
+
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             res_def = build_resource_def(
                 func,
@@ -534,9 +563,11 @@ class MCPServer:
                 mime_type=mime_type,
                 is_template=False,
                 tags=tags,
-                auth=auth or self._require_auth,
+                auth=auth,
                 roles=roles,
                 guards=guards,
+                public=public,
+                guard=guard,
                 rate_limit=rate_limit,
                 timeout=timeout,
             )
@@ -556,6 +587,8 @@ class MCPServer:
         auth: bool = False,
         roles: list[str] | None = None,
         guards: list[Any] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         rate_limit: str | None = None,
         timeout: float | None = None,
     ) -> Callable[..., Any]:
@@ -580,6 +613,8 @@ class MCPServer:
             timeout: Per-read timeout in seconds.
         """
 
+        auth = self._server_auth(auth, public, "resource")
+
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             res_def = build_resource_def(
                 func,
@@ -589,9 +624,11 @@ class MCPServer:
                 mime_type=mime_type,
                 is_template=True,
                 tags=tags,
-                auth=auth or self._require_auth,
+                auth=auth,
                 roles=roles,
                 guards=guards,
+                public=public,
+                guard=guard,
                 rate_limit=rate_limit,
                 timeout=timeout,
             )
@@ -609,6 +646,8 @@ class MCPServer:
         auth: bool = False,
         roles: list[str] | None = None,
         guards: list[Any] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         rate_limit: str | None = None,
         timeout: float | None = None,
     ) -> Callable[..., Any]:
@@ -631,15 +670,19 @@ class MCPServer:
             timeout: Per-request timeout in seconds.
         """
 
+        auth = self._server_auth(auth, public, "prompt")
+
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
             prompt_def = build_prompt_def(
                 func,
                 name=name,
                 description=description,
                 tags=tags,
-                auth=auth or self._require_auth,
+                auth=auth,
                 roles=roles,
                 guards=guards,
+                public=public,
+                guard=guard,
                 rate_limit=rate_limit,
                 timeout=timeout,
             )
@@ -676,11 +719,7 @@ class MCPServer:
 
     async def _listed_tools(self, meta: dict[str, Any]) -> list[Any]:
         """The tool definitions ``tools/list`` shows the caller with headers *meta*."""
-        tdefs = self._tool_registry.list_all()
-        if self._hide_unauthorized_tools:
-            from ._visibility import visible_tools
-
-            tdefs = await visible_tools(tdefs, self._middlewares, server_name=self.name, meta=meta)
+        tdefs = await self._listable(self._tool_registry.list_all(), meta, "tool")
         if self._transforms:
             from ._transforms import apply_transforms
 
@@ -709,19 +748,64 @@ class MCPServer:
     # Middleware
     # ------------------------------------------------------------------
 
+    def _install_auth(self, auth: Any) -> None:
+        """Set up ``MCPServer(auth=...)``: authenticate first, protect by default."""
+        from ._auth import AuthMiddleware
+
+        if isinstance(auth, AuthMiddleware):
+            middleware = auth
+        elif isinstance(auth, (bool, type)) or not callable(getattr(auth, "authenticate", None)):
+            raise TypeError(
+                "MCPServer(auth=...) takes an auth provider such as JWTAuth(...), "
+                f"JwksAuth(...) or APIKeyAuth(...), or an AuthMiddleware, not {auth!r}"
+            )
+        else:
+            middleware = AuthMiddleware(auth)
+        # Fail closed in the middleware too: it authenticates every request
+        # whose definition is not public, whatever its auth flag says.
+        middleware._protect_all = True
+        self._middlewares.insert(0, middleware)
+        self._auth_middleware = middleware
+        self._auth_provider = middleware._provider
+        self._auth_default = True
+
+    def _server_auth(self, auth: bool, public: bool, kind: str) -> bool:
+        """The ``auth`` flag a definition registered on this server gets."""
+        if public:
+            if self._require_auth:
+                raise ValueError(
+                    f"A {kind} cannot be public=True on a server with require_auth=True or "
+                    f"require_tenant=True: every {kind} there needs a caller. Drop "
+                    "require_auth and use MCPServer(auth=...) to allow public ones."
+                )
+            return auth  # the builder refuses public=True with auth, roles or identity guards
+        if auth and self._auth_default:
+            warnings.warn(
+                "auth=True is not needed on a server created with MCPServer(auth=...): "
+                f"every {kind} there requires authentication unless it says public=True.",
+                DeprecationWarning,
+                stacklevel=3,
+            )
+        return auth or self._require_auth or self._auth_default
+
     def add_middleware(self, middleware: Any) -> None:
         """Add a middleware to the processing chain.
 
         The chain runs for tool calls, resource reads and prompt requests;
         ``ctx.request_type`` says which.
         """
-        self._middlewares.append(middleware)
-
         # Auto-track auth provider for transport-level gating
         from ._auth import AuthMiddleware
 
         if isinstance(middleware, AuthMiddleware):
+            if self._auth_default:
+                raise ValueError(
+                    "Authentication is configured twice: this server was created with "
+                    "MCPServer(auth=...), which already installs an AuthMiddleware. "
+                    "Pass a configured AuthMiddleware as auth= to customise it."
+                )
             self._auth_provider = middleware._provider
+        self._middlewares.append(middleware)
 
     @property
     def middleware(self) -> Callable[..., Any]:
@@ -736,7 +820,7 @@ class MCPServer:
         """
 
         def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-            self._middlewares.append(func)
+            self.add_middleware(func)
             return func
 
         return decorator
@@ -1228,7 +1312,7 @@ class MCPServer:
         an ``AUTHENTICATION_ERROR`` result instead of ``401``.
         """
         provider = self._auth_provider
-        if not self._require_auth or provider is None or self._transport_auth_gate():
+        if not self._gate_all_requests() or provider is None or self._transport_auth_gate():
             return
         logger.warning(
             "MCP server %r has require_auth=True, but its auth provider %s has no "
@@ -1240,13 +1324,26 @@ class MCPServer:
             type(provider).__name__,
         )
 
+    def _gate_all_requests(self) -> bool:
+        """Whether the HTTP transport refuses every request without a valid credential.
+
+        Always with ``require_auth``.  With ``MCPServer(auth=...)``, only
+        while nothing is ``public=True``: a public tool has to be reachable
+        without a credential, so the server then authenticates per request.
+        """
+        if self._require_auth:
+            return True
+        return self._auth_default and not any(
+            getattr(d, "public", False) for d in self._all_definitions()
+        )
+
     def _transport_auth_gate(self) -> Callable[[str], Any] | None:
         """Verifier for the HTTP auth gate when ``require_auth`` is on.
 
         Prefers the provider's async ``averify_token`` (it can consult an
         async key store or revocation hook), else its ``verify_token``.
         """
-        if self._require_auth and self._auth_provider:
+        if self._gate_all_requests() and self._auth_provider:
             verify = getattr(self._auth_provider, "averify_token", None) or getattr(
                 self._auth_provider, "verify_token", None
             )
@@ -1264,6 +1361,32 @@ class MCPServer:
     # ------------------------------------------------------------------
     # Internal: build the mcp.server.lowlevel.Server
     # ------------------------------------------------------------------
+
+    def _warn_unwired_auth(self) -> None:
+        """Log a warning when definitions need a caller but nothing authenticates.
+
+        Such a tool refuses every call, also one with valid credentials.
+        """
+        from ._auth import AuthMiddleware
+
+        if any(isinstance(m, AuthMiddleware) for m in self._middlewares):
+            return
+        unwired = [
+            str(getattr(d, "name", None) or getattr(d, "uri", ""))
+            for d in self._all_definitions()
+            if d.auth and not any(isinstance(m, AuthMiddleware) for m in d.router_middleware)
+        ]
+        if unwired:
+            logger.warning(
+                "MCP server %r: %d tool(s), resource(s) or prompt(s) require authentication "
+                "(%s%s) but the server has no auth provider, so every call to them is "
+                "refused. Create the server with MCPServer(auth=JWTAuth(...)) or another "
+                "provider.",
+                self.name,
+                len(unwired),
+                ", ".join(unwired[:5]),
+                ", ..." if len(unwired) > 5 else "",
+            )
 
     def _build_lowlevel_server(self) -> LowLevelServer:
         """Wire our registries into an ``mcp.server.lowlevel.Server``."""
@@ -1287,6 +1410,7 @@ class MCPServer:
         self._register_tool_handlers(ll)
         self._register_resource_handlers(ll)
         self._register_prompt_handlers(ll)
+        self._warn_unwired_auth()
         return ll
 
     def _install_request_state_boundary(self, ll: Any) -> None:
@@ -1363,11 +1487,34 @@ class MCPServer:
         invariant.  Guards fail closed: an unauthenticated call or a token
         without the tenant claim is denied.
         """
-        if not self._require_auth:
+        if not self._require_auth and not self._auth_default:
             return
-        from ._guards import RequireTenant
+        from ._guards import RequireTenant, needs_identity
 
         for definition in self._all_definitions():
+            if getattr(definition, "public", False):
+                # Public is honoured only where it is unambiguous; anything
+                # else (require_auth, an auth flag, an identity guard that a
+                # router or mount added) is treated as protected.
+                if (
+                    not self._require_auth
+                    and not definition.auth
+                    and not needs_identity(definition.guards)
+                ):
+                    continue
+                label = str(getattr(definition, "name", None) or getattr(definition, "uri", ""))
+                if label not in self._public_warned:
+                    self._public_warned.add(label)
+                    logger.warning(
+                        "MCPServer '%s': '%s' is registered public=True but %s, so it "
+                        "requires authentication.",
+                        self.name,
+                        label,
+                        "the server has require_auth"
+                        if self._require_auth
+                        else "it also requires a caller identity",
+                    )
+                object.__setattr__(definition, "public", False)
             # The definitions are frozen dataclasses; the registry holds the
             # same instance everywhere, so mutate in place via the escape hatch.
             object.__setattr__(definition, "auth", True)
@@ -1895,18 +2042,40 @@ class MCPServer:
             await asyncio.gather(*self._background_runs, return_exceptions=True)
 
     async def _visible(self, ll: LowLevelServer, definitions: list[Any], kind: str) -> list[Any]:
-        """*definitions* filtered for the caller with ``hide_unauthorized_tools``."""
-        if not self._hide_unauthorized_tools:
+        """*definitions* filtered for the caller (see :meth:`_listable`)."""
+        if not self._hide_unauthorized_tools and not self._auth_default:
             return definitions
-        from ._visibility import visible_tools
+        return await self._listable(definitions, _request_headers(ll), kind)
 
-        return await visible_tools(
-            definitions,
-            self._middlewares,
-            server_name=self.name,
-            meta=_request_headers(ll),
-            request_type=kind,
-        )
+    async def _listable(self, definitions: list[Any], meta: dict[str, Any], kind: str) -> list[Any]:
+        """The *definitions* a list request with headers *meta* may see.
+
+        ``hide_unauthorized_tools`` filters by each definition's guards.
+        Without it, a server created with ``auth=`` still shows a caller
+        that does not authenticate only the ``public=True`` definitions.
+        """
+        if self._hide_unauthorized_tools:
+            from ._visibility import visible_tools
+
+            self._apply_require_tenant()
+            return await visible_tools(
+                definitions,
+                self._middlewares,
+                server_name=self.name,
+                meta=meta,
+                request_type=kind,
+            )
+        if self._auth_default:
+            from ._visibility import public_unless_authenticated
+
+            return await public_unless_authenticated(
+                definitions,
+                self._auth_middleware,
+                server_name=self.name,
+                meta=meta,
+                request_type=kind,
+            )
+        return definitions
 
     def _register_resource_handlers(self, ll: LowLevelServer) -> None:
         res_reg = self._resource_registry

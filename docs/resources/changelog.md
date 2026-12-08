@@ -11,6 +11,17 @@ All notable changes to Promptise Foundry are documented here.
 
 ## Unreleased
 
+### Added
+
+- **`MCPServer(auth=provider)`: one line protects the whole server.** It installs the `AuthMiddleware` ahead of every other middleware, and every tool, resource and prompt then needs a verified caller, also those from routers, mounts and OpenAPI imports. `public=True` on a tool, resource or prompt is the only way to open one, and it cannot be combined with `roles=`, `auth=True` or an identity guard. A caller without valid credentials sees only the public definitions in the list calls. Servers created without `auth=` work as before.
+- **Guards combine with `&`, `|` and `~`**, as in `guard=HasRole("admin") | HasScope("users:write")`. `guard=` takes one expression on a tool, resource, prompt or `MCPRouter`; `AllOf`, `AnyOf` and `Not` are the same as classes, and `GuardBase` gives your own guard the operators. An expression that contains an identity guard requires authentication, so `~HasRole("suspended")` never passes for an anonymous caller.
+- **`MCPRouter(roles=[...])` and `MCPRouter(guard=...)`** apply to every tool, resource and prompt in the router and its sub-routers. A `public=True` definition in a router that requires a caller is refused when the router is included.
+- **A warning at startup when definitions require authentication but the server has no auth provider**, where every call would be refused.
+
+### Changed
+
+- **`roles="admin"` (a string) raises `TypeError`**; it used to be read as the roles `a`, `d`, `m`, `i`, `n`. So does a guard class passed without calling it (`guards=[HasRole]`).
+
 ### Fixed
 
 - **`promptise run` read an approval answer of `"approved": "false"` as an approval** -- `ApprovalBridge` coerced the value with `bool()`, so any non-empty string approved. The bundled terminal UI always sends JSON booleans, so only a custom client on the internal run channel could send one. Only JSON `true` approves now, in `handle_command()` and in `decide()`, as in `WebhookApprovalHandler`. Thanks to Vancir for the report.

@@ -23,7 +23,7 @@ Example::
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from ._context import RequestContext
 
@@ -52,7 +52,148 @@ class Guard(Protocol):
         return f"Access denied by {type(self).__name__}"
 
 
-class RequireAuth(Guard):
+class GuardBase:
+    """Adds ``&``, ``|`` and ``~`` to a guard.
+
+    The built-in guards have it.  Inherit from it in your own guard to
+    combine it the same way::
+
+        class OfficeHours(GuardBase):
+            async def check(self, ctx): ...
+
+        @server.tool(guard=HasRole("admin") | (HasRole("clerk") & OfficeHours()))
+        async def refund(order_id: str) -> str: ...
+
+    A guard without it still combines through :class:`AllOf`, :class:`AnyOf`
+    and :class:`Not`.
+    """
+
+    def __and__(self, other: object) -> AllOf:
+        return AllOf(self, other)
+
+    def __rand__(self, other: object) -> AllOf:
+        return AllOf(other, self)
+
+    def __or__(self, other: object) -> AnyOf:
+        return AnyOf(self, other)
+
+    def __ror__(self, other: object) -> AnyOf:
+        return AnyOf(other, self)
+
+    def __invert__(self) -> Not:
+        return Not(self)
+
+    def __repr__(self) -> str:
+        # Roles and scopes are shown; allowed client ids and tenants are not.
+        required = getattr(self, "_required", None)
+        inner = ", ".join(repr(r) for r in sorted(required)) if required else ""
+        return f"{type(self).__name__}({inner})"
+
+
+def _require_guard(candidate: object) -> None:
+    """Raise ``TypeError`` unless *candidate* is a guard instance."""
+    if isinstance(candidate, type):
+        raise TypeError(
+            f"{candidate.__name__} is a guard class, not a guard: write {candidate.__name__}(...)"
+        )
+    if not callable(getattr(candidate, "check", None)):
+        raise TypeError(
+            f"{candidate!r} is not a guard: a guard has an 'async def check(self, ctx) -> bool'"
+        )
+
+
+def _denial_of(guard: object, ctx: RequestContext) -> str:
+    describe = getattr(guard, "describe_denial", None)
+    if callable(describe):
+        return str(describe(ctx))
+    return f"Access denied by {type(guard).__name__}"
+
+
+class AllOf(GuardBase):
+    """Passes when **every** guard passes (``a & b``).
+
+    Guards run in order and stop at the first that denies.
+    """
+
+    def __init__(self, *guards: object) -> None:
+        if not guards:
+            raise ValueError("AllOf() needs at least one guard")
+        flat: list[Any] = []
+        for guard in guards:
+            _require_guard(guard)
+            flat.extend(guard.guards if type(guard) is AllOf else [guard])
+        self.guards: tuple[Any, ...] = tuple(flat)
+
+    async def _first_denial(self, ctx: RequestContext) -> object | None:
+        for guard in self.guards:
+            if not await guard.check(ctx):
+                return guard
+        return None
+
+    async def check(self, ctx: RequestContext) -> bool:
+        return await self._first_denial(ctx) is None
+
+    def describe_denial(self, ctx: RequestContext) -> str:
+        return "; ".join(_denial_of(g, ctx) for g in self.guards)
+
+    def __repr__(self) -> str:
+        return "(" + " & ".join(repr(g) for g in self.guards) + ")"
+
+
+class AnyOf(GuardBase):
+    """Passes when **at least one** guard passes (``a | b``).
+
+    Guards run in order and stop at the first that allows.
+    """
+
+    def __init__(self, *guards: object) -> None:
+        if not guards:
+            raise ValueError("AnyOf() needs at least one guard")
+        flat: list[Any] = []
+        for guard in guards:
+            _require_guard(guard)
+            flat.extend(guard.guards if type(guard) is AnyOf else [guard])
+        self.guards: tuple[Any, ...] = tuple(flat)
+
+    async def check(self, ctx: RequestContext) -> bool:
+        for guard in self.guards:
+            if await guard.check(ctx):
+                return True
+        return False
+
+    def describe_denial(self, ctx: RequestContext) -> str:
+        return "Needs one of: " + " | ".join(f"({_denial_of(g, ctx)})" for g in self.guards)
+
+    def __repr__(self) -> str:
+        return "(" + " | ".join(repr(g) for g in self.guards) + ")"
+
+
+class Not(GuardBase):
+    """Passes when the guard denies (``~a``).
+
+    Fails closed: it passes only when the guard returns exactly ``False``.
+    A guard that returns ``None`` or raises does not turn into an approval.
+    A tool with ``~HasRole("suspended")`` still needs an authenticated
+    caller, so an anonymous request is refused and not waved through.
+    """
+
+    def __init__(self, guard: object) -> None:
+        _require_guard(guard)
+        self.guard: Any = guard
+
+    async def check(self, ctx: RequestContext) -> bool:
+        return await self.guard.check(ctx) is False
+
+    def describe_denial(self, ctx: RequestContext) -> str:
+        # The inner guard's own message explains a denial, not a pass, and its
+        # repr could list who is allowed: name the guard only.
+        return f"Not allowed for a caller that passes {type(self.guard).__name__}"
+
+    def __repr__(self) -> str:
+        return f"~{self.guard!r}"
+
+
+class RequireAuth(GuardBase, Guard):
     """Guard that requires an authenticated ``client_id`` on the context."""
 
     async def check(self, ctx: RequestContext) -> bool:
@@ -62,7 +203,7 @@ class RequireAuth(Guard):
         return "Authentication required: no client identity found on the request"
 
 
-class HasRole(Guard):
+class HasRole(GuardBase, Guard):
     """Guard that requires **any** of the given roles.
 
     Reads roles from ``ctx.client.roles`` (or ``ctx.state["roles"]``),
@@ -93,7 +234,7 @@ class HasRole(Guard):
         return f"Requires any of roles [{required}], but client has [{actual}]"
 
 
-class HasAllRoles(Guard):
+class HasAllRoles(GuardBase, Guard):
     """Guard that requires **all** of the given roles.
 
     Args:
@@ -122,7 +263,7 @@ class HasAllRoles(Guard):
         )
 
 
-class RequireClientId(Guard):
+class RequireClientId(GuardBase, Guard):
     """Guard that requires a specific ``client_id``.
 
     Args:
@@ -141,7 +282,7 @@ class RequireClientId(Guard):
         return f"Client '{ctx.client_id}' is not allowed to call this tool"
 
 
-class RequireTenant(Guard):
+class RequireTenant(GuardBase, Guard):
     """Guard that requires the client to belong to *some* tenant.
 
     Reads ``ctx.client.tenant_id``, populated by ``AuthMiddleware`` from
@@ -169,7 +310,7 @@ class RequireTenant(Guard):
         )
 
 
-class HasTenant(Guard):
+class HasTenant(GuardBase, Guard):
     """Guard that requires the client to belong to one of the given tenants.
 
     Args:
@@ -199,7 +340,7 @@ class HasTenant(Guard):
         return f"This tool is not available to tenant '{tenant}'"
 
 
-class HasScope(Guard):
+class HasScope(GuardBase, Guard):
     """Guard that requires **any** of the given OAuth2 scopes.
 
     Reads scopes from ``ctx.client.scopes``, populated by
@@ -239,7 +380,7 @@ class HasScope(Guard):
         return f"Requires any of scopes [{required}], but client has [{actual}]"
 
 
-class HasAllScopes(Guard):
+class HasAllScopes(GuardBase, Guard):
     """Guard that requires **all** of the given OAuth2 scopes.
 
     Args:
@@ -280,12 +421,80 @@ _IDENTITY_GUARDS: tuple[type, ...] = (
 )
 
 
+def _guard_needs_identity(guard: object) -> bool:
+    if isinstance(guard, (AllOf, AnyOf)):
+        return any(_guard_needs_identity(g) for g in guard.guards)
+    if isinstance(guard, Not):
+        return _guard_needs_identity(guard.guard)
+    return isinstance(guard, _IDENTITY_GUARDS)
+
+
 def needs_identity(guards: list[object] | None) -> bool:
-    """Whether *guards* include a built-in guard that checks the caller's identity.
+    """Whether *guards* use a built-in guard that checks the caller's identity.
 
     Registering a tool, resource or prompt with such a guard implies
     ``auth=True`` (as ``roles=`` does): without it ``AuthMiddleware``
     never identifies the caller and the guard denies every call, even one
-    with valid credentials.  Custom guards are not inspected.
+    with valid credentials.  Looks inside ``&``, ``|`` and ``~``
+    combinations; an identity guard anywhere in one requires
+    authentication.  Custom guards are not inspected.
     """
-    return any(isinstance(g, _IDENTITY_GUARDS) for g in guards or ())
+    return any(_guard_needs_identity(g) for g in guards or ())
+
+
+def _guard_enforces_identity(guard: object) -> bool:
+    if isinstance(guard, AllOf):
+        return any(_guard_enforces_identity(g) for g in guard.guards)
+    if isinstance(guard, AnyOf):
+        return all(_guard_enforces_identity(g) for g in guard.guards)
+    if isinstance(guard, Not):
+        return False
+    return isinstance(guard, _IDENTITY_GUARDS)
+
+
+def enforces_identity(guards: list[object] | None) -> bool:
+    """Whether *guards* can only pass for an identified caller.
+
+    True when one of the guards, all of which must pass, is a built-in
+    identity guard, or a combination that needs one on every path
+    (``a & b`` with one identity guard, ``a | b`` with two).  ``~a`` never
+    counts: it passes for a caller without the identity.
+    """
+    return any(_guard_enforces_identity(g) for g in guards or ())
+
+
+def resolve_access(
+    *,
+    what: str,
+    public: bool,
+    auth: bool,
+    roles: list[str] | None,
+    guards: list[Any] | None,
+    guard: object | None,
+) -> tuple[bool, list[Any]]:
+    """Validate one definition's access options; return ``(auth, guards)``.
+
+    ``guard=`` is appended to ``guards=`` (all must pass); ``roles=`` is
+    left to the caller, which adds its ``HasRole``.  ``public=True`` cannot
+    be combined with anything that needs a caller.
+    """
+    if isinstance(roles, str):
+        raise TypeError(f"{what}: roles= takes a list of role names, got the string {roles!r}")
+    all_guards = list(guards or [])
+    if guard is not None:
+        all_guards.append(guard)
+    for candidate in all_guards:
+        _require_guard(candidate)
+    if public is not True and public is not False:
+        raise TypeError(f"{what}: public= must be True or False, got {public!r}")
+    if public:
+        if auth:
+            raise ValueError(f"{what}: public=True and auth=True contradict each other")
+        if roles:
+            raise ValueError(f"{what}: a public {what.split()[0]} cannot require roles")
+        if needs_identity(all_guards):
+            raise ValueError(
+                f"{what}: a public {what.split()[0]} cannot have a guard that checks the "
+                "caller's identity (roles, scopes, client id or tenant)"
+            )
+    return bool(auth), all_guards

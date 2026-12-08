@@ -59,6 +59,13 @@ def mount(
     extra_tags = tags or []
     count = 0
 
+    # The child's own server-wide rules (auth=, require_auth, require_tenant)
+    # are normally applied when it is built.  Apply them now, so a tool the
+    # child got from a router is copied with its auth flag set.
+    apply_child_invariants = getattr(child, "_apply_require_tenant", None)
+    if apply_child_invariants is not None:
+        apply_child_invariants()
+
     # The child's AuthMiddleware comes along with its definitions (as router
     # middleware, after the parent's own), so a mounted ``auth=True`` tool is
     # authenticated by the provider it was written for. Without it the tool

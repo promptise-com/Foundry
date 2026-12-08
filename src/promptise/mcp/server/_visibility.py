@@ -111,3 +111,32 @@ async def _guards_allow(guards: list[Any], ctx: RequestContext) -> bool:
             )
             return False
     return True
+
+
+async def public_unless_authenticated(
+    definitions: Iterable[Any],
+    auth_middleware: Any,
+    *,
+    server_name: str,
+    meta: dict[str, Any],
+    request_type: str = "tool",
+) -> list[Any]:
+    """For ``MCPServer(auth=...)``: all *definitions* for a caller whose
+    credentials verify, only the ``public=True`` ones for anyone else.
+
+    Fails closed: a provider that raises anything counts as not authenticated.
+    """
+    definitions = list(definitions)
+    ctx = RequestContext(server_name=server_name, meta=dict(meta), request_type=request_type)
+    set_context(ctx)
+    try:
+        await auth_middleware.authenticate(ctx)
+        authenticated = ctx.client_id is not None
+    except Exception:
+        logger.debug("%s/list caller did not authenticate", request_type, exc_info=True)
+        authenticated = False
+    finally:
+        clear_context()
+    if authenticated:
+        return definitions
+    return [d for d in definitions if getattr(d, "public", False) is True]

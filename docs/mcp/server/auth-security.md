@@ -14,23 +14,20 @@ from promptise.mcp.server import (
     MCPServer, AuthMiddleware, JWTAuth, HasRole, Depends, LoggingMiddleware,
 )
 
-jwt_auth = JWTAuth(secret="my-secret-key")
-
-server = MCPServer(name="secure-api")
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="secure-api", auth=JWTAuth(secret="my-secret-key"))
 server.add_middleware(LoggingMiddleware())
 
-@server.tool(auth=True, roles=["admin"])
+@server.tool(roles=["admin"])
 async def delete_user(user_id: str) -> str:
     """Delete a user (admin only)."""
     return f"Deleted {user_id}"
 
-@server.tool(auth=True)
+@server.tool()
 async def list_users() -> list[str]:
     """List users (any authenticated client)."""
     return ["alice", "bob"]
 
-@server.tool()
+@server.tool(public=True)
 async def health() -> str:
     """Public health check (no auth required)."""
     return "ok"
@@ -39,7 +36,49 @@ if __name__ == "__main__":
     server.run(transport="http", host="127.0.0.1", port=8080)
 ```
 
-Only tools with `auth=True` require authentication. Unauthenticated clients can still call `health`.
+`auth=` on the server protects every tool, resource and prompt. `public=True` is the only way to open one, so unauthenticated clients can call `health` and nothing else.
+
+## Secure by default
+
+`MCPServer(auth=provider)` does three things:
+
+1. It installs an `AuthMiddleware` for the provider, ahead of every other middleware.
+2. Every tool, resource and prompt needs a verified caller, including those from routers, mounts, OpenAPI imports and `include_prompts()`, and those registered while the server is running.
+3. A caller without valid credentials sees only the public definitions in `tools/list`, `resources/list` and `prompts/list`.
+
+| You write | Who may call it |
+|---|---|
+| `@server.tool()` | Any authenticated caller |
+| `@server.tool(roles=["admin"])` | A caller with one of the roles |
+| `@server.tool(guard=HasRole("admin") \| HasScope("users:write"))` | A caller the guard expression allows |
+| `@server.tool(public=True)` | Everyone |
+
+`public=True` cannot be combined with `roles=`, `auth=True` or an identity guard: that raises `ValueError` when the tool is registered. A public tool also cannot sit in a router that requires a caller. Pass an `AuthMiddleware` as `auth=` when you need its `on_authenticate` hook or a custom `tenant_claim`:
+
+```python
+server = MCPServer(name="secure-api", auth=AuthMiddleware(jwt_auth, on_authenticate=enrich))
+```
+
+Over HTTP, a server with no public definitions refuses a request without a valid credential with `401` before it reaches MCP. With a public definition, the server accepts the connection and authenticates each call.
+
+### Rules add up
+
+The server, every router around a definition and the definition itself each add rules. Nothing below can remove a rule from above:
+
+```python
+admin = MCPRouter(prefix="admin", roles=["admin"])   # every tool in it needs the admin role
+
+@admin.tool(guard=HasScope("users:write"))           # and this one the scope too
+async def delete_user(user_id: str) -> str: ...
+
+server.include_router(admin)
+```
+
+`MCPRouter(auth=False)` does not open a tool: a router can add authentication and never remove it.
+
+### Servers without `auth=`
+
+A server created without `auth=` works as in earlier versions: a definition is protected when it says `auth=True`, `roles=` or has an identity guard, and you add the middleware yourself with `server.add_middleware(AuthMiddleware(provider))`. Existing servers need no change. On a server with `auth=`, `auth=True` is redundant and logs a `DeprecationWarning`.
 
 ## Concepts
 
@@ -465,10 +504,10 @@ Helper methods: `has_role()`, `has_any_role()`, `has_all_roles()`, `has_scope()`
 
 ### Force auth on all tools
 
-Set `require_auth=True` on the server constructor to force `auth=True` on every tool, resource and prompt, including those registered without the flag (and those from routers, mounts, OpenAPI imports and `include_prompts()`):
+`MCPServer(auth=provider)` already requires a caller everywhere except `public=True` definitions. Add `require_auth=True` to allow no exceptions: registering a `public=True` definition then raises `ValueError`, and the HTTP transport always refuses a request without a valid credential.
 
 ```python
-server = MCPServer(name="locked-down", require_auth=True)
+server = MCPServer(name="locked-down", auth=jwt_auth, require_auth=True)
 ```
 
 ## Guards
@@ -563,6 +602,25 @@ async def update_data() -> str:
     return "updated"
 ```
 
+### Combining guards
+
+Guards combine with `&` (both), `|` (either) and `~` (not). Pass the expression as `guard=`:
+
+```python
+from promptise.mcp.server import HasRole, HasScope
+
+@server.tool(guard=HasRole("admin") | HasScope("users:write"))
+async def update_user(user_id: str, name: str) -> str: ...
+
+@server.tool(guard=(HasRole("admin") | HasRole("clerk")) & ~HasRole("suspended"))
+async def refund(order_id: str) -> str: ...
+```
+
+- Evaluation stops as soon as the result is known, so put the cheap guard first.
+- `~guard` passes only when the guard returns exactly `False`. A tool with `~HasRole("suspended")` still needs an authenticated caller, so an anonymous request is refused.
+- `guard=`, `guards=[...]` and `roles=[...]` on one tool all apply.
+- `AllOf(a, b)`, `AnyOf(a, b)` and `Not(a)` are the same combinations as classes, for guards that do not have the operators.
+
 ### Descriptive guard errors
 
 When a guard denies access, the error message explains *why*:
@@ -582,12 +640,12 @@ This makes debugging auth issues straightforward: you see exactly which roles or
 
 ### Custom guards
 
-Implement the `Guard` protocol: `async def check(ctx) -> bool`, plus an optional `describe_denial(ctx) -> str` for the error message (the default names the guard class). A custom guard does not imply `auth=True`; set it on the tool when the guard reads `ctx.client`:
+Write a class with `async def check(ctx) -> bool`, plus an optional `describe_denial(ctx) -> str` for the error message (the default names the guard class). Inherit from `GuardBase` to combine it with `&`, `|` and `~`. On a server without `auth=`, a custom guard does not imply authentication; set `auth=True` on the tool when the guard reads `ctx.client`:
 
 ```python
-from promptise.mcp.server import Guard, RequestContext
+from promptise.mcp.server import GuardBase, RequestContext
 
-class IPAllowlist(Guard):
+class IPAllowlist(GuardBase):
     def __init__(self, allowed_ips: set[str]):
         self._allowed = allowed_ips
 
@@ -865,6 +923,11 @@ See [CallerContext: Agent to MCP Identity](../../guides/multi-user-identity.md) 
 | `OnAuthenticateHook` | Type | `(ClientContext, RequestContext) -> None` (sync or async) |
 | `ClientContext` | Dataclass | Structured client info: identity, roles, scopes, JWT claims, IP, user-agent |
 | `ToolResponse(content, metadata)` | Dataclass | Response wrapper with metadata for audit/observability |
+| `MCPServer(auth=provider)` | Parameter | Authenticate every tool, resource and prompt unless it is `public=True` |
+| `public=True` | Parameter | On a tool, resource or prompt: open to callers without credentials |
+| `guard=` | Parameter | One guard or expression, on a tool, resource, prompt or `MCPRouter` |
+| `a & b`, `a \| b`, `~a` | Operators | Combine guards; also `AllOf`, `AnyOf`, `Not` |
+| `GuardBase` | Class | Base class that gives a custom guard the operators |
 | `RequireAuth()` | Guard | Require any authenticated client |
 | `HasRole(*roles)` | Guard | Require **any** of the given roles |
 | `HasAllRoles(*roles)` | Guard | Require **all** of the given roles |

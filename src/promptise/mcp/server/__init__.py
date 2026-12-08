@@ -70,12 +70,16 @@ from ._errors import (
 )
 from ._exception_handlers import ExceptionHandlerRegistry
 from ._guards import (
+    AllOf,
+    AnyOf,
     Guard,
+    GuardBase,
     HasAllRoles,
     HasAllScopes,
     HasRole,
     HasScope,
     HasTenant,
+    Not,
     RequireAuth,
     RequireClientId,
     RequireTenant,
@@ -157,6 +161,10 @@ __all__ = [
     "OnAuthenticateHook",
     # Guards
     "Guard",
+    "GuardBase",
+    "AllOf",
+    "AnyOf",
+    "Not",
     "RequireAuth",
     "HasRole",
     "HasAllRoles",

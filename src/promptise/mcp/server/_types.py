@@ -110,6 +110,7 @@ class ToolDef:
     input_schema: dict[str, Any]
     tags: list[str] = field(default_factory=list)
     auth: bool = False
+    public: bool = False
     rate_limit: str | None = None
     timeout: float | None = None
     guards: list[Any] = field(default_factory=list)
@@ -139,6 +140,7 @@ class ResourceDef:
     is_template: bool = False
     tags: list[str] = field(default_factory=list)
     auth: bool = False
+    public: bool = False
     rate_limit: str | None = None
     timeout: float | None = None
     guards: list[Any] = field(default_factory=list)
@@ -163,6 +165,7 @@ class PromptDef:
     arguments: list[dict[str, Any]] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     auth: bool = False
+    public: bool = False
     rate_limit: str | None = None
     timeout: float | None = None
     guards: list[Any] = field(default_factory=list)

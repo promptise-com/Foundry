@@ -1534,10 +1534,18 @@ class AuthMiddleware:
         self._provider = provider
         self._on_authenticate = on_authenticate
         self._tenant_claim = tenant_claim
+        # Set by MCPServer(auth=...): authenticate every request except one
+        # for a definition registered with public=True.
+        self._protect_all = False
 
     async def __call__(self, ctx: RequestContext, call_next: Callable[..., Any]) -> Any:
         tool_def = ctx.state.get("tool_def")
-        if tool_def and tool_def.auth:
+        if self._protect_all:
+            # Fail closed: a request with no definition, or one whose auth
+            # flag was never set, is authenticated too.
+            if tool_def is None or getattr(tool_def, "public", False) is not True or tool_def.auth:
+                await self.authenticate(ctx)
+        elif tool_def and tool_def.auth:
             await self.authenticate(ctx)
         return await call_next(ctx)
 

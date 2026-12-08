@@ -22,7 +22,7 @@ from collections.abc import Callable
 from typing import Any, get_origin, get_type_hints
 
 from ._context import _wants_request_context
-from ._guards import needs_identity
+from ._guards import needs_identity, resolve_access
 from ._types import PromptDef, ResourceDef, ToolDef
 from ._validation import build_input_model
 
@@ -347,6 +347,8 @@ def build_tool_def(
     timeout: float | None = None,
     guards: list[Any] | None = None,
     roles: list[str] | None = None,
+    public: bool = False,
+    guard: Any | None = None,
     annotations: Any | None = None,
     max_concurrent: int | None = None,
     requires_approval: bool = False,
@@ -355,6 +357,14 @@ def build_tool_def(
     """Build a ``ToolDef`` from a decorated function."""
     tool_name = name or func.__name__
     tool_desc = _get_description(func, description)
+    auth, guards = resolve_access(
+        what=f"tool '{tool_name}'",
+        public=public,
+        auth=auth,
+        roles=roles,
+        guards=guards,
+        guard=guard,
+    )
     excluded = _excluded_params(func)
 
     # Fail fast on a malformed rate-limit spec: a typo like "100/mn" must
@@ -379,6 +389,7 @@ def build_tool_def(
         # An identity guard (RequireAuth, HasRole, HasScope, ...) can only
         # pass after authentication, so it implies auth=True like roles= does.
         auth=auth or bool(roles) or needs_identity(guards),
+        public=public,
         rate_limit=rate_limit,
         timeout=timeout,
         guards=guards or [],
@@ -446,6 +457,8 @@ def build_resource_def(
     timeout: float | None = None,
     guards: list[Any] | None = None,
     roles: list[str] | None = None,
+    public: bool = False,
+    guard: Any | None = None,
 ) -> ResourceDef:
     """Build a ``ResourceDef`` from a decorated function.
 
@@ -459,6 +472,14 @@ def build_resource_def(
     """
     res_name = name or func.__name__
     res_desc = _get_description(func, description)
+    auth, guards = resolve_access(
+        what=f"resource '{uri}'",
+        public=public,
+        auth=auth,
+        roles=roles,
+        guards=guards,
+        guard=guard,
+    )
     if rate_limit is not None:
         from ._rate_limit import parse_rate_limit
 
@@ -487,6 +508,7 @@ def build_resource_def(
         is_template=is_template,
         tags=list(tags or []),
         auth=auth or bool(roles) or needs_identity(guards),
+        public=public,
         rate_limit=rate_limit,
         timeout=timeout,
         guards=_guards_for(guards, roles),
@@ -506,6 +528,8 @@ def build_prompt_def(
     timeout: float | None = None,
     guards: list[Any] | None = None,
     roles: list[str] | None = None,
+    public: bool = False,
+    guard: Any | None = None,
 ) -> PromptDef:
     """Build a ``PromptDef`` from a decorated function.
 
@@ -514,6 +538,14 @@ def build_prompt_def(
     (``"3"`` → ``3`` for an ``int`` parameter, JSON text for a ``list``).
     """
     prompt_name = name or func.__name__
+    auth, guards = resolve_access(
+        what=f"prompt '{prompt_name}'",
+        public=public,
+        auth=auth,
+        roles=roles,
+        guards=guards,
+        guard=guard,
+    )
     prompt_desc = _get_description(func, description)
     if rate_limit is not None:
         from ._rate_limit import parse_rate_limit
@@ -550,6 +582,7 @@ def build_prompt_def(
         arguments=arguments,
         tags=list(tags or []),
         auth=auth or bool(roles) or needs_identity(guards),
+        public=public,
         rate_limit=rate_limit,
         timeout=timeout,
         guards=_guards_for(guards, roles),
