@@ -63,10 +63,10 @@ analytics_router = MCPRouter(
 |---|---|---|
 | `prefix` | `""` | Prepended to tool names with an underscore |
 | `tags` | `None` | Merged with each registration's tags |
-| `auth` | `None` | `True` requires an authenticated caller for every registration. Only needed on a [server without `auth=`](auth-security.md#servers-without-auth). `False` never opens a registration |
+| `auth` | `None` | `True` requires an authenticated caller for every registration. Only needed on a [server without `auth=`](auth-security.md#servers-without-auth). `False` never opens a registration. Must be `True`, `False` or `None`; anything else raises `TypeError` |
 | `middleware` | `None` | Middleware for this router's tools, resources and prompts, run after the server's |
 | `guards` | `None` | Guards added to every registration (before its own guards); all must pass |
-| `roles` | `None` | A caller needs one of these roles for every registration |
+| `roles` | `None` | A caller needs one of these roles for every registration, in addition to the registration's own `roles=` |
 | `guard` | `None` | One guard or guard expression (`&`, `\|`, `~`) added to every registration |
 
 ### Registering tools on a router
@@ -256,7 +256,7 @@ server.add_middleware(AuditMiddleware(audit_trail))
 
 ### Middleware ordering
 
-Middleware runs in **registration order**: the first middleware added is the outermost layer. `MCPServer(auth=...)` puts authentication ahead of all of it:
+Middleware runs in **registration order**: the first middleware added is the outermost layer. `MCPServer(auth=...)` puts authentication ahead of the middleware you add:
 
 ```python
 server = MCPServer(name="api", auth=jwt_auth)      # 1. Auth runs first (outermost)
@@ -264,7 +264,7 @@ server.add_middleware(LoggingMiddleware())         # 2. Runs second
 server.add_middleware(TimeoutMiddleware())         # 3. Runs third (innermost)
 ```
 
-To run a middleware ahead of authentication, for example an audit log that should also record refused credentials, add it with `server.add_middleware(mw, before_auth=True)`. See [Middleware that runs before authentication](auth-security.md#middleware-that-runs-before-authentication).
+To run an observing middleware ahead of authentication, add it with `server.add_middleware(mw, before_auth=True)`. It sees a call that authentication refuses only when that call reaches MCP: over stdio, or over HTTP on a server with a `public=True` definition. It never sees a request the HTTP transport answers with `401`, and never a call to an unknown name. See [Middleware that runs before authentication](auth-security.md#middleware-that-runs-before-authentication).
 
 The execution flow for a tool call:
 

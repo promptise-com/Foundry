@@ -278,8 +278,8 @@ def shared_bucket_warnings(tool_defs: list[Any], middlewares: list[Any]) -> list
             f"RateLimitMiddleware cannot tell callers of tools {_names(public)} apart: "
             "they are public=True, so no caller is identified and every caller "
             "shares one 'global' bucket. Pass key_func= to RateLimitMiddleware to "
-            "choose the key yourself (for example the client address), or drop "
-            "public=True to rate-limit each client separately."
+            "choose the key yourself from the request, or drop public=True to "
+            "rate-limit each client separately."
         )
     return warnings
 

@@ -107,9 +107,12 @@ after five idle minutes.
 - stdio servers have no request headers and never receive the token; the
   agent logs a warning the first time it cannot send one. A stdio tool runs
   with the agent's own privileges for every caller.
-- If the server rejects the user's token, that tool call fails with
-  `401 Unauthorized` (reported to the model like any tool error); other
-  users' calls are unaffected.
+- If the server rejects the user's token, that tool call fails and is
+  reported to the model like any tool error; other users' calls are
+  unaffected. A Promptise server answers `401 Unauthorized` while none of
+  its tools is `public=True`. A server with a public tool, like the one
+  below, accepts the request and returns an `AUTHENTICATION_ERROR` result
+  for the call instead.
 
 ## Step 3: Build the MCP Server with Auth
 
@@ -124,7 +127,8 @@ from promptise.mcp.server import (
 jwt_auth = JWTAuth(secret="your-jwt-secret")
 server = MCPServer("my-api", auth=jwt_auth)
 
-# Public tool: no auth required
+# Public tool: no auth required. It never sees who is calling, and one
+# public tool means the server no longer answers 401 to a missing token.
 @server.tool(public=True)
 async def get_status() -> str:
     """Get system status. No auth needed."""
@@ -185,7 +189,7 @@ async def my_tool(query: str, ctx: RequestContext) -> str:
 Add custom data to the client context after JWT validation. Pass an `AuthMiddleware` with the hook as `auth=`:
 
 ```python
-from promptise.mcp.server import AuthMiddleware, ClientContext
+from promptise.mcp.server import AuthMiddleware, ClientContext, MCPServer, RequestContext
 
 async def enrich_client(client: ClientContext, ctx: RequestContext):
     """Called after JWT is validated. Add org, plan, permissions."""
@@ -299,10 +303,14 @@ The JWT must contain at minimum a `sub` claim (subject = user ID). Optional clai
 |-------|---------------|-------|
 | `RequireAuth()` | Any valid JWT present | `@server.tool()` on a server with `auth=` |
 | `HasRole("admin")` | Role in JWT `roles` array | `@server.tool(roles=["admin"])` |
-| `HasAllRoles(["admin", "write"])` | ALL roles present | Manual guard |
+| `HasAllRoles("admin", "write")` | ALL roles present | `@server.tool(guard=HasAllRoles("admin", "write"))` |
 | `HasScope("read")` | Scope in JWT `scope` string | `@server.tool(guard=HasScope("read"))` |
-| `HasAllScopes(["read", "write"])` | ALL scopes present | Manual guard |
-| `RequireClientId("agent-1")` | Specific client ID | Manual guard |
+| `HasAllScopes("read", "write")` | ALL scopes present | `@server.tool(guard=HasAllScopes("read", "write"))` |
+| `RequireClientId("agent-1")` | Specific client ID | `@server.tool(guard=RequireClientId("agent-1"))` |
+| `HasRole("admin") \| HasScope("write")` | Either guard allows | `@server.tool(guard=HasRole("admin") \| HasScope("write"))` |
+| `HasRole("clerk") & ~HasRole("suspended")` | Both must allow; `~` negates | `@server.tool(guard=HasRole("clerk") & ~HasRole("suspended"))` |
+
+Role and scope names are separate arguments, not a list. Combine guards with `&`, `|` and `~`, never with Python's `and` and `or`, which silently drop one of the guards. See [Combining guards](../mcp/server/auth-security.md#combining-guards).
 
 ## Complete Example
 

@@ -19,17 +19,20 @@ timeout. Every outcome is visible to the audit chain.
 ## Declare, gate, done
 
 ```python
+import os
+
 from promptise.mcp.server import (
-    ApprovalGateMiddleware, MCPServer, PendingApprover,
+    ApprovalGateMiddleware, JWTAuth, MCPServer, PendingApprover,
 )
 
+auth = JWTAuth(secret=os.environ["JWT_SECRET"])
 server = MCPServer(name="billing", auth=auth)        # identity first
 approver = PendingApprover(server, approver_role="approver")
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=300))
 
 @server.tool(requires_approval=True)
 async def refund(order_id: str, amount: float) -> dict:
-    """Refund an order — requires human sign-off."""
+    """Refund an order (requires human sign-off)."""
     ...
 ```
 
@@ -39,9 +42,15 @@ async def refund(order_id: str, amount: float) -> dict:
     time** (and `TestClient` raises on call). A declared approval that
     silently doesn't enforce would be worse than none.
 
-`auth=` authenticates before every other middleware, so approval requests
+`auth=` authenticates before the middleware you add, so approval requests
 carry the verified caller identity (client id, tenant, JWT subject). On a
-server without `auth=`, install the gate **after** `AuthMiddleware`.
+server without `auth=`, install the gate **after** `AuthMiddleware`. The gate
+cannot be added with `before_auth=True`, and a tool cannot be both
+`public=True` and `requires_approval=True`: each raises `ValueError`.
+
+The gate runs the tool only when the handler's decision is exactly `True`
+(`ApprovalDecision(approved=True)`). Any other value, such as the string
+`"false"` or `1`, denies the call.
 
 !!! note "The gate checks the tool's guards first"
     Before requesting a human decision, the gate evaluates the tool's own

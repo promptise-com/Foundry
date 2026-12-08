@@ -217,13 +217,13 @@ tenant guards or `MCPServer(require_tenant=True)` (see
 | `name` | function name | Tool name sent to clients |
 | `description` | docstring summary | See [How the description is chosen](#how-the-description-is-chosen) |
 | `tags` | `None` | Categorisation tags (used by routers, `TagFilterTransform`, the manifest) |
-| `public` | `False` | On a server with `auth=`, open the tool to callers without credentials. Cannot be combined with `roles=` or an identity guard |
+| `public` | `False` | On a server with `auth=`, open the tool to callers without credentials. Cannot be combined with `roles=`, `auth=True`, an identity guard or `requires_approval=True`. Read [what it costs](auth-security.md#public-definitions) first |
 | `rate_limit` | `None` | `"<count>/<unit>"` with unit `s`/`sec`/`second`, `m`/`min`/`minute` or `h`/`hr`/`hour` (for example `"100/min"`). One bucket per authenticated client (and tenant), one shared bucket for anonymous callers; enforced with no extra middleware; a malformed string raises `ValueError` at registration |
 | `timeout` | `None` | Per-call timeout in seconds |
 | `guard` | `None` | One guard, or a guard expression built with `&`, `\|` and `~`, checked before the handler |
-| `guards` | `None` | A list of guards checked before the handler; all must pass |
+| `guards` | `None` | One guard or a list of guards checked before the handler; all must pass |
 | `roles` | `None` | Shorthand for `guard=HasRole(*roles)` |
-| `auth` | `False` | Only needed on a [server without `auth=`](auth-security.md#servers-without-auth): require an authenticated caller |
+| `auth` | `False` | Only needed on a [server without `auth=`](auth-security.md#servers-without-auth): require an authenticated caller. `True` or `False` only; a provider here raises `TypeError` |
 | `title` | `None` | MCP annotation: human-readable title |
 | `read_only_hint` | `None` | MCP annotation: the tool doesn't change state |
 | `destructive_hint` | `None` | MCP annotation: the tool may destroy data (such tools are never cached) |
@@ -397,8 +397,8 @@ async def onboarding(name: str) -> str:
 |---|---|
 | no option | The caller must be authenticated (the server has `auth=`) |
 | `roles=[...]` | The caller needs one of the roles |
-| `guard=...`, `guards=[...]` | Guards checked before the handler runs |
-| `public=True` | Open to callers without credentials |
+| `guard=...`, `guards=...` | Guards checked before the handler runs. `guard=` takes one guard or expression, `guards=` one guard or a list |
+| `public=True` | Open to callers without credentials. One public definition turns the HTTP `401` off for the whole server: see [Public definitions](auth-security.md#public-definitions) |
 | `rate_limit="100/min"` | Per-client rate limit, enforced with no extra wiring |
 | `timeout=5.0` | Per-request timeout (with `TimeoutMiddleware`) |
 | `tags=[...]` | Tags for categorisation |
@@ -458,7 +458,7 @@ server = MCPServer(
 | `instructions` | `None` | Instructions sent to clients in the `initialize` result |
 | `auto_manifest` | `True` | Register the `docs://manifest` resource |
 | `shutdown_timeout` | `30.0` | Seconds to wait for in-flight requests and shutdown hooks; `None` waits without limit |
-| `auth` | `None` | An auth provider or a ready `AuthMiddleware`. Every tool, resource and prompt then needs a verified caller unless it is `public=True`; see [Auth & Security](auth-security.md#secure-by-default) |
+| `auth` | `None` | An auth provider or a ready `AuthMiddleware`. Every tool, resource and prompt then needs a verified caller unless it is `public=True`; see [Auth & Security](auth-security.md#secure-by-default-with-auth) |
 | `require_auth` | `False` | Require authentication on every tool, resource and prompt, from every registration path. With `auth=` it means no `public=True` exceptions |
 | `require_tenant` | `False` | Also add a `RequireTenant` guard everywhere (implies `require_auth`); see [Multi-Tenancy](multi-tenancy.md) |
 | `hide_unauthorized_tools` | `False` | Filter `tools/list`, `resources/list`, `resources/templates/list`, `prompts/list` and the manifest per caller |

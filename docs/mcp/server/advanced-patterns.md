@@ -211,7 +211,7 @@ if __name__ == "__main__":
 `mount(parent, child, *, prefix="", tags=None)` returns the number of tools mounted. It copies the child's registrations at the time you call it; later registrations on the child are not seen. Each copy keeps its `auth`, roles, guards and router middleware.
 
 !!! warning "The child's server middleware is not mounted"
-    Middleware added with `child.add_middleware(...)` (authentication, rate limits, audit) does not come along: mounted tools run through the **parent's** middleware chain. Add the middleware to the gateway. Name clashes (two tools with the same final name) raise `ValueError`.
+    Middleware added with `child.add_middleware(...)` (rate limits, audit, logging) does not come along: mounted tools run through the **parent's** middleware chain. Add the middleware to the gateway. The one exception is the child's authentication: its `AuthMiddleware` comes along with the mounted definitions and runs right after the parent's own. See [Mounted servers](auth-security.md#mounted-servers) for how parent and child authentication combine. Name clashes (two tools with the same final name) raise `ValueError`.
 
 ### Adding tags during mount
 

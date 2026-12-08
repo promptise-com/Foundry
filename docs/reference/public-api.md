@@ -5,7 +5,7 @@ description: "Every public class, function and constant Promptise Foundry export
 
 # Public API Index
 
-Every name in the `__all__` of `promptise` and its public subpackages in 1.6.0, with
+Every name in the `__all__` of `promptise` and its public subpackages, with
 a one-line summary and the page that explains it. Import a name from the module
 it is listed under. Names that are also exported from the top-level `promptise`
 package are listed there only. The [API Reference](../api/agent.md) pages

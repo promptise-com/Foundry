@@ -247,7 +247,10 @@ from promptise.mcp.server import (
 # Keys come from the environment (or your secrets manager), never from the source
 # auth= authenticates first: every tool needs a verified caller
 server = MCPServer(name="payments", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
-# before_auth=True puts the audit log ahead of authentication, so refused calls are recorded too
+# before_auth=True puts the audit log ahead of authentication. It then also records a
+# refused call that reaches MCP (stdio, or a server with a public=True tool). Over HTTP
+# this server answers a missing or bad token with 401 before any middleware runs:
+# those requests are in the HTTP access log, not in the audit log.
 server.add_middleware(
     AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"]),  # HMAC-chained entries
     before_auth=True,

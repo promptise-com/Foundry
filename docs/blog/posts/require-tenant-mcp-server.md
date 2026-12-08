@@ -40,7 +40,7 @@ server = MCPServer(name="records-api", auth=provider, require_tenant=True)
 
 The guard itself is small and fails closed. `RequireTenant` reads `ctx.client.tenant_id` — populated by `AuthMiddleware` from a configurable JWT claim (default `tenant_id`, or `org`, `org_id`, whatever your IdP emits) or from an API-key config dict — and denies the call when it is empty. No authentication means no tenant means denied; a valid token that simply lacks the tenant claim is denied too. The [multi-tenancy reference](../../mcp/server/multi-tenancy.md) lists everything the tenant then automatically isolates once it is present: rate-limit buckets become tenant-qualified, audit entries record the tenant, and `RequireTenant` / `HasTenant` govern tool access.
 
-Where does the tenant value come from? On the auth provider, and the wiring is exactly the same whether you use JWTs or API keys — see [Authentication & Security](../../mcp/server/auth-security.md) for the full provider surface. For a signed JWT, `auth=AuthMiddleware(provider, tenant_claim="tenant_id")` lifts the claim onto `ClientContext.tenant_id`. For pre-shared keys, the rich `APIKeyAuth` format carries the tenant inline:
+Where does the tenant value come from? On the auth provider, and the wiring is exactly the same whether you use JWTs or API keys: see [Authentication & Security](../../mcp/server/auth-security.md) for the full provider surface. For a signed JWT, `auth=AuthMiddleware(provider, tenant_claim="tenant_id")` lifts the claim onto `ClientContext.tenant_id`. For pre-shared keys, the rich `APIKeyAuth` format carries the tenant inline:
 
 ```python
 from promptise.mcp.server import APIKeyAuth
@@ -55,7 +55,7 @@ A note on the keyword many people search for — "reject ungated tool no tenant.
 
 ## Prove it without a network or an API key
 
-The most reassuring thing about a build-time invariant is that you can pin it in a unit test. The snippet below runs with nothing but `pip install promptise` — no live model, no server process, no network. It registers a tool with **no** `guard=` and **no** `guards=`, then uses the in-process `TestClient` (which applies the same tenant invariant as the live build path) to show that the tool nonetheless denies a tenantless caller:
+The most reassuring thing about a build-time invariant is that you can pin it in a unit test. The snippet below runs with nothing but `pip install promptise`: no live model, no server process, no network. It registers a tool with **no** `guard=` and **no** `guards=`, then uses the in-process `TestClient` (which applies the same tenant invariant as the live build path) to show that the tool nonetheless denies a tenantless caller:
 
 ```python
 import asyncio
@@ -123,28 +123,34 @@ With per-handler checks the honest answer is "the ones I hand-annotated are; the
 `require_tenant=True` sidesteps that entirely. The invariant is not applied per decorator — it is applied once, over the whole tool registry, after every registration path has populated it. So the same guarantee lands on tools you wrote, tools a router contributed, tools a mounted server brought in, and tools generated from an OpenAPI document:
 
 ```python
-from promptise.mcp.server import MCPServer, MCPRouter, OpenAPIProvider, mount
+import os
 
+from promptise.mcp.server import JWTAuth, MCPServer, MCPRouter, OpenAPIProvider, mount
+
+provider = JWTAuth(secret=os.environ["JWT_SECRET"])   # or JwksAuth, APIKeyAuth, ...
 server = MCPServer(name="platform", auth=provider, require_tenant=True)
 
-# 1) Decorated tool — guarded.
+# 1) Decorated tool: guarded.
 @server.tool()
 async def native_tool() -> str: ...
 
-# 2) Router-contributed tools — guarded.
+# 2) Router-contributed tools: guarded.
 records = MCPRouter(prefix="records")
 @records.tool()
 async def list_records() -> list: ...
 server.include_router(records)
 
-# 3) A mounted sub-server's tools — guarded.
+# 3) A mounted sub-server's tools: guarded.
+billing_server = MCPServer(name="billing")            # built elsewhere, without auth=
+@billing_server.tool()
+async def list_invoices() -> list: ...
 mount(server, billing_server, prefix="billing")
 
-# 4) OpenAPI-imported tools — guarded.
+# 4) OpenAPI-imported tools: guarded.
 OpenAPIProvider("./crm.openapi.json", prefix="crm_").register(server)
 ```
 
-Every tool in that server — native, routed, mounted, imported — authenticates and carries a `RequireTenant` guard, because the invariant reads the finished registry, not the source you typed. That is the cleanly-solvable version of "did I guard everything," and it is answerable with a single flag rather than an audit.
+Every tool in that server (native, routed, mounted, imported) authenticates and carries a `RequireTenant` guard, because the invariant reads the finished registry, not the source you typed. That is the cleanly-solvable version of "did I guard everything," and it is answerable with a single flag rather than an audit.
 
 ## What other frameworks do today
 
@@ -160,7 +166,7 @@ None of this means those frameworks *can't* isolate tenants — you can always a
 
 ### Does require_tenant=True refuse to build if a tool has no tenant guard?
 
-No — and that distinction matters. For tenancy the correct remediation is unambiguous (require a tenant), so the invariant *retrofits* authentication and a `RequireTenant` guard onto every tool at build time instead of raising. The net effect is the same as "reject ungated tools": there is no ungated tool in the running server. Its sibling invariant, `requires_approval=True` (approval gates), *does* refuse to build an ungated tool, because the framework cannot decide who approves and must fail loud rather than under-enforce.
+No, and that distinction matters. For tenancy the correct remediation is unambiguous (require a tenant), so the invariant *retrofits* authentication and a `RequireTenant` guard onto every tool at build time instead of raising. The net effect is the same as "reject ungated tools": there is no ungated tool in the running server. Its sibling invariant, `requires_approval=True` (approval gates), *does* refuse to build an ungated tool, because the framework cannot decide who approves and must fail loud rather than under-enforce.
 
 ### Where does the tenant value actually come from?
 
@@ -180,4 +186,4 @@ It secures the server boundary — who may call which tool, under which tenant. 
 
 ## Next steps
 
-Build `MCPServer(name="api", auth=provider, require_tenant=True)` and every tool is tenant-guarded at build time before you write a line of handler code — no per-handler discipline, no audit of imported tools, no state in which an ungated tool can exist. Start by adding the flag to an existing server and running the offline `TestClient` snippet above as a unit test, so the invariant is pinned in CI. Then read the [multi-tenancy reference](../../mcp/server/multi-tenancy.md) for everything the tenant automatically isolates, wire the tenant source with [Authentication & Security](../../mcp/server/auth-security.md), and follow the [Secure Multi-Tenant Platform guide](../../guides/secure-multi-tenant-platform.md) to thread the same `tenant_id` from token to storage. `pip install promptise` and make a forgotten tenant guard impossible.
+Build `MCPServer(name="api", auth=provider, require_tenant=True)` and every tool is tenant-guarded at build time before you write a line of handler code: no per-handler discipline, no audit of imported tools, no state in which an ungated tool can exist. Start by adding the flag to an existing server and running the offline `TestClient` snippet above as a unit test, so the invariant is pinned in CI. Then read the [multi-tenancy reference](../../mcp/server/multi-tenancy.md) for everything the tenant automatically isolates, wire the tenant source with [Authentication & Security](../../mcp/server/auth-security.md), and follow the [Secure Multi-Tenant Platform guide](../../guides/secure-multi-tenant-platform.md) to thread the same `tenant_id` from token to storage. `pip install promptise` and make a forgotten tenant guard impossible.

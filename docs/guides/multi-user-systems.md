@@ -78,8 +78,11 @@ auth = JWTAuth(secret=os.environ["JWT_SECRET"])
 server = MCPServer(name="customer-ops", auth=auth)
 
 # auth= authenticates before the middleware below, so the limiter gives each
-# client its own bucket. before_auth=True puts the audit log ahead of it, so
-# calls refused for a missing or bad token are recorded too.
+# client its own bucket. before_auth=True puts the audit log ahead of
+# authentication. It then also records a refused call that reaches MCP (stdio,
+# or a server with a public=True tool). Over HTTP this server answers a missing
+# or bad token with 401 before any middleware runs: count those in the HTTP
+# access log, they are not in the audit log.
 server.add_middleware(
     AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"]),
     before_auth=True,
@@ -374,10 +377,14 @@ The `ClientContext` carries everything your handler needs to scope data access, 
 Use the `on_authenticate` hook to add application-specific fields (plan, org, tenant) from your database:
 
 ```python
-from promptise.mcp.server import AuthMiddleware
+import os
+
+from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer
+
+auth = JWTAuth(secret=os.environ["JWT_SECRET"])
 
 async def enrich_client(client, ctx):
-    user = await db.get_user(client.client_id)
+    user = await db.get_user(client.client_id)   # db: your own data layer
     client.extra["org_id"] = user.org_id
     client.extra["plan"] = user.plan
 

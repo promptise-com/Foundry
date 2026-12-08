@@ -176,9 +176,12 @@ TTLs are stored with millisecond precision, so a sub-second `ttl` (say
 Apply caching to all tools server-wide (instead of per-tool with `@cached`):
 
 ```python
-from promptise.mcp.server import CacheMiddleware, InMemoryCache, MCPServer
+import os
+
+from promptise.mcp.server import CacheMiddleware, InMemoryCache, JWTAuth, MCPServer
 
 cache = InMemoryCache(max_size=200)
+auth = JWTAuth(secret=os.environ["JWT_SECRET"])
 server = MCPServer(name="api", auth=auth)            # identifies the caller first
 server.add_middleware(CacheMiddleware(backend=cache, ttl=120))
 ```
@@ -187,11 +190,14 @@ Entries are keyed on the server, the tool, its arguments and the caller,
 with the same `scope` choices as `@cached` (default `"client"`).
 
 - **Identify the caller first.** `MCPServer(auth=...)` authenticates before
-  every other middleware. On a server without `auth=`, middleware runs in
+  the middleware you add. On a server without `auth=`, middleware runs in
   the order added, so add `AuthMiddleware` first. If `CacheMiddleware` runs
   before the caller is identified, calls to
   authenticated tools skip the cache (and a warning is logged once) rather
   than share entries between callers.
+- **A `public=True` tool has one entry for everyone.** No caller is
+  identified for it, so every caller, authenticated or not, shares its
+  cached result. Mark it `cache=False` when that is not what you want.
 - **Guards run on cache hits.** A hit still evaluates the tool's guards, so
   a cached result is never returned to a caller the tool would refuse.
 - **It caches every tool that doesn't opt out**: a second identical call
@@ -255,13 +261,15 @@ An agent enters a retry loop and hammers your server with 1000 requests per seco
 Apply token-bucket rate limiting globally or per-tool:
 
 ```python
+import os
+
 from promptise.mcp.server import (
-    MCPServer, RateLimitMiddleware, TokenBucketLimiter,
+    JWTAuth, MCPServer, RateLimitMiddleware, TokenBucketLimiter,
 )
 
-server = MCPServer(name="api")
+server = MCPServer(name="api", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
 
-# Global rate limit: 120 requests/minute per client
+# 120 requests/minute per client: auth= identifies the caller before the limiter runs
 server.add_middleware(RateLimitMiddleware(
     limiter=TokenBucketLimiter(rate_per_minute=120, burst=20),
 ))
@@ -282,8 +290,8 @@ It applies to tool calls, resource reads and prompt requests.
 !!! warning "Per client needs authentication first"
     Buckets are per client (and per tenant) only when `ctx.client_id` is set
     by the time the limiter runs. `MCPServer(auth=...)` does that for every
-    tool that is not `public=True`: it authenticates before any other
-    middleware. On a server without `auth=`, it takes an `AuthMiddleware`
+    tool that is not `public=True`: it authenticates before the middleware
+    you add. On a server without `auth=`, it takes an `AuthMiddleware`
     added **before** `RateLimitMiddleware` (middleware runs in the order it
     is added) and an authenticated tool. Otherwise every caller shares one
     `"global"` bucket, and one runaway client throttles everyone. When an
@@ -292,6 +300,25 @@ It applies to tool calls, resource reads and prompt requests.
     the server logs a warning at startup naming the affected tools. Pass
     `key_func=` to choose the key yourself when one shared bucket is what
     you want.
+
+!!! warning "A `public=True` tool has one bucket for everyone"
+    No caller is identified for a public tool, even when a valid credential
+    is sent. All its callers share one bucket, so anyone who can reach the
+    server can use up the limit and lock out everyone else, authenticated
+    callers included. The server logs a warning at startup naming such
+    tools. Leave the tool protected, or pass a `key_func=` that returns a key
+    from something you trust, for example a header your reverse proxy sets:
+
+    ```python
+    from promptise.mcp.server import RateLimitMiddleware, RequestContext
+
+    def bucket_key(ctx: RequestContext) -> str:
+        if ctx.client_id:                               # a verified caller
+            return f"client:{ctx.client_id}"
+        return f"addr:{ctx.meta.get('x-real-ip', 'unknown')}"   # set by your proxy
+
+    limiter = RateLimitMiddleware(rate_per_minute=120, key_func=bucket_key)
+    ```
 
 ### Per-tool rate limits
 

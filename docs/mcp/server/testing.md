@@ -135,7 +135,7 @@ flag.
 
 ### Testing with authentication
 
-Pass a `meta` dict (the request headers) to simulate authenticated requests:
+Pass a `meta` dict (the request headers) to simulate authenticated requests. Write header names in lower case, as the server receives them: a bearer token goes under `"authorization"`. With `"Authorization"` the token is not found and the call fails with `Missing authentication token`. The API key header is matched in any case.
 
 ```python
 import pytest
@@ -291,10 +291,13 @@ async def test_prompt():
 
 ### Testing access to resources and prompts
 
-Pass credentials with `meta=` (or per call with `headers=`). A denied read or prompt request raises the error the live server sends back as an MCP error:
+Pass credentials with `meta=` (or per call with `headers=`). A denied read or prompt request raises the error the live server sends back as an MCP error. Both kinds of refusal raise `AuthenticationError`; its `code` tells them apart: `"ACCESS_DENIED"` when a role or guard denied an authenticated caller, `"AUTHENTICATION_ERROR"` when the credential is missing or invalid:
 
 ```python
-from promptise.mcp.server import APIKeyAuth, AuthenticationError
+import json
+
+import pytest
+from promptise.mcp.server import APIKeyAuth, AuthenticationError, MCPServer, TestClient
 
 server = MCPServer(name="test", auth=APIKeyAuth(keys={
     "sk-admin": {"client_id": "alice", "roles": ["admin"]},
@@ -306,8 +309,12 @@ async def payroll() -> dict:
     return {"alice": 100}
 
 async def test_payroll_needs_admin():
-    with pytest.raises(AuthenticationError):
+    with pytest.raises(AuthenticationError) as denied:        # bob lacks the role
         await TestClient(server, meta={"x-api-key": "sk-user"}).read_resource("hr://payroll")
+    assert denied.value.code == "ACCESS_DENIED"
+    with pytest.raises(AuthenticationError) as anonymous:     # no credential
+        await TestClient(server).read_resource("hr://payroll")
+    assert anonymous.value.code == "AUTHENTICATION_ERROR"
     admin = TestClient(server, meta={"x-api-key": "sk-admin"})
     assert json.loads(await admin.read_resource("hr://payroll")) == {"alice": 100}
 ```

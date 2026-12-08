@@ -78,29 +78,41 @@ Choose the right page for what you need:
 For production servers, apply middleware in this order (outermost to innermost):
 
 ```python
+import os
+
+from promptise.mcp.server import (
+    AuditMiddleware, CircuitBreakerMiddleware, ConcurrencyLimiter, JWTAuth,
+    LoggingMiddleware, MCPServer, MetricsCollector, MetricsMiddleware,
+    RateLimitMiddleware, TimeoutMiddleware, WebhookMiddleware,
+)
+
+metrics = MetricsCollector()
+
 # 1. Dashboard (auto-inserted when dashboard=True)
 # 2. Auth: auth= rejects unauthenticated requests before the middleware below
-server = MCPServer(name="production-api", auth=jwt)
-# 3. Audit logging: before_auth=True puts it ahead of auth, so refused calls are recorded too
-server.add_middleware(AuditMiddleware(log_path="audit.jsonl"), before_auth=True)  # key: PROMPTISE_AUDIT_SECRET
-# 4. Webhooks — alert on errors
+server = MCPServer(name="production-api", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
+# 3. Audit logging: every call by a verified caller (signing key: PROMPTISE_AUDIT_SECRET)
+server.add_middleware(AuditMiddleware(log_path="audit.jsonl"))
+# 4. Webhooks: alert on errors
 server.add_middleware(WebhookMiddleware(url="https://hooks.slack.com/..."))
-# 5. Circuit breaker — fail fast for broken dependencies
+# 5. Circuit breaker: fail fast for broken dependencies
 server.add_middleware(CircuitBreakerMiddleware(failure_threshold=5))
-# 6. Metrics — track call counts and latency
+# 6. Metrics: track call counts and latency
 server.add_middleware(MetricsMiddleware(metrics))
-# 7. Logging — log every request
+# 7. Logging: log every request
 server.add_middleware(LoggingMiddleware())
-# 8. Rate limiting — prevent abuse
+# 8. Rate limiting: prevent abuse
 server.add_middleware(RateLimitMiddleware(rate_per_minute=100))
-# 9. Timeouts — prevent runaway calls
+# 9. Timeouts: prevent runaway calls
 server.add_middleware(TimeoutMiddleware(default_timeout=30.0))
-# 10. Concurrency — protect server capacity
+# 10. Concurrency: protect server capacity
 server.add_middleware(ConcurrencyLimiter(max_concurrent=50))
 ```
 
+Over HTTP, a request without a valid credential is answered with `401` before any middleware runs, so it is in the HTTP access log and not in the audit log. Adding the audit middleware with `before_auth=True` records refused calls only where they reach MCP (stdio, or a server with a `public=True` definition): see [Middleware that runs before authentication](auth-security.md#middleware-that-runs-before-authentication).
+
 !!! tip "Auth runs before guards"
-    Tool guards (`HasRole`, `RequireAuth`) read `ctx.client_id` and `ctx.state["roles"]`, which are set by the auth middleware. `MCPServer(auth=...)` installs it ahead of every other middleware, so you do not order it yourself. Only a middleware added with `before_auth=True` runs ahead of it; that option is for audit and request logs, and it is refused for a cache.
+    Tool guards (`HasRole`, `RequireAuth`) read `ctx.client_id` and `ctx.state["roles"]`, which are set by the auth middleware. `MCPServer(auth=...)` installs it ahead of the middleware you add, so you do not order it yourself. Only a middleware added with `before_auth=True` runs ahead of it; that option is for middleware that only observes, and it is refused for a cache and for an approval gate.
 
 ## Deep-Dive Pages
 

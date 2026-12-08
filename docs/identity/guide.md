@@ -191,6 +191,9 @@ credential's expiry: it is renewed before it expires and the MCP session is
 reopened with the new one, and if a server answers `401` (a revoked or
 rotated key) the agent refreshes it once and retries. A call the server
 still rejects fails with `MCPConnectionRejectedError` instead of hanging.
+A Promptise server answers `401` only while none of its tools, resources or
+prompts is `public=True`. With a public definition it returns an
+`AUTHENTICATION_ERROR` tool result instead, and no refresh is triggered.
 
 !!! warning "Fail-closed, never fail-silent"
     If the IdP is unreachable when a credential must be acquired, the

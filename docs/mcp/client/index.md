@@ -59,7 +59,7 @@ The `bearer_token` is injected as an `Authorization: Bearer <token>` header on e
 
 ### Short-lived tokens
 
-A fixed `bearer_token` stops working when it expires: the server answers `401` and the call fails with `MCPConnectionRejectedError` (`mid_session=True`). For tokens that expire while the client is open, such as an agent identity's credential, pass `bearer_token_provider` instead: a callable (sync or async) that returns the current token:
+A fixed `bearer_token` stops working when it expires. A server that refuses unauthenticated requests at the transport (`MCPServer(auth=...)` with nothing `public=True`, or `require_auth=True`) answers `401`, and the call fails with `MCPConnectionRejectedError` (`mid_session=True`). A server with a `public=True` definition answers `200` instead, and the call returns an `AUTHENTICATION_ERROR` tool result. For tokens that expire while the client is open, such as an agent identity's credential, pass `bearer_token_provider` instead: a callable (sync or async) that returns the current token:
 
 ```python
 async with MCPClient(
@@ -74,7 +74,8 @@ async with MCPClient(
 - Its type is `promptise.mcp.client.BearerTokenProvider`: `Callable[[bool], str | None | Awaitable[str | None]]`. The argument is `force` (`True` after a `401`); returning `None` sends no `Authorization` header.
 - It is asked on every HTTP request, so keep it cheap (cache the token, as `AgentIdentity.get_credential` does). Sync callables run in a worker thread.
 - When the server answers `401`, it is called with `force=True` and the request is re-sent once with the new token. If that is refused too, the call fails with `MCPConnectionRejectedError`.
-- When it returns a token other than the one the session was opened with, the client opens a new session for the next call; calls still running on the old session finish there and are never re-sent.
+- Only an HTTP `401` triggers that refresh. A server with a `public=True` definition never answers `401`: a rejected token comes back as an `AUTHENTICATION_ERROR` tool result (`isError`), the provider is not called with `force=True`, and nothing is re-sent. Against such a server, return a token that is still valid from every call of the provider.
+- When it returns a token other than the one the session was opened with, the client opens a new session for the next call (a server created with `auth=` binds a session to the token that opened it and answers `404` to any other); calls still running on the old session finish there and are never re-sent.
 - If it raises, the call fails with `MCPCredentialError` and nothing is sent, never a request without the credential.
 
 `build_agent(identity=...)` wires this up for every HTTP/SSE server without a credential of its own (`bearer_token`, `api_key`, or an `Authorization` / `x-api-key` header), scoped to the server's `audience`. A caller token forwarded with `call_tool(..., bearer_token=...)` (see [Calling a tool as a specific user](#calling-a-tool-as-a-specific-user)) takes precedence: the per-caller session presents the caller's token, not the provider's.

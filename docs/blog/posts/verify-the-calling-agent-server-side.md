@@ -129,7 +129,7 @@ Now the loop is closed and zero-trust holds at the resource: the credential is c
 
 ### How do I verify the calling agent server-side instead of trusting its name?
 
-Create the MCP server with `auth=JwksAuth(...)` (production) or `auth=JWTAuth(...)` (local). It verifies the caller's JWT against the issuer's keys with a required audience and populates `ctx.client.subject` from the token's `sub`. Your tool never reads an agent name from the request body — it reads the cryptographically verified subject. Then a `RequireClientId(...)` guard authorizes the specific agent.
+Create the MCP server with `auth=JwksAuth(...)` (production) or `auth=JWTAuth(...)` (local). It verifies the caller's JWT against the issuer's keys with a required audience and populates `ctx.client.subject` from the token's `sub`. Your tool never reads an agent name from the request body: it reads the cryptographically verified subject. Then a `RequireClientId(...)` guard authorizes the specific agent.
 
 ### Isn't verifying the token signature enough?
 
@@ -137,7 +137,7 @@ No. A valid signature proves the token came from the issuer, not that it was min
 
 ### What's the difference between authentication and per-agent authorization here?
 
-Authentication (`MCPServer(auth=JwksAuth(...))`) establishes that the caller is a real, verified agent. Per-agent authorization (`RequireClientId`, `HasRole`, `RequireTenant`) establishes that it is the *right* agent for this tool. In the runnable example, `scraper-bot` passes authentication with a valid token and even holds the required role, yet `RequireClientId` still denies it — verified identity and granted access are two separate decisions.
+Authentication (`MCPServer(auth=JwksAuth(...))`) establishes that the caller is a real, verified agent. Per-agent authorization (`RequireClientId`, `HasRole`, `RequireTenant`) establishes that it is the *right* agent for this tool. In the runnable example, `scraper-bot` passes authentication with a valid token and even holds the required role, yet `RequireClientId` still denies it: verified identity and granted access are two separate decisions.
 
 ### Do agent orchestration frameworks do this for me?
 

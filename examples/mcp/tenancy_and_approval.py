@@ -80,7 +80,9 @@ async def main() -> None:
     print(f"  globex call 1 -> {r[0].text}  (own bucket — unaffected by acme)")
 
     print("\n=== 2. require_tenant invariant ===")
-    # No x-api-key at all → unauthenticated → denied before the handler.
+    # require_tenant=True also requires authentication. This call sends no
+    # x-api-key, so it is refused as unauthenticated before the handler runs.
+    # A key that carries no tenant is refused by the tenant check itself.
     r = await client.call_tool("get_invoice", {"invoice_id": "INV-1"})
     print(
         f"  unauthenticated -> {'DENIED' if 'error' in r[0].text.lower() or 'denied' in r[0].text.lower() else r[0].text}"

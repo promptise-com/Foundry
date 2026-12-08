@@ -156,8 +156,8 @@ Build MCP servers with the patterns you know from web frameworks:
 | **Pydantic validation** | Automatic JSON Schema generation from type hints and Pydantic models |
 | **Routers** | Group tools by domain with `MCPRouter`, apply shared auth/tags/guards |
 | **Middleware chain** | Logging, timeouts, rate limiting, custom middleware in onion layers |
-| **Authentication** | JWT (`JWTAuth`), API key (`APIKeyAuth`), custom providers |
-| **Guards** | `RequireAuth`, `HasRole`, `HasAllRoles`, `RequireClientId`, `RequireTenant`, `HasTenant`, custom guards |
+| **Authentication** | `MCPServer(auth=...)` protects every tool, resource and prompt; `public=True` opens one. JWT (`JWTAuth`, `AsymmetricJWTAuth`, `JwksAuth`), API key (`APIKeyAuth`), custom providers |
+| **Guards** | `RequireAuth`, `HasRole`, `HasAllRoles`, `HasScope`, `RequireClientId`, `RequireTenant`, `HasTenant`, custom guards; combine them with `&`, `\|` and `~` |
 | **Dependency injection** | `Depends()` for database connections, settings, cleanup |
 | **Caching** | `@cached` decorator with `InMemoryCache` or custom backends |
 | **Rate limiting** | `RateLimitMiddleware` with `TokenBucketLimiter`, per-tool granularity; declared `rate_limit="100/min"` enforced automatically |
@@ -257,7 +257,7 @@ from promptise.mcp.server import (
 
 jwt = JWTAuth(secret="your-secret-key-min-32-chars-long!!")
 
-# 1. Auth (outermost: auth= runs ahead of all other middleware)
+# 1. Auth (auth= runs ahead of the middleware added below)
 server = MCPServer(name="my-api", version="1.0.0", auth=jwt)
 # 2. Logging
 server.add_middleware(LoggingMiddleware())

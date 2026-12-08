@@ -115,7 +115,7 @@ async def task_summary(project: str, status: str = "all") -> str:
 
 ## Step 4: Authentication and Client Context
 
-Add JWT authentication with `auth=` on the server. Every tool then needs a verified caller unless it says `public=True`. After authentication, every tool receives a structured `ClientContext` with the caller's identity, roles, scopes, and JWT claims:
+Add JWT authentication with `auth=` on the server. Every tool then needs a verified caller unless it says `public=True`. Every protected tool receives a structured `ClientContext` with the caller's identity, roles, scopes, and JWT claims. A `public=True` tool does not: no caller is identified for it, even when a valid token is sent.
 
 ```python
 from promptise.mcp.server import MCPServer, JWTAuth, RequestContext
@@ -123,13 +123,13 @@ from promptise.mcp.server import MCPServer, JWTAuth, RequestContext
 jwt_auth = JWTAuth(secret="your-secret-key-min-32-chars-long!!")
 server = MCPServer(name="task-api", version="1.0.0", auth=jwt_auth)
 
-# Public tool -- no auth required
+# Public tool: no auth required, and the caller is not identified
 @server.tool(public=True)
-async def health_check() -> dict:
-    """Check server health."""
-    return {"status": "healthy"}
+async def server_info() -> dict:
+    """Version and documentation link, for anyone."""
+    return {"version": "1.0.0", "docs": "https://example.com/docs"}
 
-# Protected tool -- requires valid JWT
+# Protected tool: requires a valid JWT
 @server.tool()
 async def create_task(ctx: RequestContext, title: str) -> dict:
     """Create a task (authenticated users only)."""
@@ -139,12 +139,14 @@ async def create_task(ctx: RequestContext, title: str) -> dict:
         "created_by": ctx.client.client_id,  # Structured client identity
     }
 
-# Role-restricted tool -- requires 'admin' role in JWT claims
+# Role-restricted tool: requires the 'admin' role in the JWT claims
 @server.tool(roles=["admin"])
 async def delete_task(task_id: str) -> dict:
     """Delete a task (admin only)."""
     return {"deleted": task_id}
 ```
+
+One public tool changes how the whole server answers over HTTP: a request without a valid token is no longer refused with `401`, and each call to a protected tool returns an `AUTHENTICATION_ERROR` result instead. Leave every tool protected when you want the `401`, and use the built-in `GET /health` and `GET /health/ready` routes for probes: they never need a credential. See [Public definitions](../mcp/server/auth-security.md#public-definitions).
 
 The `ctx.client` object gives you typed access to everything about the caller:
 

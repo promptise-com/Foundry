@@ -39,7 +39,7 @@ from promptise.mcp.server import (
 server = MCPServer(
     name="billing",
     auth=APIKeyAuth(keys={
-        # The caller ALSO holds the approver role — the tempting shortcut
+        # The caller ALSO holds the approver role: the tempting shortcut
         # that most stacks leave open. Promptise closes it anyway.
         "sk-dana": {"client_id": "dana", "roles": ["approver"]},
         "sk-omar": {"client_id": "omar", "roles": ["approver"]},
