@@ -20,15 +20,14 @@ timeout. Every outcome is visible to the audit chain.
 
 ```python
 from promptise.mcp.server import (
-    ApprovalGateMiddleware, AuthMiddleware, MCPServer, PendingApprover,
+    ApprovalGateMiddleware, MCPServer, PendingApprover,
 )
 
-server = MCPServer(name="billing")
-server.add_middleware(AuthMiddleware(auth))          # identity first
+server = MCPServer(name="billing", auth=auth)        # identity first
 approver = PendingApprover(server, approver_role="approver")
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=300))
 
-@server.tool(auth=True, requires_approval=True)
+@server.tool(requires_approval=True)
 async def refund(order_id: str, amount: float) -> dict:
     """Refund an order — requires human sign-off."""
     ...
@@ -40,17 +39,18 @@ async def refund(order_id: str, amount: float) -> dict:
     time** (and `TestClient` raises on call). A declared approval that
     silently doesn't enforce would be worse than none.
 
-Install the gate **after** `AuthMiddleware` so approval requests carry the
-verified caller identity (client id, tenant, JWT subject).
+`auth=` authenticates before every other middleware, so approval requests
+carry the verified caller identity (client id, tenant, JWT subject). On a
+server without `auth=`, install the gate **after** `AuthMiddleware`.
 
 !!! note "The gate checks the tool's guards first"
     Before requesting a human decision, the gate evaluates the tool's own
     guards (`RequireAuth`, `HasRole`, `HasTenant`, …). A caller the guards
     would reject is denied immediately and **never** reaches a reviewer, so
-    unauthorized callers can't spam approvers or fill the pending queue. Pair
-    `requires_approval=True` with `auth=True`/guards so there is an identity
-    to check; a gated tool left fully unauthenticated can be triggered by any
-    client (the server owner's explicit choice).
+    unauthorized callers can't spam approvers or fill the pending queue. On a
+    server with `auth=` there is always an identity to check. A gated tool
+    left fully unauthenticated, on a server without `auth=`, can be triggered
+    by any client (the server owner's explicit choice).
 
 ## Gate semantics: fail closed everywhere
 

@@ -672,8 +672,7 @@ class PendingApprover:
         @server.tool(
             name="approvals_list",
             description="List tool calls awaiting human approval.",
-            auth=True,
-            guards=[HasRole(self._approver_role)],
+            guards=[HasRole(self._approver_role)],  # an identity guard: implies authentication
             tags=["approvals"],
         )
         async def approvals_list() -> list[dict]:
@@ -686,8 +685,7 @@ class PendingApprover:
         @server.tool(
             name="approvals_decide",
             description="Approve or deny a pending tool call by request id.",
-            auth=True,
-            guards=[HasRole(self._approver_role)],
+            guards=[HasRole(self._approver_role)],  # an identity guard: implies authentication
             tags=["approvals"],
         )
         async def approvals_decide(

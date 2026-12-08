@@ -19,7 +19,7 @@ import asyncio
 import sys
 
 from promptise.mcp.client import MCPClient, MCPConnectionRejectedError
-from promptise.mcp.server import APIKeyAuth, AuthMiddleware, MCPServer
+from promptise.mcp.server import APIKeyAuth, MCPServer
 
 HOST, PORT = "127.0.0.1", 8765
 URL = f"http://{HOST}:{PORT}/mcp"
@@ -27,8 +27,7 @@ API_KEY = "test-key-123"
 
 
 def build_server() -> MCPServer:
-    server = MCPServer("orders", require_auth=True)
-    server.add_middleware(AuthMiddleware(APIKeyAuth(keys={API_KEY: "support-agent"})))
+    server = MCPServer("orders", auth=APIKeyAuth(keys={API_KEY: "support-agent"}))
 
     @server.tool()
     async def get_order_status(order_id: str) -> dict:

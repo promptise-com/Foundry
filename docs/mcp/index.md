@@ -228,8 +228,8 @@ Connect to one or many MCP servers with authentication and LangChain integration
 | I want to... | Use |
 |---|---|
 | Build a tool server for agents | `MCPServer` + `@server.tool()` ([Step-by-Step Guide](../guides/production-mcp-servers.md)) |
-| Add auth to my server | `JWTAuth` + `AuthMiddleware` + `auth=True` ([Auth & Security](server/auth-security.md)) |
-| Serve many customer orgs (multi-tenant) | `MCPServer(require_tenant=True)` + `RequireTenant`/`HasTenant` ([Multi-Tenancy](server/multi-tenancy.md)) |
+| Add auth to my server | `MCPServer(auth=JWTAuth(...))`, then `roles=`, `guard=` or `public=True` per tool ([Auth & Security](server/auth-security.md)) |
+| Serve many customer orgs (multi-tenant) | `MCPServer(auth=..., require_tenant=True)` + `RequireTenant`/`HasTenant` ([Multi-Tenancy](server/multi-tenancy.md)) |
 | Require human approval for a tool | `@server.tool(requires_approval=True)` + `ApprovalGateMiddleware` ([Approval Gates](server/approval-gates.md)) |
 | Build a full multi-tenant SaaS backend | [Secure Multi-Tenant Platform guide](../guides/secure-multi-tenant-platform.md) |
 | Organize tools by domain | `MCPRouter` with prefix and tags ([Routers & Middleware](server/routers-middleware.md)) |
@@ -251,17 +251,16 @@ For production servers, apply middleware in this order (outermost to innermost):
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JWTAuth,
+    MCPServer, JWTAuth,
     LoggingMiddleware, TimeoutMiddleware, RateLimitMiddleware,
 )
 
-server = MCPServer(name="my-api", version="1.0.0")
 jwt = JWTAuth(secret="your-secret-key-min-32-chars-long!!")
 
-# 1. Logging (outermost -- sees everything)
+# 1. Auth (outermost: auth= runs ahead of all other middleware)
+server = MCPServer(name="my-api", version="1.0.0", auth=jwt)
+# 2. Logging
 server.add_middleware(LoggingMiddleware())
-# 2. Auth (reject unauthenticated requests early)
-server.add_middleware(AuthMiddleware(jwt))
 # 3. Rate limiting (protect against abuse)
 server.add_middleware(RateLimitMiddleware(rate_per_minute=100))
 # 4. Timeouts (prevent runaway tool calls)

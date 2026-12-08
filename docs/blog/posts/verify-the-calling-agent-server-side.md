@@ -45,7 +45,6 @@ import asyncio
 from promptise.mcp.server import (
     MCPServer,
     RequestContext,
-    AuthMiddleware,
     JWTAuth,
     RequireClientId,
     HasRole,
@@ -56,13 +55,12 @@ from promptise.mcp.server import (
 auth = JWTAuth(secret="demo-signing-secret")
 audit = AuditMiddleware(log_path="billing-audit.jsonl", signed=True, hmac_secret="demo-audit-key")
 
-server = MCPServer(name="billing")
-server.add_middleware(AuthMiddleware(auth))   # verify the credential
-server.add_middleware(audit)                  # record the verified subject
+server = MCPServer(name="billing", auth=auth)   # verify the credential
+server.add_middleware(audit)                    # record the verified subject
 
 
 # Authorize the SPECIFIC agent — not just "some authenticated caller".
-@server.tool(auth=True, guards=[RequireClientId("billing-bot"), HasRole("refunder")])
+@server.tool(guards=[RequireClientId("billing-bot"), HasRole("refunder")])
 async def issue_refund(ctx: RequestContext, invoice_id: str, amount: float) -> str:
     # ctx.client.subject is the cryptographically verified caller,
     # never a name lifted from the request body.
@@ -104,9 +102,7 @@ That denial is the entire thesis of this post. Authentication answered "is this 
 The only thing that changes for production is the provider. Swap `JWTAuth` (shared secret) for `JwksAuth`, which verifies the agent's token against your identity provider's *published* keys — no shared secret, and IdP key rotation needs no redeploy because the key set is re-fetched on demand:
 
 ```python
-from promptise.mcp.server import MCPServer, AuthMiddleware, JwksAuth, RequireClientId, AuditMiddleware
-
-server = MCPServer(name="billing")
+from promptise.mcp.server import MCPServer, JwksAuth, RequireClientId, AuditMiddleware
 
 # Verify tokens THIS IdP issued for THIS resource. `audience` is mandatory —
 # omit it and JwksAuth raises, because signature-only verification would accept
@@ -115,11 +111,11 @@ auth = JwksAuth.from_discovery(
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing",
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="billing", auth=auth)
 server.add_middleware(AuditMiddleware(log_path="billing-audit.jsonl", signed=True))
 
 
-@server.tool(auth=True, guards=[RequireClientId("billing-bot")])
+@server.tool(guard=RequireClientId("billing-bot"))
 async def issue_refund(ctx, invoice_id: str, amount: float) -> str:
     # ctx.client.subject / issuer / audience — all cryptographically verified.
     return f"Refunded {amount} on {invoice_id}"
@@ -133,7 +129,7 @@ Now the loop is closed and zero-trust holds at the resource: the credential is c
 
 ### How do I verify the calling agent server-side instead of trusting its name?
 
-Put an `AuthMiddleware` on the MCP server backed by `JwksAuth` (production) or `JWTAuth` (local). It verifies the caller's JWT against the issuer's keys with a required audience and populates `ctx.client.subject` from the token's `sub`. Your tool never reads an agent name from the request body — it reads the cryptographically verified subject. Then a `RequireClientId(...)` guard authorizes the specific agent.
+Create the MCP server with `auth=JwksAuth(...)` (production) or `auth=JWTAuth(...)` (local). It verifies the caller's JWT against the issuer's keys with a required audience and populates `ctx.client.subject` from the token's `sub`. Your tool never reads an agent name from the request body — it reads the cryptographically verified subject. Then a `RequireClientId(...)` guard authorizes the specific agent.
 
 ### Isn't verifying the token signature enough?
 
@@ -141,7 +137,7 @@ No. A valid signature proves the token came from the issuer, not that it was min
 
 ### What's the difference between authentication and per-agent authorization here?
 
-Authentication (`AuthMiddleware` + `JwksAuth`) establishes that the caller is a real, verified agent. Per-agent authorization (`RequireClientId`, `HasRole`, `RequireTenant`) establishes that it is the *right* agent for this tool. In the runnable example, `scraper-bot` passes authentication with a valid token and even holds the required role, yet `RequireClientId` still denies it — verified identity and granted access are two separate decisions.
+Authentication (`MCPServer(auth=JwksAuth(...))`) establishes that the caller is a real, verified agent. Per-agent authorization (`RequireClientId`, `HasRole`, `RequireTenant`) establishes that it is the *right* agent for this tool. In the runnable example, `scraper-bot` passes authentication with a valid token and even holds the required role, yet `RequireClientId` still denies it — verified identity and granted access are two separate decisions.
 
 ### Do agent orchestration frameworks do this for me?
 

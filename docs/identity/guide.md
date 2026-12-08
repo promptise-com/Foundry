@@ -217,10 +217,8 @@ and key rotation needs no reconfiguration.
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JwksAuth, RequireClientId, HasRole, AuditMiddleware,
+    MCPServer, JwksAuth, RequireClientId, HasRole, AuditMiddleware,
 )
-
-server = MCPServer(name="billing")
 
 # Verify tokens this IdP issued for THIS resource. `audience` is required:
 # it stops an agent replaying a token minted for a different resource.
@@ -228,7 +226,7 @@ auth = JwksAuth.from_discovery(
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing",
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="billing", auth=auth)   # every tool needs a verified agent
 
 # Tamper-evident audit: each entry records the VERIFIED agent identity
 # (subject / issuer / audience / roles) inside an HMAC chain. The key comes
@@ -241,13 +239,13 @@ validated `sub` and claims are on `ctx.client`, so guards decide *which
 agent* may do *what*:
 
 ```python
-@server.tool(auth=True, guards=[RequireClientId("billing-bot", "reporting-bot")])
+@server.tool(guard=RequireClientId("billing-bot", "reporting-bot"))
 async def issue_refund(ctx, invoice_id: str, amount: float) -> str:
     # ctx.client.subject  -> the IdP id of the calling agent
     # ctx.client.issuer   -> the IdP that vouched for it
     return f"Refunded {amount} on {invoice_id}"
 
-@server.tool(auth=True, guards=[HasRole("payments-admin")])
+@server.tool(guard=HasRole("payments-admin"))
 async def close_account(ctx, account_id: str) -> str:
     return f"Closed {account_id}"
 ```

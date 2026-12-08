@@ -139,20 +139,18 @@ Pass a `meta` dict (the request headers) to simulate authenticated requests:
 
 ```python
 import pytest
-from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer
+from promptise.mcp.server import JWTAuth, MCPServer
 from promptise.mcp.server.testing import TestClient
 
-server = MCPServer(name="secure")
-
 jwt_auth = JWTAuth(secret="test-secret-at-least-32-bytes-long")  # HS256
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="secure", auth=jwt_auth)
 
-@server.tool(auth=True)
+@server.tool()  # any authenticated caller
 async def secret_data() -> str:
     """Return sensitive data."""
     return "top-secret-info"
 
-@server.tool(roles=["admin"])  # roles= implies auth=True
+@server.tool(roles=["admin"])  # needs the admin role
 async def admin_report() -> str:
     """Admins only."""
     return "admin-report"
@@ -180,9 +178,9 @@ async def test_wrong_role():
     assert "ACCESS_DENIED" in result[0].text
 ```
 
-`AuthMiddleware` authenticates only tools that need it: `auth=True`,
-`roles=[...]`, a built-in identity guard such as `guards=[RequireAuth()]` or
-`guards=[HasScope("write")]`, or every tool on `MCPServer(require_auth=True)`.
+On a server with `auth=`, every tool is authenticated unless it is
+registered with `public=True`. `roles=[...]` and guards such as
+`guard=HasScope("write")` add to that.
 A token made by hand (for example with PyJWT) must carry an `exp` claim, or
 `JWTAuth` rejects it.
 
@@ -297,13 +295,12 @@ async def test_prompt():
 Pass credentials with `meta=` (or per call with `headers=`). A denied read or prompt request raises the error the live server sends back as an MCP error:
 
 ```python
-from promptise.mcp.server import APIKeyAuth, AuthenticationError, AuthMiddleware
+from promptise.mcp.server import APIKeyAuth, AuthenticationError
 
-server = MCPServer(name="test")
-server.add_middleware(AuthMiddleware(APIKeyAuth(keys={
+server = MCPServer(name="test", auth=APIKeyAuth(keys={
     "sk-admin": {"client_id": "alice", "roles": ["admin"]},
     "sk-user": {"client_id": "bob", "roles": ["user"]},
-})))
+}))
 
 @server.resource("hr://payroll", roles=["admin"])
 async def payroll() -> dict:

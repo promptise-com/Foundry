@@ -32,16 +32,14 @@ No user redirect, no consent screen, no session cookie. Just a signed assertion 
 The cleanest way to verify agent tokens from a real IdP is [`JwksAuth`](../../mcp/server/auth-security.md). Instead of embedding a secret in your server, you point it at the issuer's **JWKS** endpoint — the JSON Web Key Set where the IdP publishes its public signing keys. When a token arrives, `JwksAuth` reads the token's `kid` (key ID) header, fetches the matching public key, and verifies the RS256/ES256 signature. Keys are fetched on demand and cached, so when the IdP rotates its signing keys, nothing on your side needs to change.
 
 ```python
-from promptise.mcp.server import MCPServer, AuthMiddleware, JwksAuth
-
-server = MCPServer("billing")
+from promptise.mcp.server import MCPServer, JwksAuth
 
 auth = JwksAuth(
     jwks_url="https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys",
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing-mcp",   # the resource these agents target
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer("billing", auth=auth)   # every tool now needs a verified token
 ```
 
 Two claims do the security-critical work here:
@@ -65,13 +63,13 @@ After verification, the validated `sub`, issuer, audience, and claims land on `c
 Sometimes you don't have a JWKS endpoint — you just hold the issuer's public key as a PEM file. Maybe an internal service signs tokens with a static key pair, or you run your own tiny token issuer. For that, [`AsymmetricJWTAuth`](../../mcp/server/auth-security.md) does **RS256 JWT verification** (or ES256 for ECDSA) against a public key you provide directly:
 
 ```python
-from promptise.mcp.server import AsymmetricJWTAuth, AuthMiddleware
+from promptise.mcp.server import MCPServer, AsymmetricJWTAuth
 
 auth = AsymmetricJWTAuth(
     public_key=open("/etc/keys/issuer-public.pem").read(),
     algorithm="RS256",   # or "ES256" for ECDSA
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer("billing", auth=auth)
 ```
 
 The distinction between symmetric and asymmetric JWT auth matters for who can mint tokens. With HS256 (`JWTAuth`), the same shared secret both signs and verifies — every service that can *check* a token can also *forge* one. With **asymmetric JWT auth**, the IdP holds the private signing key and your server only ever holds the public key. Your resource server can verify agents all day and still be unable to issue a valid token itself. That's the property you want when many services need to accept the same tokens.
@@ -88,7 +86,7 @@ import time
 import jwt  # PyJWT
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
-from promptise.mcp.server import MCPServer, AuthMiddleware, AsymmetricJWTAuth, TestClient
+from promptise.mcp.server import MCPServer, AsymmetricJWTAuth, TestClient
 
 
 def _keypair() -> tuple[str, str]:
@@ -108,10 +106,9 @@ def _keypair() -> tuple[str, str]:
 async def main() -> None:
     private_pem, public_pem = _keypair()
 
-    server = MCPServer("billing")
-    server.add_middleware(AuthMiddleware(AsymmetricJWTAuth(public_key=public_pem, algorithm="RS256")))
+    server = MCPServer("billing", auth=AsymmetricJWTAuth(public_key=public_pem, algorithm="RS256"))
 
-    @server.tool(auth=True)
+    @server.tool()
     async def issue_refund(order_id: str, amount: float) -> str:
         """Refund an order (requires a verified agent token)."""
         return f"Refunded ${amount:.2f} for {order_id}"

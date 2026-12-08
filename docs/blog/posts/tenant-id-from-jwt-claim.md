@@ -36,17 +36,17 @@ Most deployments authenticate with signed JWTs, so this is the common path. Poin
 ```python
 from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth, RequestContext
 
-server = MCPServer(name="records", require_tenant=True)  # server-wide invariant
-
-server.add_middleware(
-    AuthMiddleware(
+server = MCPServer(
+    name="records",
+    auth=AuthMiddleware(
         JWTAuth(secret="dev-secret"),
         tenant_claim="org",   # name the claim once, here — not in every handler
-    )
+    ),
+    require_tenant=True,  # server-wide invariant
 )
 
 
-@server.tool(auth=True)
+@server.tool()
 async def whoami(ctx: RequestContext) -> dict:
     # The tenant is already resolved by the time we arrive.
     return {"client": ctx.client.client_id, "tenant": ctx.client.tenant_id}
@@ -61,17 +61,15 @@ The claim name defaults to `tenant_id`, so if your IdP already issues that claim
 Not every caller carries a JWT. Service-to-service agents, CI jobs, and internal tools often authenticate with a static API key. For those, you **bind a tenant to each API key** in the key's config dict — there is no token to read a claim from, so the binding is declared at registration:
 
 ```python
-from promptise.mcp.server import MCPServer, AuthMiddleware, APIKeyAuth
+from promptise.mcp.server import MCPServer, APIKeyAuth
 
-server = MCPServer(name="records", require_tenant=True)
-
-server.add_middleware(
-    AuthMiddleware(
-        APIKeyAuth(keys={
-            "sk-acme-1":   {"client_id": "acme-agent",   "roles": ["analyst"], "tenant_id": "acme"},
-            "sk-globex-1": {"client_id": "globex-agent", "roles": ["analyst"], "tenant_id": "globex"},
-        })
-    )
+server = MCPServer(
+    name="records",
+    auth=APIKeyAuth(keys={
+        "sk-acme-1":   {"client_id": "acme-agent",   "roles": ["analyst"], "tenant_id": "acme"},
+        "sk-globex-1": {"client_id": "globex-agent", "roles": ["analyst"], "tenant_id": "globex"},
+    }),
+    require_tenant=True,
 )
 ```
 
@@ -90,11 +88,14 @@ import asyncio
 from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth, TestClient, RequestContext
 
 auth = JWTAuth(secret="dev-secret")
-server = MCPServer(name="records", require_tenant=True)  # tenancy is a server-wide invariant
-server.add_middleware(AuthMiddleware(auth, tenant_claim="org"))
+server = MCPServer(
+    name="records",
+    auth=AuthMiddleware(auth, tenant_claim="org"),
+    require_tenant=True,  # tenancy is a server-wide invariant
+)
 
 
-@server.tool(auth=True)
+@server.tool()
 async def whoami(ctx: RequestContext) -> dict:
     # By the time we arrive here, the tenant is already resolved and non-null.
     return {"client": ctx.client.client_id, "tenant": ctx.client.tenant_id}

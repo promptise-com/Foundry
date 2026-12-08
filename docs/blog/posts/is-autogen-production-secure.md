@@ -47,13 +47,11 @@ from promptise.mcp.server import (
 
 SECRET = "rotate-me-in-prod"        # prod: PROMPTISE_AUDIT_SECRET from a vault
 
-server = MCPServer(name="ledger-api")
-
 # 1. Verify the caller's JWT server-side. subject/tenant/scopes are CHECKED,
 #    not self-reported. tenant_id is read from the `tenant_id` claim.
 #    (Use JwksAuth against your IdP's keys in production for audience checks.)
 auth = JWTAuth(secret=SECRET)
-server.add_middleware(AuthMiddleware(auth, tenant_claim="tenant_id"))
+server = MCPServer(name="ledger-api", auth=AuthMiddleware(auth, tenant_claim="tenant_id"))
 
 # 2. One HMAC-chained, tamper-evident trail. Args stay out of the log by default.
 audit = AuditMiddleware(log_path="ledger-audit.jsonl", signed=True, hmac_secret=SECRET)
@@ -61,7 +59,7 @@ server.add_middleware(audit)
 
 
 # 3. Capability-based authorization is per tool, not a global flag.
-@server.tool(auth=True, guards=[HasScope("ledger:write")])
+@server.tool(guard=HasScope("ledger:write"))
 async def post_transfer(amount: int, to: str, ctx: RequestContext) -> dict:
     """Move money. Only a caller holding the ledger:write scope may call it."""
     return {"amount": amount, "to": to, "posted_by": ctx.client.subject}
@@ -102,7 +100,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Two lines of middleware produce the whole primitive. `AuditMiddleware(signed=True)` writes one JSON line per call, each carrying an HMAC-SHA256 computed over its own fields *plus* the previous entry's hash (`prev_hash`) — the same chaining idea behind git commits. Edit any field, delete a line, or reorder two entries and `verify_chain()` returns `False`, with the break localized. The `identity` block is not a string the agent typed about itself; it is what the server extracted *after* validating the token signature, so it names the principal the resource actually authenticated. And because `HasScope("ledger:write")` is a per-tool guard, the intern's over-privileged attempt never reaches the handler — yet the *denial* still lands in the trail as an attributed `error` entry, which is exactly the "attempted-but-blocked" evidence a reviewer looks for. For the full field reference and recommended middleware ordering, see the [Observability & Audit page](../../mcp/server/observability.md).
+Two lines produce the whole primitive. `AuditMiddleware(signed=True)` writes one JSON line per call, each carrying an HMAC-SHA256 computed over its own fields *plus* the previous entry's hash (`prev_hash`) — the same chaining idea behind git commits. Edit any field, delete a line, or reorder two entries and `verify_chain()` returns `False`, with the break localized. The `identity` block is not a string the agent typed about itself; it is what the server extracted *after* validating the token signature, so it names the principal the resource actually authenticated. And because `HasScope("ledger:write")` is a per-tool guard, the intern's over-privileged attempt never reaches the handler — yet the *denial* still lands in the trail as an attributed `error` entry, which is exactly the "attempted-but-blocked" evidence a reviewer looks for. For the full field reference and recommended middleware ordering, see the [Observability & Audit page](../../mcp/server/observability.md).
 
 ## What the trail proves that a chat runtime can't
 
@@ -132,7 +130,7 @@ Yes — AutoGen 0.4 emits structured runtime events through Python `logging` and
 
 ### What is the difference between human-in-the-loop and capability-based authorization?
 
-AutoGen's `UserProxyAgent` can pause a run for human input — a real approval affordance. Capability-based authorization is different: a declarative, server-side rule (`guards=[HasScope("ledger:write")]`, `HasRole(...)`, `RequireTenant()`) that a tool may only be called by a principal holding a specific scope, role, or tenant — enforced before the handler runs, and recorded as an attributed entry when it denies. You typically want both.
+AutoGen's `UserProxyAgent` can pause a run for human input — a real approval affordance. Capability-based authorization is different: a declarative, server-side rule (`guard=HasScope("ledger:write")`, `HasRole(...)`, `RequireTenant()`) that a tool may only be called by a principal holding a specific scope, role, or tenant — enforced before the handler runs, and recorded as an attributed entry when it denies. You typically want both.
 
 ### How do I delete one user's data on request without breaking the audit chain?
 
@@ -140,8 +138,8 @@ Erase from the mutable stores, not the immutable log. Call `purge_user()` on you
 
 ### Can I migrate an AutoGen workflow to Promptise?
 
-Yes, usually incrementally. Keep your agent logic and instructions, re-express each agent with `build_agent()`, move tools onto MCP servers so they are discovered automatically, and add `AuthMiddleware` + `AuditMiddleware` plus per-tool guards to the servers. Because Promptise agents are services, you can migrate one agent at a time rather than rewriting the whole system.
+Yes, usually incrementally. Keep your agent logic and instructions, re-express each agent with `build_agent()`, move tools onto MCP servers so they are discovered automatically, and add `auth=` + `AuditMiddleware` plus per-tool guards to the servers. Because Promptise agents are services, you can migrate one agent at a time rather than rewriting the whole system.
 
 ## Next steps
 
-AutoGen is a strong multi-agent research framework; making it audit-ready is a project you own. In Promptise it is two lines of middleware and a per-tool guard. Add `AuthMiddleware(JWTAuth(...), tenant_claim="tenant_id")` and `AuditMiddleware(signed=True)` to your MCP server, gate consequential tools with `HasScope`/`HasRole`/`RequireTenant`, and run `verify_chain()` on a schedule. Start from the [Observability & Audit reference](../../mcp/server/observability.md) for the full field list, wire tenant isolation and audit into one governed deployment with the [Secure Multi-Tenant Agent Platform](../../guides/secure-multi-tenant-platform.md) guide, and read [Why Promptise Foundry](../../getting-started/why-promptise.md) to see how auth, audit, and tenancy stay default-on as your system grows. See what a reviewer can actually verify — then `pip install promptise`.
+AutoGen is a strong multi-agent research framework; making it audit-ready is a project you own. In Promptise it is two lines and a per-tool guard. Add `auth=AuthMiddleware(JWTAuth(...), tenant_claim="tenant_id")` and `AuditMiddleware(signed=True)` to your MCP server, gate consequential tools with `HasScope`/`HasRole`/`RequireTenant`, and run `verify_chain()` on a schedule. Start from the [Observability & Audit reference](../../mcp/server/observability.md) for the full field list, wire tenant isolation and audit into one governed deployment with the [Secure Multi-Tenant Agent Platform](../../guides/secure-multi-tenant-platform.md) guide, and read [Why Promptise Foundry](../../getting-started/why-promptise.md) to see how auth, audit, and tenancy stay default-on as your system grows. See what a reviewer can actually verify — then `pip install promptise`.

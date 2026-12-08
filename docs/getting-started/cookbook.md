@@ -197,10 +197,10 @@ async def search(query: str, limit: int = 10) -> list:
 
 ### Require authentication + a role
 ```python
-from promptise.mcp.server import JWTAuth, AuthMiddleware
-server.add_middleware(AuthMiddleware(JWTAuth(secret="...")))
+from promptise.mcp.server import JWTAuth, MCPServer
+server = MCPServer(name="api", auth=JWTAuth(secret="..."))
 
-@server.tool(auth=True, roles=["admin"])
+@server.tool(roles=["admin"])
 async def delete_all() -> str: ...
 ```
 → [Auth & Security](../mcp/server/auth-security.md)
@@ -220,7 +220,7 @@ from promptise.mcp.server import ApprovalGateMiddleware, PendingApprover
 approver = PendingApprover(server, approver_role="approver")
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=300))
 
-@server.tool(auth=True, requires_approval=True)
+@server.tool(requires_approval=True)   # server = MCPServer(..., auth=...)
 async def refund(order_id: str, amount: float) -> dict: ...
 ```
 → [Approval Gates](../mcp/server/approval-gates.md)
@@ -228,8 +228,12 @@ async def refund(order_id: str, amount: float) -> dict: ...
 ### Make tenancy a server-wide invariant
 Every tool authenticates and must carry a tenant, or the call is denied.
 ```python
-server = MCPServer(name="api", require_tenant=True)
-server.add_middleware(AuthMiddleware(JWTAuth(secret="..."), tenant_claim="org"))
+from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer
+server = MCPServer(
+    name="api",
+    auth=AuthMiddleware(JWTAuth(secret="..."), tenant_claim="org"),
+    require_tenant=True,
+)
 ```
 → [Multi-Tenancy](../mcp/server/multi-tenancy.md)
 

@@ -85,13 +85,13 @@ A server created without `auth=` works as in earlier versions: a definition is p
 The auth system has three layers:
 
 1. **Auth providers** (`JWTAuth`, `APIKeyAuth`, `AsymmetricJWTAuth`) verify credentials and extract client identity.
-2. **AuthMiddleware** runs in the middleware chain, calling the provider for tools that require auth. On success, it populates `ctx.client` with a structured `ClientContext` containing identity, roles, scopes, JWT claims, IP address, and user-agent.
+2. **AuthMiddleware** runs in the middleware chain, calling the provider for every tool, resource and prompt that is not `public=True`. `MCPServer(auth=provider)` installs it for you. On success, it populates `ctx.client` with a structured `ClientContext` containing identity, roles, scopes, JWT claims, IP address, and user-agent.
 3. **Guards** (`RequireAuth`, `HasRole`, `HasAllRoles`, `HasScope`, `HasAllScopes`, `RequireClientId`, `RequireTenant`, `HasTenant`) enforce fine-grained permissions after authentication. When a guard denies access, the error message explains *why*, which roles or scopes were required vs. what the client has.
 
 After authentication, everything you need is on `ctx.client`:
 
 ```python
-@server.tool(auth=True)
+@server.tool()
 async def my_tool(ctx: RequestContext) -> str:
     ctx.client.client_id   # "agent-007"
     ctx.client.roles       # {"admin", "analyst"}
@@ -210,7 +210,7 @@ Rich keys automatically populate `ctx.state["roles"]`, so role-based guards (`Ha
 
 Clients send their key via the `x-api-key` header (configurable via `header`). The matching client ID becomes `ctx.client_id`. Keys are compared in constant time.
 
-The header name is matched case-insensitively, as HTTP header names are: `header="X-Custom-Key"` and `header="x-custom-key"` read the same header. With `MCPServer(require_auth=True)`, the [transport gate](deployment.md#transport-level-auth-gate) reads the API key from the same header.
+The header name is matched case-insensitively, as HTTP header names are: `header="X-Custom-Key"` and `header="x-custom-key"` read the same header. The [transport gate](deployment.md#transport-level-auth-gate) reads the API key from the same header.
 
 #### Revoking and adding keys while the server runs
 
@@ -257,7 +257,7 @@ Pass exactly one of `keys` and `lookup`. If the callable raises, the request is 
 For production deployments using RS256 or ES256 (asymmetric) JWT tokens: common with Auth0, Keycloak, and other identity providers:
 
 ```python
-from promptise.mcp.server import AsymmetricJWTAuth, AuthMiddleware
+from promptise.mcp.server import AsymmetricJWTAuth, MCPServer
 
 # RS256 with a PEM public key
 auth = AsymmetricJWTAuth(
@@ -265,7 +265,7 @@ auth = AsymmetricJWTAuth(
     algorithm="RS256",  # or "ES256" for ECDSA
 )
 
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="secure-api", auth=auth)
 ```
 
 Load the key from a file:
@@ -277,21 +277,21 @@ auth = AsymmetricJWTAuth(
 )
 ```
 
-`AsymmetricJWTAuth(public_key, *, algorithm="RS256", audience=None, issuer=None, meta_key="authorization", cache_size=256, revoked_jtis=None, revoked_subjects=None, is_revoked=None)` uses the same interface as `JWTAuth`: it works with `AuthMiddleware`, guards, and `ctx.client_id`. `public_key` is a PEM string or the path to a PEM file; `algorithm` must be `"RS256"` or `"ES256"` (anything else raises `ValueError`). Set `audience` for IdP-issued tokens: without it, a token that carries an `aud` claim is rejected. Requires the `PyJWT` and `cryptography` packages (optional dependencies).
+`AsymmetricJWTAuth(public_key, *, algorithm="RS256", audience=None, issuer=None, meta_key="authorization", cache_size=256, revoked_jtis=None, revoked_subjects=None, is_revoked=None)` uses the same interface as `JWTAuth`: it works with `MCPServer(auth=...)`, guards, and `ctx.client_id`. `public_key` is a PEM string or the path to a PEM file; `algorithm` must be `"RS256"` or `"ES256"` (anything else raises `ValueError`). Set `audience` for IdP-issued tokens: without it, a token that carries an `aud` claim is rejected. Requires the `PyJWT` and `cryptography` packages (optional dependencies).
 
 ### JwksAuth
 
 For tokens issued by an identity provider whose signing keys rotate and are published at a **JWKS** endpoint: Microsoft Entra, Okta, Auth0, Keycloak, any OIDC provider. This is the server-side counterpart to [Agent Identity](../../identity/overview.md): an agent presents an IdP-issued identity credential, and `JwksAuth` verifies it against the IdP's public keys (fetched on demand and cached, so key rotation needs no reconfiguration):
 
 ```python
-from promptise.mcp.server import JwksAuth, AuthMiddleware
+from promptise.mcp.server import JwksAuth, MCPServer
 
 auth = JwksAuth(
     jwks_url="https://login.microsoftonline.com/<tenant>/discovery/v2.0/keys",
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://my-mcp-server",   # the resource agents target
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="secure-api", auth=auth)
 ```
 
 The validated token's `sub` and claims are surfaced on `ctx.client` (subject, issuer, audience, claims), so guards (`RequireClientId`, `HasRole`) and audit logs can see **which agent** called. Requires the `PyJWT` and `cryptography` packages.
@@ -381,11 +381,11 @@ class OAuth2Introspection:
         return claims["sub"]
 ```
 
-Install it like any provider: `server.add_middleware(AuthMiddleware(OAuth2Introspection(introspect)))`. A tool declared with `roles=["admin"]` then passes for a token whose claims include `"roles": ["admin"]`. Without the `jwt_payload` claims the caller is authenticated but has no roles or scopes.
+Install it like any provider: `MCPServer(name="secure-api", auth=OAuth2Introspection(introspect))`. A tool declared with `roles=["admin"]` then passes for a token whose claims include `"roles": ["admin"]`. Without the `jwt_payload` claims the caller is authenticated but has no roles or scopes.
 
 **Refusing a request.** Raise `AuthenticationError` with the reason. The call ends with an `AUTHENTICATION_ERROR` result carrying your message, and the tool never runs. Returning `None`, `True`, `False` or an empty string is refused the same way, with the message `Authentication failed` and a warning in the server log, so a provider that forgets to raise can't let a caller through.
 
-**Refusing at the transport.** With `MCPServer(require_auth=True)` on HTTP or SSE, the [transport gate](deployment.md#transport-level-auth-gate) checks the credential on every HTTP request and answers a bad one with `401` before any MCP message is handled. The gate only has the credential (the bearer token, or the API key header), not a `RequestContext`, so it can't call `authenticate()`. It calls the provider's `async def averify_token(credential) -> bool` (or a sync `verify_token`) instead. The built-in providers have one. A custom provider without one still refuses every call in `AuthMiddleware`, but any client can open a session and list the tools, and the server logs a warning at startup. Add `averify_token` to close that gap:
+**Refusing at the transport.** On HTTP or SSE, a server with `auth=` and no public definition, or with `require_auth=True`, runs the [transport gate](deployment.md#transport-level-auth-gate). It checks the credential on every HTTP request and answers a bad one with `401` before any MCP message is handled. The gate only has the credential (the bearer token, or the API key header), not a `RequestContext`, so it can't call `authenticate()`. It calls the provider's `async def averify_token(credential) -> bool` (or a sync `verify_token`) instead. The built-in providers have one. A custom provider without one still refuses every call in `AuthMiddleware`, but any client can open a session and list the tools, and the server logs a warning at startup. Add `averify_token` to close that gap:
 
 ```python
 import hashlib
@@ -421,12 +421,12 @@ For keys alone, `APIKeyAuth(lookup=...)` does all of this for you (see [APIKeyAu
 
 ## AuthMiddleware
 
-`AuthMiddleware` wraps an auth provider and runs it for tools, resources and prompts marked with `auth=True`:
+`AuthMiddleware` wraps an auth provider and runs it for every tool, resource and prompt that is not `public=True`. `MCPServer(auth=provider)` creates one for you. Build it yourself when you need its options, and pass it as `auth=`:
 
 ```python
-from promptise.mcp.server import AuthMiddleware
+from promptise.mcp.server import AuthMiddleware, MCPServer
 
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="secure-api", auth=AuthMiddleware(jwt_auth, tenant_claim="org_id"))
 ```
 
 `AuthMiddleware(provider, *, on_authenticate=None, tenant_claim="tenant_id")`:
@@ -437,21 +437,37 @@ server.add_middleware(AuthMiddleware(jwt_auth))
 | `on_authenticate` | `None` | `OnAuthenticateHook`: sync or async `(client: ClientContext, ctx: RequestContext)`, called after a successful authentication |
 | `tenant_claim` | `"tenant_id"` | JWT claim copied to `ctx.client.tenant_id` (string values only) |
 
-When a tool has `auth=True`:
+When a call reaches a tool that is not public:
 
 1. The middleware calls `provider.authenticate(ctx)`.
 2. On success, `ctx.client_id` is set and `ctx.client` is populated with a full `ClientContext`: identity, roles, scopes, JWT claims (`iss`, `aud`, `sub`, `iat`, `exp`), client IP address, and user-agent.
 3. On failure (the provider raised, or returned `None`, a bool or an empty string), an `AuthenticationError` is returned to the client and the tool does not run.
 
-Tools without `auth=True` pass through the middleware without authentication checks. `roles=[...]` and the built-in identity guards (`RequireAuth`, `HasRole`, `HasAllRoles`, `HasScope`, `HasAllScopes`, `RequireClientId`, `RequireTenant`, `HasTenant`) imply `auth=True`, since they can only pass once the caller is identified. A custom guard does not: give its tool `auth=True` if the guard reads `ctx.client`.
+`public=True` tools pass through the middleware without authentication checks. Every other tool is authenticated, so `roles=[...]`, the built-in identity guards (`RequireAuth`, `HasRole`, `HasAllRoles`, `HasScope`, `HasAllScopes`, `RequireClientId`, `RequireTenant`, `HasTenant`) and custom guards can all read `ctx.client`. On a server without `auth=`, see [Servers without `auth=`](#servers-without-auth).
+
+### Middleware that runs before authentication
+
+On a server created with `auth=`, authentication runs before every other middleware. A middleware you add therefore only sees verified callers, and a call refused for a missing or bad credential never reaches it.
+
+An audit log or a request log usually should record those refusals. Add it with `before_auth=True`:
+
+```python
+from promptise.mcp.server import AuditMiddleware
+
+server.add_middleware(AuditMiddleware(log_path="audit.jsonl"), before_auth=True)
+```
+
+A refused call is then written with `error_code: "AUTHENTICATION_ERROR"`. Several `before_auth=True` middlewares keep the order you add them in.
+
+A middleware placed there runs for callers nobody has verified yet, so use it only to observe. `CacheMiddleware` is refused with a `ValueError`, because a cache ahead of authentication could answer an unverified caller. `before_auth=True` also raises on a server without `auth=`: there you order `AuthMiddleware` yourself.
 
 ### Identity is resolved per request
 
 On the HTTP and SSE transports an MCP session spans many HTTP requests. The credential the provider verifies, and everything `ctx.client` reports (client id, tenant, roles, IP address, user-agent), come from the HTTP request that carries **this** `tools/call`, never from the request that opened the session:
 
 - A call that presents a different valid credential than the one that opened the session runs as *that* credential's principal, with its own tenant and roles.
-- A call with no credential is unauthenticated, even inside a session opened with a valid one: `auth=True` tools answer `AuthenticationError`.
-- With `MCPServer(require_auth=True)` the transport gate goes one step further and binds the session to the credential that created it: a different credential on a known `mcp-session-id` is answered `404 Session not found`. See [Transport-level auth gate](deployment.md#transport-level-auth-gate).
+- A call with no credential is unauthenticated, even inside a session opened with a valid one: every tool that is not `public=True` answers `AuthenticationError`.
+- When the transport gate is active (`auth=` with no public definition, or `require_auth=True`), it goes one step further and binds the session to the credential that created it: a different credential on a known `mcp-session-id` is answered `404 Session not found`. See [Transport-level auth gate](deployment.md#transport-level-auth-gate).
 
 `TestClient` behaves the same way: headers passed to one `call_tool` apply to that call only.
 
@@ -467,13 +483,13 @@ async def enrich_client(client: ClientContext, ctx: RequestContext):
     client.extra["plan"] = org.plan
     client.extra["rate_limit_tier"] = org.rate_limit_tier
 
-server.add_middleware(AuthMiddleware(jwt_auth, on_authenticate=enrich_client))
+server = MCPServer(name="secure-api", auth=AuthMiddleware(jwt_auth, on_authenticate=enrich_client))
 ```
 
 The hook receives `(ClientContext, RequestContext)` and can be sync or async. Mutate `client.extra` to attach custom metadata that's available to all handlers and middleware for the rest of the request.
 
 ```python
-@server.tool(auth=True)
+@server.tool()
 async def my_tool(ctx: RequestContext) -> str:
     org_id = ctx.client.extra["org_id"]
     plan = ctx.client.extra["plan"]
@@ -521,7 +537,7 @@ Denies access if `ctx.client_id` is not set:
 ```python
 from promptise.mcp.server import RequireAuth
 
-@server.tool(auth=True, guards=[RequireAuth()])
+@server.tool(guard=RequireAuth())
 async def protected() -> str:
     return "authenticated"
 ```
@@ -533,7 +549,7 @@ Grants access if the client has **any** of the specified roles:
 ```python
 from promptise.mcp.server import HasRole
 
-@server.tool(auth=True, guards=[HasRole("admin", "manager")])
+@server.tool(guard=HasRole("admin", "manager"))
 async def manage_team() -> str:
     return "team managed"
 ```
@@ -542,11 +558,11 @@ The `roles=["admin", "manager"]` shorthand on `@server.tool()` creates a `HasRol
 
 ```python
 # These two tools are protected the same way:
-@server.tool(auth=True, roles=["admin", "manager"])
+@server.tool(roles=["admin", "manager"])
 async def manage_team_shorthand() -> str:
     return "team managed"
 
-@server.tool(auth=True, guards=[HasRole("admin", "manager")])
+@server.tool(guard=HasRole("admin", "manager"))
 async def manage_team_explicit() -> str:
     return "team managed"
 ```
@@ -558,7 +574,7 @@ Grants access only if the client has **all** of the specified roles:
 ```python
 from promptise.mcp.server import HasAllRoles
 
-@server.tool(auth=True, guards=[HasAllRoles("admin", "finance")])
+@server.tool(guard=HasAllRoles("admin", "finance"))
 async def approve_budget() -> str:
     return "budget approved"
 ```
@@ -570,7 +586,7 @@ Grants access only to specific client identifiers:
 ```python
 from promptise.mcp.server import RequireClientId
 
-@server.tool(auth=True, guards=[RequireClientId("cron-service", "admin-agent")])
+@server.tool(guard=RequireClientId("cron-service", "admin-agent"))
 async def run_migration() -> str:
     return "migration complete"
 ```
@@ -582,7 +598,7 @@ Grants access if the client has **any** of the specified OAuth2 scopes (from the
 ```python
 from promptise.mcp.server import HasScope
 
-@server.tool(auth=True, guards=[HasScope("read", "admin")])
+@server.tool(guard=HasScope("read", "admin"))
 async def get_data() -> str:
     return "data"
 ```
@@ -597,7 +613,7 @@ Grants access only if the client has **all** of the specified scopes:
 ```python
 from promptise.mcp.server import HasAllScopes
 
-@server.tool(auth=True, guards=[HasAllScopes("read", "write")])
+@server.tool(guard=HasAllScopes("read", "write"))
 async def update_data() -> str:
     return "updated"
 ```
@@ -755,7 +771,7 @@ Handler parameters typed as `RequestContext` are injected automatically:
 ```python
 from promptise.mcp.server import RequestContext
 
-@server.tool(auth=True)
+@server.tool()
 async def whoami(ctx: RequestContext) -> dict:
     """Return the authenticated client's identity."""
     return {
@@ -773,7 +789,7 @@ For development and testing, enable a built-in `/auth/token` endpoint that issue
 
 ```python
 jwt_auth = JWTAuth(secret="dev-secret")
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="secure-api", auth=jwt_auth)
 
 server.enable_token_endpoint(
     jwt_auth=jwt_auth,
@@ -816,16 +832,14 @@ A full example combining JWT auth, guards, dependency injection, and the token e
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, MCPRouter, AuthMiddleware, JWTAuth,
+    MCPServer, MCPRouter, JWTAuth,
     LoggingMiddleware, TimeoutMiddleware, ConcurrencyLimiter,
     BackgroundTasks, Depends, RequestContext, get_context,
 )
 
-server = MCPServer(name="hr-api", version="1.0.0")
-
 # Auth
 jwt_auth = JWTAuth(secret="production-secret")
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="hr-api", version="1.0.0", auth=jwt_auth)
 server.add_middleware(LoggingMiddleware())
 server.add_middleware(TimeoutMiddleware(default_timeout=30.0))
 server.add_middleware(ConcurrencyLimiter(max_concurrent=50))
@@ -840,19 +854,19 @@ server.enable_token_endpoint(
 )
 
 # Public tool (no auth)
-@server.tool()
+@server.tool(public=True)
 async def ping() -> str:
     """Health check."""
     return "pong"
 
-# Read tools (any authenticated user)
-@server.tool(auth=True, roles=["admin", "viewer"])
+# Read tools (admin or viewer)
+@server.tool(roles=["admin", "viewer"])
 async def list_items() -> list[str]:
     """List all items."""
     return ["item-1", "item-2"]
 
 # Write tools (admin only, with background tasks)
-@server.tool(auth=True, roles=["admin"])
+@server.tool(roles=["admin"])
 async def delete_item(
     item_id: str,
     bg: BackgroundTasks = Depends(BackgroundTasks),
@@ -888,7 +902,7 @@ The agent's `MCPClient` sends the `bearer_token` as an `Authorization: Bearer <t
 
 ```python
 # Server side — handler receives validated identity
-@server.tool(auth=True, roles=["analyst"])
+@server.tool(roles=["analyst"])
 async def query_data(sql: str, ctx: RequestContext) -> str:
     # ctx.client.client_id = "user-42" (from JWT 'sub' claim)
     # ctx.client.roles = {"analyst"} (from JWT 'roles' claim)
@@ -919,11 +933,12 @@ See [CallerContext: Agent to MCP Identity](../../guides/multi-user-identity.md) 
 | `JwksAuth(jwks_url, audience, issuer, algorithms, meta_key, leeway)` | Class | JWT authentication against an IdP's rotating JWKS keys |
 | `JwksAuth.from_discovery(issuer, audience, ...)` | Class method | Discover the JWKS URL from OIDC metadata |
 | `AuthProvider` | Protocol | `async authenticate(ctx) -> str` for custom providers (raise `AuthenticationError` to refuse); add `averify_token(credential) -> bool` for the transport gate |
-| `AuthMiddleware(provider, on_authenticate, tenant_claim)` | Class | Middleware that enforces auth and populates `ClientContext` |
+| `AuthMiddleware(provider, on_authenticate, tenant_claim)` | Class | Middleware that enforces auth and populates `ClientContext`; `MCPServer(auth=provider)` installs it, or pass a configured one as `auth=` |
 | `OnAuthenticateHook` | Type | `(ClientContext, RequestContext) -> None` (sync or async) |
 | `ClientContext` | Dataclass | Structured client info: identity, roles, scopes, JWT claims, IP, user-agent |
 | `ToolResponse(content, metadata)` | Dataclass | Response wrapper with metadata for audit/observability |
 | `MCPServer(auth=provider)` | Parameter | Authenticate every tool, resource and prompt unless it is `public=True` |
+| `server.add_middleware(mw, before_auth=True)` | Parameter | Run an observing middleware (audit, request log) ahead of authentication |
 | `public=True` | Parameter | On a tool, resource or prompt: open to callers without credentials |
 | `guard=` | Parameter | One guard or expression, on a tool, resource, prompt or `MCPRouter` |
 | `a & b`, `a \| b`, `~a` | Operators | Combine guards; also `AllOf`, `AnyOf`, `Not` |
@@ -940,7 +955,7 @@ See [CallerContext: Agent to MCP Identity](../../guides/multi-user-identity.md) 
 | `server.enable_token_endpoint(...)` | Method | Enable built-in dev token endpoint |
 
 !!! tip "Guard composition"
-    Pass multiple guards to a tool's `guards` list. They are checked in order after the middleware chain; the first failure short-circuits and returns an `ACCESS_DENIED` error with the guard's `describe_denial()` text.
+    Pass one guard or an expression as `guard=`, or several guards as a `guards` list. They are checked in order after the middleware chain; the first failure short-circuits and returns an `ACCESS_DENIED` error with the guard's `describe_denial()` text.
 
 !!! warning "Secret management"
     Never hardcode JWT secrets in source code. Use environment variables or a secrets manager. The `ServerSettings` class supports loading secrets from env vars with a configurable prefix.

@@ -228,6 +228,7 @@ def shared_bucket_warnings(tool_defs: list[Any], middlewares: list[Any]) -> list
 
     before_auth: list[str] = []
     unauthenticated: list[str] = []
+    public: list[str] = []
     for tdef in tool_defs:
         chain = [*middlewares, *(getattr(tdef, "router_middleware", None) or [])]
         auth_at = next((i for i, m in enumerate(chain) if isinstance(m, AuthMiddleware)), None)
@@ -242,6 +243,8 @@ def shared_bucket_warnings(tool_defs: list[Any], middlewares: list[Any]) -> list
                 continue
             if i < auth_at:
                 before_auth.append(tdef.name)
+            elif getattr(tdef, "public", False):
+                public.append(tdef.name)
             elif not getattr(tdef, "auth", False):
                 unauthenticated.append(tdef.name)
             break
@@ -268,6 +271,14 @@ def shared_bucket_warnings(tool_defs: list[Any], middlewares: list[Any]) -> list
             "every caller shares one 'global' bucket. Mark them auth=True (or use "
             "MCPServer(require_auth=True)) to rate-limit each client separately, or "
             "pass key_func= to RateLimitMiddleware to choose the key yourself."
+        )
+    if public:
+        warnings.append(
+            f"RateLimitMiddleware cannot tell callers of tools {_names(public)} apart: "
+            "they are public=True, so no caller is identified and every caller "
+            "shares one 'global' bucket. Pass key_func= to RateLimitMiddleware to "
+            "choose the key yourself (for example the client address), or drop "
+            "public=True to rate-limit each client separately."
         )
     return warnings
 

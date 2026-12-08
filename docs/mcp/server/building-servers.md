@@ -186,9 +186,8 @@ The `@server.tool()` decorator accepts several options:
     name="delete_user",          # Override tool name
     description="Remove a user", # Override description
     tags=["users", "admin"],     # Categorisation tags
-    auth=True,                   # Require authentication
     roles=["admin"],             # Require specific roles (shorthand for HasRole guard)
-    guards=[RequireAuth()],      # Access control guards
+    guard=HasScope("users:write"),  # One access control guard, or an expression with & | ~
     rate_limit="100/min",        # Per-tool rate limit string
     timeout=10.0,                # Per-call timeout in seconds
     max_concurrent=5,            # Per-tool concurrency limit
@@ -218,11 +217,13 @@ tenant guards or `MCPServer(require_tenant=True)` (see
 | `name` | function name | Tool name sent to clients |
 | `description` | docstring summary | See [How the description is chosen](#how-the-description-is-chosen) |
 | `tags` | `None` | Categorisation tags (used by routers, `TagFilterTransform`, the manifest) |
-| `auth` | `False` | Require an authenticated caller (needs an `AuthMiddleware`) |
+| `public` | `False` | On a server with `auth=`, open the tool to callers without credentials. Cannot be combined with `roles=` or an identity guard |
 | `rate_limit` | `None` | `"<count>/<unit>"` with unit `s`/`sec`/`second`, `m`/`min`/`minute` or `h`/`hr`/`hour` (for example `"100/min"`). One bucket per authenticated client (and tenant), one shared bucket for anonymous callers; enforced with no extra middleware; a malformed string raises `ValueError` at registration |
 | `timeout` | `None` | Per-call timeout in seconds |
-| `guards` | `None` | Guards checked before the handler; a built-in identity guard implies `auth=True` |
-| `roles` | `None` | Shorthand for `guards=[HasRole(*roles)]`; implies `auth=True` |
+| `guard` | `None` | One guard, or a guard expression built with `&`, `\|` and `~`, checked before the handler |
+| `guards` | `None` | A list of guards checked before the handler; all must pass |
+| `roles` | `None` | Shorthand for `guard=HasRole(*roles)` |
+| `auth` | `False` | Only needed on a [server without `auth=`](auth-security.md#servers-without-auth): require an authenticated caller |
 | `title` | `None` | MCP annotation: human-readable title |
 | `read_only_hint` | `None` | MCP annotation: the tool doesn't change state |
 | `destructive_hint` | `None` | MCP annotation: the tool may destroy data (such tools are never cached) |
@@ -297,7 +298,7 @@ async def list_books() -> list[Book]:
 
 ## Registering Resources
 
-Resources expose read-only data at a fixed URI. Signature: `@server.resource(uri, *, name=None, description=None, mime_type=None, tags=None, auth=False, roles=None, guards=None, rate_limit=None, timeout=None)`; `@server.resource_template(uri_template, ...)` takes the same options.
+Resources expose read-only data at a fixed URI. Signature: `@server.resource(uri, *, name=None, description=None, mime_type=None, tags=None, auth=False, roles=None, guards=None, public=False, guard=None, rate_limit=None, timeout=None)`; `@server.resource_template(uri_template, ...)` takes the same options.
 
 ```python
 @server.resource("config://app")
@@ -347,7 +348,7 @@ A template without a catch-all is tried before one with a catch-all, so `docs://
 
 ## Registering Prompts
 
-Prompts are reusable templates that clients discover and render with arguments. Signature: `@server.prompt(name=None, *, description=None, tags=None, auth=False, roles=None, guards=None, rate_limit=None, timeout=None)`. To serve prompts built with the [Promptise prompt framework](../../prompting/index.md), use `server.include_prompts(my_prompt, MySuite(), registry)`: each becomes an MCP prompt whose arguments come from the function signature (descriptions from `Annotated[..., Field(description=...)]`, the `.prompt` file's `arguments`, or the placeholder name), rendered with `render_async()` (blocks, context providers, strategy and constraints applied).
+Prompts are reusable templates that clients discover and render with arguments. Signature: `@server.prompt(name=None, *, description=None, tags=None, auth=False, roles=None, guards=None, public=False, guard=None, rate_limit=None, timeout=None)`. To serve prompts built with the [Promptise prompt framework](../../prompting/index.md), use `server.include_prompts(my_prompt, MySuite(), registry)`: each becomes an MCP prompt whose arguments come from the function signature (descriptions from `Annotated[..., Field(description=...)]`, the `.prompt` file's `arguments`, or the placeholder name), rendered with `render_async()` (blocks, context providers, strategy and constraints applied).
 
 ```python
 @server.prompt()
@@ -381,30 +382,31 @@ async def code_review(code: str) -> list:
 Resource reads and prompt requests run through the same middleware chain as tool calls: logging, audit, rate limits, timeouts, caching and authentication all apply. `@server.resource`, `@server.resource_template` and `@server.prompt` take the same access-control options as `@server.tool`:
 
 ```python
-server.add_middleware(AuthMiddleware(JWTAuth(secret=os.environ["JWT_SECRET"])))
+server = MCPServer(name="hr", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
 
 @server.resource("hr://payroll", roles=["hr"], rate_limit="30/min")
 async def payroll() -> dict:
     return await db.payroll()
 
-@server.prompt(auth=True, guards=[HasTenant("acme")])
+@server.prompt(guard=HasTenant("acme"))
 async def onboarding(name: str) -> str:
     return f"Write an onboarding plan for {name}."
 ```
 
 | Option | Effect |
 |---|---|
-| `auth=True` | The caller must be authenticated |
-| `roles=[...]` | Adds a `HasRole` guard and implies `auth=True` |
-| `guards=[...]` | Guards checked before the handler runs |
+| no option | The caller must be authenticated (the server has `auth=`) |
+| `roles=[...]` | The caller needs one of the roles |
+| `guard=...`, `guards=[...]` | Guards checked before the handler runs |
+| `public=True` | Open to callers without credentials |
 | `rate_limit="100/min"` | Per-client rate limit, enforced with no extra wiring |
 | `timeout=5.0` | Per-request timeout (with `TimeoutMiddleware`) |
 | `tags=[...]` | Tags for categorisation |
 
-A denied read or prompt request returns an MCP error to the client; the handler never runs. `MCPServer(require_auth=True)` and `require_tenant=True` cover resources and prompts too, as do a router's `auth`, `guards` and `middleware`. A middleware that only makes sense for one kind of request can check `ctx.request_type` (`"tool"`, `"resource"` or `"prompt"`); for a resource read, `ctx.state["resource_uri"]` holds the URI.
+A denied read or prompt request returns an MCP error to the client; the handler never runs. `MCPServer(auth=...)`, `require_auth=True` and `require_tenant=True` cover resources and prompts too, as do a router's `roles`, `guard`, `guards` and `middleware`. A middleware that only makes sense for one kind of request can check `ctx.request_type` (`"tool"`, `"resource"` or `"prompt"`); for a resource read, `ctx.state["resource_uri"]` holds the URI.
 
 !!! note "Listing"
-    By default `resources/list`, `resources/templates/list` and `prompts/list` show every registration to every client, as `tools/list` does; guards apply when a resource is read or a prompt is requested. With `MCPServer(hide_unauthorized_tools=True)` all four lists (and `docs://manifest`) are filtered per caller: each definition's guards are evaluated against the caller's credentials, and what the caller may not use is not listed.
+    `resources/list`, `resources/templates/list` and `prompts/list` show every registration to every authenticated client, as `tools/list` does; guards apply when a resource is read or a prompt is requested. On a server with `auth=`, a caller without valid credentials sees only the `public=True` definitions. With `MCPServer(hide_unauthorized_tools=True)` all four lists (and `docs://manifest`) are filtered per caller: each definition's guards are evaluated against the caller's credentials, and what the caller may not use is not listed.
 
 ## Notifying Clients of Changes
 
@@ -445,7 +447,7 @@ server = MCPServer(
     instructions="Use the HR tools to manage employees.",  # Sent to clients on init
     auto_manifest=True,           # Register a manifest resource (default: True)
     shutdown_timeout=30.0,        # Graceful shutdown timeout in seconds
-    require_auth=False,           # Force auth=True on every tool, resource and prompt
+    auth=JWTAuth(secret=os.environ["JWT_SECRET"]),  # Every tool, resource and prompt needs a verified caller
 )
 ```
 
@@ -456,7 +458,8 @@ server = MCPServer(
 | `instructions` | `None` | Instructions sent to clients in the `initialize` result |
 | `auto_manifest` | `True` | Register the `docs://manifest` resource |
 | `shutdown_timeout` | `30.0` | Seconds to wait for in-flight requests and shutdown hooks; `None` waits without limit |
-| `require_auth` | `False` | Force `auth=True` on every tool, resource and prompt, from every registration path |
+| `auth` | `None` | An auth provider or a ready `AuthMiddleware`. Every tool, resource and prompt then needs a verified caller unless it is `public=True`; see [Auth & Security](auth-security.md#secure-by-default) |
+| `require_auth` | `False` | Require authentication on every tool, resource and prompt, from every registration path. With `auth=` it means no `public=True` exceptions |
 | `require_tenant` | `False` | Also add a `RequireTenant` guard everywhere (implies `require_auth`); see [Multi-Tenancy](multi-tenancy.md) |
 | `hide_unauthorized_tools` | `False` | Filter `tools/list`, `resources/list`, `resources/templates/list`, `prompts/list` and the manifest per caller |
 | `cancel_grace_period` | `5.0` | When a client cancels a call to a tool that takes a `CancellationToken`, seconds the handler gets to stop before its task is cancelled |

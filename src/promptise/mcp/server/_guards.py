@@ -488,8 +488,6 @@ def resolve_access(
     if public is not True and public is not False:
         raise TypeError(f"{what}: public= must be True or False, got {public!r}")
     if public:
-        if auth:
-            raise ValueError(f"{what}: public=True and auth=True contradict each other")
         if roles:
             raise ValueError(f"{what}: a public {what.split()[0]} cannot require roles")
         if needs_identity(all_guards):
@@ -497,4 +495,6 @@ def resolve_access(
                 f"{what}: a public {what.split()[0]} cannot have a guard that checks the "
                 "caller's identity (roles, scopes, client id or tenant)"
             )
+        if auth:
+            raise ValueError(f"{what}: public=True and auth=True contradict each other")
     return bool(auth), all_guards

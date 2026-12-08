@@ -111,17 +111,17 @@ server.add_transform(NamespaceTransform(prefix="analytics"))
 | `TagFilterTransform(required_tags)` | Lists only tools with at least one of the tags. |
 | `VisibilityTransform(hidden={name: predicate})` | Leaves out a tool when `predicate(ctx)` returns true. A predicate that raises hides its tool. |
 
-Each transform receives the listing request's context. When the server has an `AuthMiddleware`, the context is authenticated from the request's headers first, so `ctx.client_id`, `ctx.client` and `ctx.state["roles"]` describe the caller (they are empty for a caller whose credentials don't verify):
+Each transform receives the listing request's context. When the server has `auth=`, the context is authenticated from the request's headers first, so `ctx.client_id`, `ctx.client` and `ctx.state["roles"]` describe the caller (they are empty for a caller whose credentials don't verify):
 
 ```python
-from promptise.mcp.server import APIKeyAuth, AuthMiddleware, VisibilityTransform
+from promptise.mcp.server import APIKeyAuth, MCPServer, VisibilityTransform
 
-server.add_middleware(AuthMiddleware(APIKeyAuth({"sk-ops": "ops", "sk-bi": "bi-team"})))
+server = MCPServer(name="analytics", auth=APIKeyAuth({"sk-ops": "ops", "sk-bi": "bi-team"}))
 server.add_transform(VisibilityTransform(hidden={"analytics_reset": lambda ctx: ctx.client_id != "ops"}))
 ```
 
 !!! warning "Transforms change discovery, not access"
-    A tool a transform leaves out can still be called by its name: a client with an old tool list, or one that guesses the name, reaches it. Put access decisions in guards (`roles=`, `guards=`), as `reset` above does with `roles=["admin"]`, and use transforms to keep each caller's list short and relevant. `MCPServer(hide_unauthorized_tools=True)` lists only the tools a caller's guards allow, without a transform.
+    A tool a transform leaves out can still be called by its name: a client with an old tool list, or one that guesses the name, reaches it. Put access decisions in guards (`roles=`, `guard=`), as `reset` above does with `roles=["admin"]`, and use transforms to keep each caller's list short and relevant. `MCPServer(hide_unauthorized_tools=True)` lists only the tools a caller's guards allow, without a transform.
 
 ### Writing a transform
 
@@ -655,16 +655,18 @@ You want agents to introspect your server (discover all tools, their schemas, ta
 ### `register_manifest()`
 
 ```python
-from promptise.mcp.server import MCPServer, register_manifest
+from promptise.mcp.server import JWTAuth, MCPServer, register_manifest
 
-server = MCPServer(name="my-api", version="2.0.0", auto_manifest=False)
+server = MCPServer(
+    name="my-api", version="2.0.0", auth=JWTAuth(secret="dev-secret"), auto_manifest=False
+)
 
 @server.tool(tags=["math"], roles=["user"])
 async def add(a: int, b: int) -> int:
     """Add two numbers."""
     return a + b
 
-@server.tool(tags=["math"], auth=True)
+@server.tool(tags=["math"])
 async def divide(a: float, b: float) -> float:
     """Divide two numbers."""
     return a / b
@@ -675,7 +677,7 @@ register_manifest(server)
 # server is built. Call register_manifest() yourself only with auto_manifest=False.
 ```
 
-Agents read the manifest via MCP's resource protocol:
+Agents read the manifest via MCP's resource protocol. On a server with `auth=`, reading it needs a verified caller, like every other resource:
 
 ```json
 {

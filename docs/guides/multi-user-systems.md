@@ -51,12 +51,11 @@ Start with the MCP server — the tool layer that enforces permissions. Every to
 ```python
 import os
 
-from promptise.mcp.server import MCPServer, JWTAuth, AuthMiddleware, HasRole, HasScope
+from promptise.mcp.server import MCPServer, JWTAuth, HasRole, HasScope
 
 auth = JWTAuth(secret=os.environ["JWT_SECRET"])  # the signing key, from the environment
 
-server = MCPServer(name="customer-api", require_auth=True)
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="customer-api", auth=auth)  # every tool needs a verified caller
 ```
 
 The `JWTAuth` provider validates Bearer tokens on every request. It extracts `sub` (client_id), `roles`, and `scope` claims from the JWT payload. Verified tokens are cached in an LRU (256 entries by default) so repeated calls with the same token skip cryptographic validation.
@@ -69,60 +68,61 @@ Production servers have many tools across domains. Here's a customer operations 
 import os
 
 from promptise.mcp.server import (
-    MCPServer, MCPRouter, JWTAuth, AuthMiddleware,
+    MCPServer, MCPRouter, JWTAuth,
     HasRole, HasScope, HasAllRoles, RequireAuth,
     LoggingMiddleware, TimeoutMiddleware, RateLimitMiddleware,
     AuditMiddleware, RequestContext,
 )
 
 auth = JWTAuth(secret=os.environ["JWT_SECRET"])
-server = MCPServer(name="customer-ops", require_auth=True)
+server = MCPServer(name="customer-ops", auth=auth)
 
-# Outermost first: the audit log records every call, refused ones too;
-# the limiter runs after AuthMiddleware so each client gets its own bucket.
-server.add_middleware(LoggingMiddleware())
+# auth= authenticates before the middleware below, so the limiter gives each
+# client its own bucket. before_auth=True puts the audit log ahead of it, so
+# calls refused for a missing or bad token are recorded too.
 server.add_middleware(
-    AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"])
+    AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"]),
+    before_auth=True,
 )
-server.add_middleware(AuthMiddleware(auth))
+server.add_middleware(LoggingMiddleware())
 server.add_middleware(RateLimitMiddleware(rate_per_minute=1200))  # 20 calls/s per client
 server.add_middleware(TimeoutMiddleware(default_timeout=30.0))
 
 # ── Customer Management (7 tools) ────────────────────────────
 customers = MCPRouter(prefix="customers")
 
-@customers.tool(guards=[HasScope("read")])
+@customers.tool(guard=HasScope("read"))
 async def get_customer(customer_id: str, ctx: RequestContext) -> dict:
     """Retrieve customer profile."""
     return await db.get_customer(customer_id, tenant=ctx.client_id)
 
-@customers.tool(guards=[HasScope("read")])
+@customers.tool(guard=HasScope("read"))
 async def search_customers(query: str, limit: int = 10) -> list[dict]:
     """Search customers by name, email, or phone."""
     return await db.search_customers(query, limit=limit)
 
-@customers.tool(guards=[HasScope("write")])
+@customers.tool(guard=HasScope("write"))
 async def update_customer(customer_id: str, updates: dict) -> dict:
     """Update customer profile fields."""
     return await db.update_customer(customer_id, updates)
 
-@customers.tool(guards=[HasAllRoles("admin", "support")])
+@customers.tool(guard=HasAllRoles("admin", "support"))
 async def delete_customer(customer_id: str) -> str:
     """Permanently delete a customer. Requires admin + support roles."""
     await db.delete_customer(customer_id)
     return f"Customer {customer_id} deleted"
 
-@customers.tool(guards=[HasScope("read")])
+@customers.tool(guard=HasScope("read"))
 async def get_customer_history(customer_id: str) -> list[dict]:
     """Get interaction history for a customer."""
     return await db.get_interactions(customer_id)
 
-@customers.tool(guards=[HasScope("write")])
+@customers.tool(guard=HasScope("write"))
 async def add_customer_note(customer_id: str, note: str) -> dict:
     """Add an internal note to a customer profile."""
     return await db.add_note(customer_id, note)
 
-@customers.tool(guards=[HasScope("read")])
+@customers.tool(guard=HasScope("read"))
 async def get_customer_segments(customer_id: str) -> list[str]:
     """Get marketing segments for a customer."""
     return await db.get_segments(customer_id)
@@ -132,42 +132,42 @@ server.include_router(customers)
 # ── Orders & Billing (8 tools) ───────────────────────────────
 orders = MCPRouter(prefix="orders")
 
-@orders.tool(guards=[HasScope("read")])
+@orders.tool(guard=HasScope("read"))
 async def get_order(order_id: str) -> dict:
     """Retrieve order details."""
     return await db.get_order(order_id)
 
-@orders.tool(guards=[HasScope("read")])
+@orders.tool(guard=HasScope("read"))
 async def list_orders(customer_id: str, status: str = "all") -> list[dict]:
     """List orders for a customer, optionally filtered by status."""
     return await db.list_orders(customer_id, status=status)
 
-@orders.tool(guards=[HasScope("read")])
+@orders.tool(guard=HasScope("read"))
 async def track_shipment(order_id: str) -> dict:
     """Get real-time shipment tracking for an order."""
     return await shipping.track(order_id)
 
-@orders.tool(guards=[HasScope("billing:read")])
+@orders.tool(guard=HasScope("billing:read"))
 async def get_invoice(invoice_id: str) -> dict:
     """Retrieve invoice details."""
     return await billing.get_invoice(invoice_id)
 
-@orders.tool(guards=[HasScope("billing:write")])
+@orders.tool(guard=HasScope("billing:write"))
 async def process_refund(order_id: str, amount: float, reason: str) -> dict:
     """Process a refund. Requires billing:write scope."""
     return await billing.refund(order_id, amount, reason)
 
-@orders.tool(guards=[HasScope("billing:write")])
+@orders.tool(guard=HasScope("billing:write"))
 async def apply_discount(order_id: str, code: str) -> dict:
     """Apply a discount code to an order."""
     return await billing.apply_discount(order_id, code)
 
-@orders.tool(guards=[HasScope("write")])
+@orders.tool(guard=HasScope("write"))
 async def cancel_order(order_id: str, reason: str) -> str:
     """Cancel a pending order."""
     return await db.cancel_order(order_id, reason)
 
-@orders.tool(guards=[HasScope("billing:read")])
+@orders.tool(guard=HasScope("billing:read"))
 async def get_payment_methods(customer_id: str) -> list[dict]:
     """List saved payment methods for a customer."""
     return await billing.get_payment_methods(customer_id)
@@ -177,42 +177,42 @@ server.include_router(orders)
 # ── Support Tickets (8 tools) ────────────────────────────────
 tickets = MCPRouter(prefix="tickets")
 
-@tickets.tool(guards=[HasScope("read")])
+@tickets.tool(guard=HasScope("read"))
 async def get_ticket(ticket_id: str) -> dict:
     """Retrieve a support ticket."""
     return await db.get_ticket(ticket_id)
 
-@tickets.tool(guards=[HasScope("read")])
+@tickets.tool(guard=HasScope("read"))
 async def list_tickets(customer_id: str = None, status: str = "open") -> list[dict]:
     """List support tickets, optionally filtered by customer and status."""
     return await db.list_tickets(customer_id=customer_id, status=status)
 
-@tickets.tool(guards=[HasScope("write")])
+@tickets.tool(guard=HasScope("write"))
 async def create_ticket(customer_id: str, subject: str, description: str, priority: str = "medium") -> dict:
     """Create a new support ticket."""
     return await db.create_ticket(customer_id, subject, description, priority)
 
-@tickets.tool(guards=[HasScope("write")])
+@tickets.tool(guard=HasScope("write"))
 async def update_ticket(ticket_id: str, updates: dict) -> dict:
     """Update ticket fields (status, priority, assignee)."""
     return await db.update_ticket(ticket_id, updates)
 
-@tickets.tool(guards=[HasScope("write")])
+@tickets.tool(guard=HasScope("write"))
 async def add_ticket_comment(ticket_id: str, comment: str, internal: bool = False) -> dict:
     """Add a comment to a ticket. Set internal=True for agent-only notes."""
     return await db.add_ticket_comment(ticket_id, comment, internal)
 
-@tickets.tool(guards=[HasRole("support")])
+@tickets.tool(guard=HasRole("support"))
 async def assign_ticket(ticket_id: str, agent_id: str) -> str:
     """Assign a ticket to a support agent."""
     return await db.assign_ticket(ticket_id, agent_id)
 
-@tickets.tool(guards=[HasRole("support")])
+@tickets.tool(guard=HasRole("support"))
 async def escalate_ticket(ticket_id: str, reason: str) -> str:
     """Escalate a ticket to tier-2 support."""
     return await db.escalate_ticket(ticket_id, reason)
 
-@tickets.tool(guards=[HasRole("support")])
+@tickets.tool(guard=HasRole("support"))
 async def close_ticket(ticket_id: str, resolution: str) -> str:
     """Close a resolved ticket."""
     return await db.close_ticket(ticket_id, resolution)
@@ -222,22 +222,22 @@ server.include_router(tickets)
 # ── Analytics & Reporting (4 tools) ──────────────────────────
 analytics = MCPRouter(prefix="analytics")
 
-@analytics.tool(guards=[HasRole("analyst")])
+@analytics.tool(guard=HasRole("analyst"))
 async def customer_lifetime_value(customer_id: str) -> dict:
     """Calculate customer lifetime value."""
     return await analytics_db.clv(customer_id)
 
-@analytics.tool(guards=[HasRole("analyst")])
+@analytics.tool(guard=HasRole("analyst"))
 async def churn_risk_score(customer_id: str) -> dict:
     """Get churn risk prediction for a customer."""
     return await ml.predict_churn(customer_id)
 
-@analytics.tool(guards=[HasRole("analyst")])
+@analytics.tool(guard=HasRole("analyst"))
 async def revenue_report(period: str = "monthly") -> dict:
     """Generate revenue summary report."""
     return await analytics_db.revenue(period)
 
-@analytics.tool(guards=[HasRole("analyst")])
+@analytics.tool(guard=HasRole("analyst"))
 async def support_metrics(period: str = "weekly") -> dict:
     """Get support team performance metrics."""
     return await analytics_db.support_metrics(period)
@@ -247,18 +247,18 @@ server.include_router(analytics)
 # ── Internal Operations (3 tools) ────────────────────────────
 ops = MCPRouter(prefix="ops")
 
-@ops.tool(guards=[HasRole("admin")])
+@ops.tool(guard=HasRole("admin"))
 async def system_health() -> dict:
     """Check system health across all services."""
     return await monitoring.health_check()
 
-@ops.tool(guards=[HasAllRoles("admin", "ops")])
+@ops.tool(guard=HasAllRoles("admin", "ops"))
 async def feature_toggle(feature: str, enabled: bool) -> str:
     """Enable or disable a feature flag. Requires admin + ops."""
     await config_db.set_feature(feature, enabled)
     return f"Feature {feature} {'enabled' if enabled else 'disabled'}"
 
-@ops.tool(guards=[HasRole("admin")])
+@ops.tool(guard=HasRole("admin"))
 async def audit_log(hours: int = 24) -> list[dict]:
     """Retrieve recent audit log entries."""
     return await db.get_audit_log(hours=hours)
@@ -301,18 +301,18 @@ auth = APIKeyAuth(keys={
 Guards enforce *what* an authenticated client can do. Authentication tells you *who*. Guards decide *whether they're allowed*.
 
 ```python
-@server.tool(guards=[HasRole("analyst")])
+@server.tool(guard=HasRole("analyst"))
 async def get_customer_data(customer_id: str) -> dict:
     """Retrieve customer information."""
     return await db.get_customer(customer_id)
 
-@server.tool(guards=[HasRole("admin")])
+@server.tool(guard=HasRole("admin"))
 async def delete_customer(customer_id: str) -> str:
     """Delete a customer record. Requires admin role."""
     await db.delete_customer(customer_id)
     return f"Customer {customer_id} deleted"
 
-@server.tool(guards=[HasScope("billing:write")])
+@server.tool(guard=HasScope("billing:write"))
 async def process_refund(order_id: str, amount: float) -> dict:
     """Process a refund. Requires billing:write scope."""
     return await billing.refund(order_id, amount)
@@ -340,7 +340,7 @@ class RequirePremiumPlan:
     def describe_denial(self, ctx):
         return "This tool requires a Pro or Enterprise plan."
 
-@server.tool(guards=[RequirePremiumPlan()])
+@server.tool(guard=RequirePremiumPlan())
 async def advanced_analytics(query: str) -> dict: ...
 ```
 
@@ -353,7 +353,7 @@ Inside any tool handler, `ctx.client` carries the full authenticated identity:
 ```python
 from promptise.mcp.server import RequestContext
 
-@server.tool(auth=True)
+@server.tool()
 async def my_tool(query: str, ctx: RequestContext) -> dict:
     user_id = ctx.client_id                  # "user-42"
     roles = ctx.client.roles                 # {"analyst", "data-team"}
@@ -374,13 +374,17 @@ The `ClientContext` carries everything your handler needs to scope data access, 
 Use the `on_authenticate` hook to add application-specific fields (plan, org, tenant) from your database:
 
 ```python
+from promptise.mcp.server import AuthMiddleware
+
 async def enrich_client(client, ctx):
     user = await db.get_user(client.client_id)
     client.extra["org_id"] = user.org_id
     client.extra["plan"] = user.plan
 
-middleware = AuthMiddleware(auth, on_authenticate=enrich_client)
-server.add_middleware(middleware)
+server = MCPServer(
+    name="customer-api",
+    auth=AuthMiddleware(auth, on_authenticate=enrich_client),
+)
 ```
 
 ---
@@ -843,10 +847,11 @@ auth = APIKeyAuth(keys={
     "sk-acme":   {"client_id": "svc", "roles": ["analyst"], "tenant_id": "acme"},
     "sk-globex": {"client_id": "svc", "roles": ["analyst"], "tenant_id": "globex"},
 })
-server = MCPServer("api", require_tenant=True)   # every tool must carry a tenant
-server.add_middleware(AuthMiddleware(auth))       # or AuthMiddleware(JWTAuth(...), tenant_claim="org")
+# every tool must carry a tenant; for a JWT claim named "org" pass
+# auth=AuthMiddleware(JWTAuth(...), tenant_claim="org")
+server = MCPServer("api", auth=auth, require_tenant=True)
 
-@server.tool(auth=True, guards=[HasTenant("acme")])   # tenant-scoped access
+@server.tool(guard=HasTenant("acme"))   # tenant-scoped access
 async def acme_report(ctx: RequestContext) -> dict: ...
 ```
 
@@ -864,7 +869,7 @@ from promptise.mcp.server import ApprovalGateMiddleware, PendingApprover
 approver = PendingApprover(server, approver_role="approver")
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=300))
 
-@server.tool(auth=True, guards=[HasRole("billing")], requires_approval=True)
+@server.tool(guard=HasRole("billing"), requires_approval=True)
 async def issue_refund(order_id: str, amount: float) -> dict: ...
 ```
 

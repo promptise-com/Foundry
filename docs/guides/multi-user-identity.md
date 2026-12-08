@@ -115,36 +115,35 @@ after five idle minutes.
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, MCPRouter, JWTAuth, AuthMiddleware,
+    MCPServer, MCPRouter, JWTAuth,
     HasRole, HasScope, RequireAuth, RequestContext,
 )
 
-server = MCPServer("my-api")
-
-# Configure JWT validation (same secret as token issuer)
+# Configure JWT validation (same secret as token issuer).
+# auth= makes every tool require a verified caller.
 jwt_auth = JWTAuth(secret="your-jwt-secret")
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer("my-api", auth=jwt_auth)
 
 # Public tool: no auth required
-@server.tool()
+@server.tool(public=True)
 async def get_status() -> str:
     """Get system status. No auth needed."""
     return "OK"
 
 # Authenticated tool: any valid JWT
-@server.tool(auth=True)
+@server.tool()
 async def get_profile(ctx: RequestContext) -> str:
     """Get the authenticated user's profile."""
     return f"User: {ctx.client.client_id}, Roles: {ctx.client.roles}"
 
 # Role-guarded tool, only analysts
-@server.tool(auth=True, roles=["analyst"])
+@server.tool(roles=["analyst"])
 async def run_query(sql: str, ctx: RequestContext) -> str:
     """Run a SQL query. Analyst role required."""
     return f"Query by {ctx.client.client_id}: {sql}"
 
 # Scope-guarded tool: requires the 'admin' scope
-@server.tool(auth=True, guards=[HasScope("admin")])
+@server.tool(guard=HasScope("admin"))
 async def delete_user(user_id: str, ctx: RequestContext) -> str:
     """Delete a user. Admin scope required."""
     return f"Deleted {user_id} by {ctx.client.client_id}"
@@ -155,7 +154,7 @@ async def delete_user(user_id: str, ctx: RequestContext) -> str:
 When a request reaches your tool handler, `ctx.client` contains the full authenticated identity:
 
 ```python
-@server.tool(auth=True)
+@server.tool()
 async def my_tool(query: str, ctx: RequestContext) -> str:
     """A tool that uses caller identity."""
 
@@ -183,20 +182,21 @@ async def my_tool(query: str, ctx: RequestContext) -> str:
 
 ## Step 5: Enrich Identity with on_authenticate Hook
 
-Add custom data to the client context after JWT validation:
+Add custom data to the client context after JWT validation. Pass an `AuthMiddleware` with the hook as `auth=`:
 
 ```python
-async def enrich_client(ctx: RequestContext):
-    """Called after JWT is validated. Add org, plan, permissions."""
-    if ctx.client:
-        # Look up user in your database
-        user = await db.get_user(ctx.client.client_id)
-        if user:
-            ctx.client.extra["org"] = user.organization
-            ctx.client.extra["plan"] = user.plan
-            ctx.client.extra["quota_remaining"] = user.quota
+from promptise.mcp.server import AuthMiddleware, ClientContext
 
-server.add_middleware(AuthMiddleware(jwt_auth, on_authenticate=enrich_client))
+async def enrich_client(client: ClientContext, ctx: RequestContext):
+    """Called after JWT is validated. Add org, plan, permissions."""
+    # Look up user in your database
+    user = await db.get_user(client.client_id)
+    if user:
+        client.extra["org"] = user.organization
+        client.extra["plan"] = user.plan
+        client.extra["quota_remaining"] = user.quota
+
+server = MCPServer("my-api", auth=AuthMiddleware(jwt_auth, on_authenticate=enrich_client))
 ```
 
 ## Step 6: Per-User Data Isolation (Agent Side)
@@ -297,10 +297,10 @@ The JWT must contain at minimum a `sub` claim (subject = user ID). Optional clai
 
 | Guard | What it checks | Usage |
 |-------|---------------|-------|
-| `RequireAuth()` | Any valid JWT present | `@server.tool(auth=True)` |
+| `RequireAuth()` | Any valid JWT present | `@server.tool()` on a server with `auth=` |
 | `HasRole("admin")` | Role in JWT `roles` array | `@server.tool(roles=["admin"])` |
 | `HasAllRoles(["admin", "write"])` | ALL roles present | Manual guard |
-| `HasScope("read")` | Scope in JWT `scope` string | `@server.tool(scopes=["read"])` |
+| `HasScope("read")` | Scope in JWT `scope` string | `@server.tool(guard=HasScope("read"))` |
 | `HasAllScopes(["read", "write"])` | ALL scopes present | Manual guard |
 | `RequireClientId("agent-1")` | Specific client ID | Manual guard |
 
@@ -308,12 +308,11 @@ The JWT must contain at minimum a `sub` claim (subject = user ID). Optional clai
 
 ```python
 # server.py
-from promptise.mcp.server import MCPServer, JWTAuth, AuthMiddleware
+from promptise.mcp.server import MCPServer, JWTAuth, RequestContext
 
-server = MCPServer("multi-user-api")
-server.add_middleware(AuthMiddleware(JWTAuth(secret="secret")))
+server = MCPServer("multi-user-api", auth=JWTAuth(secret="secret"))
 
-@server.tool(auth=True, roles=["analyst"])
+@server.tool(roles=["analyst"])
 async def get_revenue(quarter: str, ctx: RequestContext) -> str:
     """Get revenue data. Analyst role required."""
     user = ctx.client.client_id

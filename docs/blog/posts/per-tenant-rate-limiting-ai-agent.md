@@ -37,24 +37,21 @@ Here is the mechanism, and it is worth running because the result is the whole a
 ```python
 import asyncio
 
-from promptise.mcp.server import MCPServer, TestClient, AuthMiddleware, APIKeyAuth
-
-server = MCPServer("reports")
+from promptise.mcp.server import MCPServer, TestClient, APIKeyAuth
 
 # Two tenants, ONE shared client_id. The only thing that differs is the tenant.
-server.add_middleware(
-    AuthMiddleware(
-        APIKeyAuth(
-            keys={
-                "sk-acme":   {"client_id": "shared-agent", "roles": ["analyst"], "tenant_id": "acme"},
-                "sk-globex": {"client_id": "shared-agent", "roles": ["analyst"], "tenant_id": "globex"},
-            }
-        )
-    )
+server = MCPServer(
+    "reports",
+    auth=APIKeyAuth(
+        keys={
+            "sk-acme":   {"client_id": "shared-agent", "roles": ["analyst"], "tenant_id": "acme"},
+            "sk-globex": {"client_id": "shared-agent", "roles": ["analyst"], "tenant_id": "globex"},
+        }
+    ),
 )
 
 
-@server.tool(rate_limit="3/min", auth=True)
+@server.tool(rate_limit="3/min")
 async def generate_report(department: str) -> dict:
     """A heavy tool: 3 calls per minute is plenty."""
     return {"department": department, "rows": 10_000}
@@ -107,11 +104,10 @@ from promptise.mcp.server import (
     MCPServer, AuthMiddleware, JWTAuth, RateLimitMiddleware, TokenBucketLimiter,
 )
 
-server = MCPServer("reports")
-
 # The tenant is read from the JWT's `org_id` claim (whatever your IdP uses).
-server.add_middleware(
-    AuthMiddleware(JWTAuth(secret="...", audience="api://reports"), tenant_claim="org_id")
+server = MCPServer(
+    "reports",
+    auth=AuthMiddleware(JWTAuth(secret="...", audience="api://reports"), tenant_claim="org_id"),
 )
 
 # A server-wide safety net: 120 sustained calls/min, bursts of 20, per tool.

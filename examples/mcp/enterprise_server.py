@@ -19,7 +19,6 @@ import json
 import time
 
 from promptise.mcp.server import (
-    AuthMiddleware,
     JWTAuth,
     LoggingMiddleware,
     MCPRouter,
@@ -102,12 +101,12 @@ TRANSACTIONS = [
 
 JWT_SECRET = "promptise-demo-secret-key-2025"
 
-server = MCPServer("enterprise-tools", version="2.0.0")
 auth = JWTAuth(secret=JWT_SECRET)
+# auth= authenticates every tool; roles= on a tool narrows it further
+server = MCPServer("enterprise-tools", version="2.0.0", auth=auth)
 
-# Middleware stack
+# Middleware stack (runs after authentication)
 for mw in [
-    AuthMiddleware(auth),
     LoggingMiddleware(),
     RateLimitMiddleware(rate_per_minute=120),
     TimeoutMiddleware(default_timeout=30.0),

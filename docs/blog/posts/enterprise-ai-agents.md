@@ -93,13 +93,14 @@ Finance is where "**secure enterprise agent**" stops being a slogan. A reporting
 from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth
 
 # One flag makes tenancy a server-wide invariant (implies require_auth).
-server = MCPServer(name="ledger", require_tenant=True)
-server.add_middleware(
-    AuthMiddleware(JWTAuth(secret="..."), tenant_claim="org"),
+server = MCPServer(
+    name="ledger",
+    auth=AuthMiddleware(JWTAuth(secret="..."), tenant_claim="org"),
+    require_tenant=True,
 )
 
 
-@server.tool(auth=True)
+@server.tool()
 async def account_balance(account_id: str) -> dict:
     """Return the balance for an account in the caller's tenant."""
     return {"account_id": account_id, "balance": 4210.55, "currency": "USD"}

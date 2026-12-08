@@ -1013,3 +1013,131 @@ async def test_the_old_spelling_still_works() -> None:
     assert "DELETED" in str(await client.call_tool("delete_user", {}, headers=ADMIN))
     # Lists are not filtered without auth= or hide_unauthorized_tools.
     assert {t.name for t in await client.list_tools()} == {"delete_user", "secret", "health"}
+
+
+# ---------------------------------------------------------------------------
+# before_auth=True: observers that also see refused calls
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_before_auth_middleware_sees_refused_calls_and_cannot_open_them() -> None:
+    server = _server()
+    outcomes: list[tuple[str | None, str]] = []
+
+    async def audit(ctx: RequestContext, call_next: Any) -> Any:
+        try:
+            result = await call_next(ctx)
+        except Exception as exc:
+            outcomes.append((ctx.client_id, type(exc).__name__))
+            raise
+        outcomes.append((ctx.client_id, "ok"))
+        return result
+
+    after: list[str | None] = []
+
+    async def inner(ctx: RequestContext, call_next: Any) -> Any:
+        after.append(ctx.client_id)
+        return await call_next(ctx)
+
+    server.add_middleware(inner)
+    server.add_middleware(audit, before_auth=True)
+    _full(server)
+    assert server._middlewares.index(audit) < server._middlewares.index(server._auth_middleware)
+
+    client = TestClient(server)
+    assert "SECRET" not in str(await client.call_tool("secret", {}))
+    assert "SECRET" not in str(await client.call_tool("secret", {}, headers=WRONG))
+    assert "SECRET" in str(await client.call_tool("secret", {}, headers=CLERK))
+    assert outcomes == [
+        (None, "AuthenticationError"),
+        (None, "AuthenticationError"),
+        ("clerk-1", "ok"),
+    ]
+    assert after == ["clerk-1"]  # the ordinary middleware never saw the refused calls
+
+
+def test_before_auth_keeps_the_order_it_was_added_in() -> None:
+    server = _server()
+
+    async def first(ctx: RequestContext, call_next: Any) -> Any:
+        return await call_next(ctx)
+
+    async def second(ctx: RequestContext, call_next: Any) -> Any:
+        return await call_next(ctx)
+
+    server.add_middleware(first, before_auth=True)
+    server.add_middleware(second, before_auth=True)
+    assert server._middlewares == [first, second, server._auth_middleware]
+
+
+def test_before_auth_refuses_middleware_that_could_answer_an_unverified_caller() -> None:
+    from promptise.mcp.server import CacheMiddleware
+
+    server = _server()
+    with pytest.raises(ValueError, match="cannot run before authentication"):
+        server.add_middleware(CacheMiddleware(), before_auth=True)
+    with pytest.raises(ValueError, match="cannot run before authentication"):
+        server.add_middleware(AuthMiddleware(_keys()), before_auth=True)
+    assert server._middlewares == [server._auth_middleware]
+
+
+def test_before_auth_needs_a_server_with_auth() -> None:
+    async def spy(ctx: RequestContext, call_next: Any) -> Any:
+        return await call_next(ctx)
+
+    with pytest.raises(ValueError, match="before_auth=True needs a server created with"):
+        MCPServer("legacy").add_middleware(spy, before_auth=True)
+
+
+def test_the_approval_queue_tools_register_without_a_warning() -> None:
+    from promptise.mcp.server import PendingApprover
+
+    server = _server()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        PendingApprover(server)
+    assert server._tool_registry.get("approvals_decide").auth is True
+    legacy = MCPServer("legacy")
+    PendingApprover(legacy)
+    assert legacy._tool_registry.get("approvals_decide").auth is True
+
+
+def test_public_with_roles_names_the_roles_not_auth() -> None:
+    server = _server()
+    with pytest.raises(ValueError, match="cannot require roles"):
+
+        @server.tool(public=True, roles=["admin"])
+        async def a() -> str:
+            """x"""
+            return ""
+
+    with pytest.raises(ValueError, match="contradict"):
+
+        @server.tool(public=True, auth=True)
+        async def b() -> str:
+            """x"""
+            return ""
+
+
+def test_rate_limit_warning_for_a_public_tool_does_not_suggest_auth_true() -> None:
+    from promptise.mcp.server import RateLimitMiddleware
+    from promptise.mcp.server._rate_limit import shared_bucket_warnings
+
+    server = _server()
+    server.add_middleware(RateLimitMiddleware(rate_per_minute=10))
+
+    @server.tool(public=True)
+    async def ping() -> str:
+        """x"""
+        return "pong"
+
+    @server.tool()
+    async def private() -> str:
+        """x"""
+        return ""
+
+    found = shared_bucket_warnings(list(server._tool_registry.list_all()), server._middlewares)
+    assert len(found) == 1
+    assert "'ping'" in found[0] and "public=True" in found[0] and "key_func" in found[0]
+    assert "auth=True" not in found[0] and "private" not in found[0]

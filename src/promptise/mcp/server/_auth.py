@@ -7,13 +7,12 @@ claims, IP address, and user-agent.
 
 Example::
 
-    from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth
+    from promptise.mcp.server import MCPServer, JWTAuth
 
     auth = JWTAuth(secret="my-secret")
-    server = MCPServer(name="secure-api")
-    server.add_middleware(AuthMiddleware(auth))
+    server = MCPServer(name="secure-api", auth=auth)
 
-    @server.tool(auth=True)
+    @server.tool()
     async def secret_data(ctx: RequestContext) -> str:
         print(ctx.client.client_id)   # "agent-007"
         print(ctx.client.roles)       # {"admin"}
@@ -1494,7 +1493,13 @@ def _build_client_context_from_api_key(
 
 
 class AuthMiddleware:
-    """Middleware that enforces authentication on tools with ``auth=True``.
+    """Middleware that authenticates callers.
+
+    Installed by ``MCPServer(auth=...)``, it authenticates every call
+    except those to ``public=True`` definitions.  Added by hand with
+    ``server.add_middleware(AuthMiddleware(provider))``, it authenticates
+    calls to definitions that need a caller (``auth=True``, ``roles=`` or
+    an identity guard).
 
     After successful authentication, populates ``ctx.client`` with a
     fully structured :class:`ClientContext` containing roles, scopes,

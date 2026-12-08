@@ -369,7 +369,7 @@ except MCPClientError as e:
 
 ### Rejected connections
 
-When an HTTP server answers the `initialize` handshake with a 4xx status, connecting raises `MCPConnectionRejectedError` (a subclass of `MCPClientError`) immediately. The most common case is a server built with `require_auth=True` receiving no credentials, or the wrong ones:
+When an HTTP server answers the `initialize` handshake with a 4xx status, connecting raises `MCPConnectionRejectedError` (a subclass of `MCPClientError`) immediately. The most common case is a server that authenticates every tool (`MCPServer(auth=...)` with nothing `public=True`) receiving no credentials, or the wrong ones:
 
 ```python
 from promptise import MCPClient, MCPConnectionRejectedError

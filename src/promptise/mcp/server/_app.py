@@ -788,12 +788,26 @@ class MCPServer:
             )
         return auth or self._require_auth or self._auth_default
 
-    def add_middleware(self, middleware: Any) -> None:
+    def add_middleware(self, middleware: Any, *, before_auth: bool = False) -> None:
         """Add a middleware to the processing chain.
 
         The chain runs for tool calls, resource reads and prompt requests;
         ``ctx.request_type`` says which.
+
+        Args:
+            middleware: The middleware to add.
+            before_auth: On a server created with ``auth=``, authentication
+                runs before every other middleware, so they only see
+                verified callers.  ``before_auth=True`` puts this
+                middleware ahead of it, so it also sees requests that fail
+                authentication: use it for audit logs, request logs and
+                metrics that should record refused calls.  Such a
+                middleware must only observe; it runs for anonymous
+                requests, where ``ctx.client`` is not set.
         """
+        if before_auth:
+            self._add_before_auth(middleware)
+            return
         # Auto-track auth provider for transport-level gating
         from ._auth import AuthMiddleware
 
@@ -806,6 +820,23 @@ class MCPServer:
                 )
             self._auth_provider = middleware._provider
         self._middlewares.append(middleware)
+
+    def _add_before_auth(self, middleware: Any) -> None:
+        from ._auth import AuthMiddleware
+        from ._cache import CacheMiddleware
+
+        if not self._auth_default:
+            raise ValueError(
+                "before_auth=True needs a server created with MCPServer(auth=...). On other "
+                "servers middleware runs in the order you add it: add this one before the "
+                "AuthMiddleware."
+            )
+        if isinstance(middleware, (AuthMiddleware, CacheMiddleware)):
+            raise ValueError(
+                f"{type(middleware).__name__} cannot run before authentication: it could "
+                "answer a caller that has not been verified."
+            )
+        self._middlewares.insert(self._middlewares.index(self._auth_middleware), middleware)
 
     @property
     def middleware(self) -> Callable[..., Any]:
@@ -1294,8 +1325,8 @@ class MCPServer:
             return
         logger.warning(
             "MCP server %r is bound to %s:%d, which is reachable from other machines, and "
-            "has no AuthMiddleware: anyone who can reach that address can list and call "
-            "every tool. Add AuthMiddleware (JWTAuth, APIKeyAuth, ...), front the server "
+            "has no authentication: anyone who can reach that address can list and call "
+            "every tool. Create it with MCPServer(auth=...) (JWTAuth, APIKeyAuth, ...), front the server "
             "with an authenticating gateway, or bind host='127.0.0.1' (the default).",
             self.name,
             host,
@@ -1315,7 +1346,7 @@ class MCPServer:
         if not self._gate_all_requests() or provider is None or self._transport_auth_gate():
             return
         logger.warning(
-            "MCP server %r has require_auth=True, but its auth provider %s has no "
+            "MCP server %r requires authentication, but its auth provider %s has no "
             "averify_token() or verify_token(), so the HTTP auth gate is off: any client "
             "can connect, and each call is refused by AuthMiddleware instead of with 401. "
             "Add 'async def averify_token(self, credential: str) -> bool' to the provider "

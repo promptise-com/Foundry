@@ -82,9 +82,10 @@ from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth
 # to authenticate AND carry a RequireTenant guard. A token without the tenant
 # claim is denied on every call. This is the invariant LangChain has no
 # equivalent for.
-server = MCPServer(name="api", require_tenant=True)  # implies require_auth
-server.add_middleware(
-    AuthMiddleware(JWTAuth(secret="..."), tenant_claim="tenant_id")
+server = MCPServer(
+    name="api",
+    auth=AuthMiddleware(JWTAuth(secret="..."), tenant_claim="tenant_id"),
+    require_tenant=True,  # implies require_auth
 )
 ```
 

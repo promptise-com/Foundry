@@ -28,15 +28,15 @@ convention buried in `metadata`.
 ```python
 from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer, RequestContext
 
-server = MCPServer(name="api")
-server.add_middleware(
-    AuthMiddleware(
+server = MCPServer(
+    name="api",
+    auth=AuthMiddleware(
         JWTAuth(secret="...", audience="api://my-server"),
         tenant_claim="tenant_id",   # or "org", "org_id", ... — your IdP's claim
-    )
+    ),
 )
 
-@server.tool(auth=True)
+@server.tool()
 async def whoami(ctx: RequestContext) -> dict:
     return {"client": ctx.client.client_id, "tenant": ctx.client.tenant_id}
 ```
@@ -72,10 +72,10 @@ Two guards mirror the role/scope guards:
 ```python
 from promptise.mcp.server import HasTenant, RequireTenant
 
-@server.tool(auth=True, guards=[RequireTenant()])
+@server.tool(guard=RequireTenant())
 async def list_records() -> list: ...
 
-@server.tool(auth=True, guards=[HasTenant("acme")])
+@server.tool(guard=HasTenant("acme"))
 async def acme_only_tool() -> str: ...
 ```
 
@@ -85,7 +85,7 @@ OpenAPI import) is forced to authenticate and carries a `RequireTenant`
 guard. A client whose token lacks the tenant claim is denied on every call:
 
 ```python
-server = MCPServer(name="api", require_tenant=True)  # implies require_auth
+server = MCPServer(name="api", auth=auth, require_tenant=True)  # implies require_auth
 ```
 
 ## What the tenant automatically isolates (server side)
@@ -96,7 +96,7 @@ server = MCPServer(name="api", require_tenant=True)  # implies require_auth
 | Audit log | `AuditMiddleware` records `tenant_id` in each entry's identity descriptors: tenant-scoped forensics without joining external data |
 | Result caching | `CacheMiddleware` and `@cached` key every entry on the caller (issuer, tenant and client id) by default, so a result computed for one tenant is never served to another. Widen with `scope="tenant"` or `scope="shared"` only for data that does not depend on the caller: see [Caching](caching-performance.md#who-shares-a-cached-result) |
 | Tool access | `RequireTenant` / `HasTenant` guards, or the server-wide `require_tenant` invariant |
-| Tool listing | Every tool is listed to every client unless you build the server with `hide_unauthorized_tools=True`: see below |
+| Tool listing | Every tool is listed to every authenticated client unless you build the server with `hide_unauthorized_tools=True`: see below |
 | Job queue | `MCPQueue` jobs record the submitting client and tenant; `queue_status`, `queue_result`, `queue_cancel` and `queue_list` only show a caller its own jobs, and the admin role widens that to its own tenant only ([Job ownership](queue.md#job-ownership)) |
 
 `SessionState` needs no tenant prefix: it is keyed by the live transport
@@ -106,7 +106,7 @@ tenants.
 ## Hiding tools a tenant cannot call
 
 Guards decide whether a tool may be **called**. By default, `tools/list`
-still returns every registered tool to every client, so a tool guarded with
+still returns every registered tool to every authenticated client, so a tool guarded with
 `HasTenant("acme")` shows its name, description and input schema to
 Globex too. Calling it is refused, but the listing itself can reveal a
 feature, a customer-specific integration, or an admin tool, and an agent
@@ -116,10 +116,14 @@ Build the server with `hide_unauthorized_tools=True` to filter the list per
 request:
 
 ```python
-server = MCPServer(name="crm", require_tenant=True, hide_unauthorized_tools=True)
-server.add_middleware(AuthMiddleware(JWTAuth(secret="...", audience="api://crm"), tenant_claim="org"))
+server = MCPServer(
+    name="crm",
+    auth=AuthMiddleware(JWTAuth(secret="...", audience="api://crm"), tenant_claim="org"),
+    require_tenant=True,
+    hide_unauthorized_tools=True,
+)
 
-@server.tool(guards=[HasTenant("acme")])
+@server.tool(guard=HasTenant("acme"))
 async def forecast_renewals(ctx: RequestContext) -> list[dict]: ...
 ```
 
@@ -129,8 +133,8 @@ exactly as a tool call would, and evaluates every tool's guards against
 that identity. Acme's agent sees `forecast_renewals`; Globex's does not.
 
 `resources/list`, `resources/templates/list` and `prompts/list` are
-filtered the same way, using each resource's and prompt's `auth`, `roles`
-and `guards`.
+filtered the same way, using each resource's and prompt's `roles` and
+guards.
 
 - **It fails closed.** Credentials that do not verify hide every tool that
   needs authentication, and a guard that raises hides its tool.

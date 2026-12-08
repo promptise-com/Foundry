@@ -77,12 +77,13 @@ default. The `scope` argument widens that, and you opt in explicitly:
 | `"shared"` | Everyone | Data that is the same for every caller: public reference data, weather, exchange rates |
 
 ```python
-@server.tool(auth=True)
+# server = MCPServer(..., auth=...)
+@server.tool()
 @cached(ttl=300)                       # per caller
 async def my_open_tickets(ctx: RequestContext) -> list[dict]:
     return await db.tickets(owner=ctx.client.client_id)
 
-@server.tool(auth=True)
+@server.tool()
 @cached(ttl=300, scope="tenant")       # one entry per tenant
 async def org_holidays(ctx: RequestContext) -> list[str]:
     return await db.holidays(org=ctx.client.tenant_id)
@@ -175,18 +176,20 @@ TTLs are stored with millisecond precision, so a sub-second `ttl` (say
 Apply caching to all tools server-wide (instead of per-tool with `@cached`):
 
 ```python
-from promptise.mcp.server import AuthMiddleware, CacheMiddleware, InMemoryCache
+from promptise.mcp.server import CacheMiddleware, InMemoryCache, MCPServer
 
 cache = InMemoryCache(max_size=200)
-server.add_middleware(AuthMiddleware(auth))          # identify the caller first
+server = MCPServer(name="api", auth=auth)            # identifies the caller first
 server.add_middleware(CacheMiddleware(backend=cache, ttl=120))
 ```
 
 Entries are keyed on the server, the tool, its arguments and the caller,
 with the same `scope` choices as `@cached` (default `"client"`).
 
-- **Add `AuthMiddleware` first.** Middleware runs in the order added. If
-  `CacheMiddleware` runs before the caller is identified, calls to
+- **Identify the caller first.** `MCPServer(auth=...)` authenticates before
+  every other middleware. On a server without `auth=`, middleware runs in
+  the order added, so add `AuthMiddleware` first. If `CacheMiddleware` runs
+  before the caller is identified, calls to
   authenticated tools skip the cache (and a warning is logged once) rather
   than share entries between callers.
 - **Guards run on cache hits.** A hit still evaluates the tool's guards, so
@@ -278,10 +281,11 @@ It applies to tool calls, resource reads and prompt requests.
 
 !!! warning "Per client needs authentication first"
     Buckets are per client (and per tenant) only when `ctx.client_id` is set
-    by the time the limiter runs. That takes an `AuthMiddleware` added
-    **before** `RateLimitMiddleware` (middleware runs in the order it is
-    added) and an authenticated tool: `auth=True`, `roles=[...]`, or
-    `MCPServer(require_auth=True)`. Otherwise every caller shares one
+    by the time the limiter runs. `MCPServer(auth=...)` does that for every
+    tool that is not `public=True`: it authenticates before any other
+    middleware. On a server without `auth=`, it takes an `AuthMiddleware`
+    added **before** `RateLimitMiddleware` (middleware runs in the order it
+    is added) and an authenticated tool. Otherwise every caller shares one
     `"global"` bucket, and one runaway client throttles everyone. When an
     `AuthMiddleware` is installed but cannot identify the caller for the
     limiter (it runs after the limiter, or the tool is not authenticated),
@@ -349,7 +353,7 @@ limiter picks the bucket size from it:
 
 ```python
 from promptise.mcp.server import (
-    APIKeyAuth, AuthMiddleware, MCPServer, RateLimitMiddleware,
+    APIKeyAuth, MCPServer, RateLimitMiddleware,
     RequestContext, TokenBucketLimiter,
 )
 
@@ -373,11 +377,10 @@ def tier_key(ctx: RequestContext) -> str:
     return f"{tier}|{ctx.client_id}"
 
 
-server = MCPServer(name="api", require_auth=True)  # every tool identifies its caller
-server.add_middleware(AuthMiddleware(APIKeyAuth(keys={
+server = MCPServer(name="api", auth=APIKeyAuth(keys={  # every tool identifies its caller
     "sk-free": {"client_id": "free-bot", "roles": []},
     "sk-premium": {"client_id": "premium-bot", "roles": ["premium"]},
-})))
+}))
 server.add_middleware(RateLimitMiddleware(TieredLimiter(), key_func=tier_key))
 
 

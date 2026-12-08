@@ -554,7 +554,7 @@ class TestBindDefault:
         with caplog.at_level(logging.WARNING, logger="promptise.server"):
             await _inventory().run_async(transport=transport, host="0.0.0.0")  # nosec B104
         messages = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-        assert any("has no AuthMiddleware" in m and "0.0.0.0:8080" in m for m in messages)
+        assert any("has no authentication" in m and "0.0.0.0:8080" in m for m in messages)
 
     @pytest.mark.parametrize(
         ("host", "with_auth", "via_router"),

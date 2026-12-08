@@ -89,24 +89,22 @@ Attribution is only real if a resource *verifies* the identity and *records* the
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JwksAuth, RequireClientId, AuditMiddleware,
+    MCPServer, JwksAuth, RequireClientId, AuditMiddleware,
 )
-
-server = MCPServer(name="billing")
 
 # `audience` is required — it stops a token minted for another resource being replayed.
 auth = JwksAuth.from_discovery(
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing",
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="billing", auth=auth)
 
 # Each entry records the VERIFIED identity (subject / issuer / audience / roles)
 # inside an HMAC chain — edit one line and the chain no longer verifies.
 server.add_middleware(AuditMiddleware(log_path="billing-audit.jsonl", signed=True))
 
 
-@server.tool(auth=True, guards=[RequireClientId("planner-bot", "reporting-bot")])
+@server.tool(guard=RequireClientId("planner-bot", "reporting-bot"))
 async def issue_refund(ctx, invoice_id: str, amount: float) -> str:
     # ctx.client.subject -> the IdP id of the calling agent
     # ctx.client.issuer  -> the IdP that vouched for it

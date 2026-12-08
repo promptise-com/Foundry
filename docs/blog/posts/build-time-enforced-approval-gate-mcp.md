@@ -37,7 +37,6 @@ import asyncio
 
 from promptise.mcp.server import (
     ApprovalGateMiddleware,
-    AuthMiddleware,
     JWTAuth,
     MCPServer,
     TestClient,
@@ -50,12 +49,11 @@ auth = JWTAuth(secret="dev-secret")
 def build_billing(*, gate_handler=None):
     """A fresh billing server. gate_handler=None declares the approval
     requirement but installs NO gate — an unenforceable declaration."""
-    server = MCPServer(name="billing")
-    server.add_middleware(AuthMiddleware(auth))          # identity first
+    server = MCPServer(name="billing", auth=auth)        # identity first
     if gate_handler is not None:
         server.add_middleware(ApprovalGateMiddleware(gate_handler, timeout=5))
 
-    @server.tool(auth=True, roles=["clerk"], requires_approval=True)
+    @server.tool(roles=["clerk"], requires_approval=True)
     async def refund(order_id: str, amount: float) -> dict:
         """Refund an order — a human must approve before this body runs."""
         return {"order_id": order_id, "amount": amount, "status": "refunded"}
@@ -117,9 +115,9 @@ Run the snippet and line (2) prints exactly that. This closes a tamper class mos
 
 ## Guards run before the gate, so unauthorized callers never reach a reviewer
 
-The third invariant orders the pipeline correctly. A gated tool almost always also has access control — `auth=True`, a required role, a tenant guard. Naively, a middleware gate would fire *before* the innermost guard check, meaning an unauthorized or unauthenticated caller could trigger a real human approval request with attacker-chosen arguments. That is a denial-of-service on your reviewers: fill the bounded pending queue with junk, and legitimate approvals starve.
+The third invariant orders the pipeline correctly. A gated tool almost always also has access control — an authenticated server, a required role, a tenant guard. Naively, a middleware gate would fire *before* the innermost guard check, meaning an unauthorized or unauthenticated caller could trigger a real human approval request with attacker-chosen arguments. That is a denial-of-service on your reviewers: fill the bounded pending queue with junk, and legitimate approvals starve.
 
-Promptise evaluates the tool's own guards *first*. In the snippet, the `stranger` token has no `clerk` role, so line (3) returns `ACCESS_DENIED` immediately — the reviewer is never paged, the pending queue is never touched. Deny first, then ask. On a multi-tenant deployment this matters even more: pair `requires_approval=True` with `auth=True` and tenant guards so every request that *does* reach a reviewer already carries a verified `client_id`, `tenant_id`, and JWT subject. The [Secure Multi-Tenant Platform guide](../../guides/secure-multi-tenant-platform.md) wires the gate alongside per-tenant identity end to end, and the [Production Features overview](../../mcp/server/production-features.md) shows it composed with auth, rate limiting, tamper-evident audit, and metrics in one pipeline.
+Promptise evaluates the tool's own guards *first*. In the snippet, the `stranger` token has no `clerk` role, so line (3) returns `ACCESS_DENIED` immediately — the reviewer is never paged, the pending queue is never touched. Deny first, then ask. On a multi-tenant deployment this matters even more: pair `requires_approval=True` with `MCPServer(auth=...)` and tenant guards so every request that *does* reach a reviewer already carries a verified `client_id`, `tenant_id`, and JWT subject. The [Secure Multi-Tenant Platform guide](../../guides/secure-multi-tenant-platform.md) wires the gate alongside per-tenant identity end to end, and the [Production Features overview](../../mcp/server/production-features.md) shows it composed with auth, rate limiting, tamper-evident audit, and metrics in one pipeline.
 
 Together the three invariants deliver a single guarantee: **an approval you declare is an approval that is enforced** — on the exact arguments, for authorized callers, or the server doesn't start.
 
@@ -146,7 +144,7 @@ Because the server-side gate binds the arguments it showed the reviewer, and it 
 
 ### Won't the gate spam my reviewers if an attacker hammers the tool?
 
-No — the tool's guards are evaluated before the gate. An unauthenticated or unauthorized caller is rejected with `ACCESS_DENIED` and never generates an approval request, so the bounded pending queue (default 100) can't be flooded by callers who'd fail authorization anyway. Pair `requires_approval=True` with `auth=True` and role/tenant guards so there is always an identity to check first.
+No — the tool's guards are evaluated before the gate. An unauthenticated or unauthorized caller is rejected with `ACCESS_DENIED` and never generates an approval request, so the bounded pending queue (default 100) can't be flooded by callers who'd fail authorization anyway. Pair `requires_approval=True` with `MCPServer(auth=...)` and role/tenant guards so there is always an identity to check first.
 
 ### Is this the same as the client-side-is-bypassable argument?
 

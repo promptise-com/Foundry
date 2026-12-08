@@ -266,9 +266,9 @@ After creating a user, you want to send a welcome email and log an analytics eve
 ### `BackgroundTasks`
 
 ```python
-from promptise.mcp.server import MCPServer, BackgroundTasks, Depends
+from promptise.mcp.server import MCPServer, BackgroundTasks, Depends, JWTAuth
 
-server = MCPServer(name="hr-api")
+server = MCPServer(name="hr-api", auth=JWTAuth(secret="..."))
 
 async def send_welcome_email(employee_id: str, email: str):
     """Send welcome email (runs after response is sent)."""
@@ -283,7 +283,7 @@ async def log_audit_event(action: str, actor: str, details: dict):
     """Log to external audit system."""
     await audit_api.log(action=action, actor=actor, details=details)
 
-@server.tool(auth=True)
+@server.tool()
 async def create_employee(
     name: str,
     email: str,
@@ -524,12 +524,12 @@ A real production server uses multiple resilience patterns together:
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JWTAuth,
+    MCPServer, JWTAuth,
     CircuitBreakerMiddleware, WebhookMiddleware,
     AuditMiddleware, HealthCheck,
 )
 
-server = MCPServer(name="payment-api")
+server = MCPServer(name="payment-api", auth=JWTAuth(secret="..."))
 health = HealthCheck()
 
 # Middleware stack
@@ -543,7 +543,6 @@ server.add_middleware(CircuitBreakerMiddleware(
     recovery_timeout=60.0,
     excluded_tools={"health"},
 ))
-server.add_middleware(AuthMiddleware(JWTAuth(secret="...")))
 
 # Health checks
 async def check_stripe():
