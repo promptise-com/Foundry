@@ -87,7 +87,12 @@ class ApprovalBridge:
         reason: str | None = None,
         modified_arguments: dict[str, Any] | None = None,
     ) -> None:
-        """Submit a decision (from any thread)."""
+        """Submit a decision (from any thread).
+
+        Only ``approved=True`` approves; any other value, such as the string
+        ``"false"`` or the number ``1``, is a denial.
+        """
+        approved = approved is True
         with self._lock:
             found = self._requests.pop(request_id, None)
         if found is None:
@@ -141,7 +146,7 @@ class ApprovalBridge:
         args = command.get("modified_arguments")
         self.decide(
             request_id,
-            approved=bool(command.get("approved")),
+            approved=command.get("approved") is True,
             reason=command.get("reason") if isinstance(command.get("reason"), str) else None,
             modified_arguments=args if isinstance(args, dict) else None,
         )

@@ -9,6 +9,12 @@ All notable changes to Promptise Foundry are documented here.
 
 ---
 
+## Unreleased
+
+### Fixed
+
+- **`promptise run` read an approval answer of `"approved": "false"` as an approval** -- `ApprovalBridge` coerced the value with `bool()`, so any non-empty string approved. The bundled terminal UI always sends JSON booleans, so only a custom client on the internal run channel could send one. Only JSON `true` approves now, in `handle_command()` and in `decide()`, as in `WebhookApprovalHandler`. Thanks to Vancir for the report.
+
 ## v1.12.1 — 2026-12-06
 
 Security fixes for `OpenAPIProvider`: a spec can no longer send a generated tool's request to an internal host.
