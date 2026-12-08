@@ -106,3 +106,73 @@ async def test_with_a_public_tool_a_verified_client_gets_everything() -> None:
             assert await _call(client, "health") == "TOOL-PUBLIC"
             read = await asyncio.wait_for(client.read_resource("data://secret"), TIMEOUT)
             assert "RESOURCE-SECRET" in str(read)
+
+
+def _call_body(name: str, request_id: int = 2) -> dict[str, Any]:
+    return {
+        "jsonrpc": "2.0",
+        "id": request_id,
+        "method": "tools/call",
+        "params": {"name": name, "arguments": {}},
+    }
+
+
+@pytest.mark.asyncio
+async def test_with_a_public_tool_a_session_still_belongs_to_the_credential_that_opened_it() -> (
+    None
+):
+    """A leaked session id is useless without the credential behind it."""
+    server = MCPServer("hr", auth=APIKeyAuth(keys={KEY: "agent", "other-key": "other"}))
+
+    @server.tool(public=True)
+    async def health() -> str:
+        """Open to everyone."""
+        return "TOOL-PUBLIC"
+
+    @server.tool()
+    async def secret() -> str:
+        """Protected by default."""
+        return "TOOL-SECRET"
+
+    async with serve_mcp(server, graceful_timeout=2) as port:
+        url = f"http://127.0.0.1:{port}/mcp"
+        async with httpx.AsyncClient(timeout=TIMEOUT) as http:
+            good = {**MCP_HEADERS, "x-api-key": KEY}
+            opened = await http.post(url, json=INIT, headers=good)
+            assert opened.status_code == 200
+            session = {"mcp-session-id": opened.headers["mcp-session-id"]}
+            await http.post(
+                url,
+                json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+                headers={**good, **session},
+            )
+            own = await http.post(url, json=_call_body("secret"), headers={**good, **session})
+            assert own.status_code == 200 and "TOOL-SECRET" in own.text
+            for thief in ({}, {"x-api-key": "nope"}, {"x-api-key": "other-key"}):
+                for tool in ("secret", "health"):
+                    stolen = await http.post(
+                        url, json=_call_body(tool), headers={**MCP_HEADERS, **thief, **session}
+                    )
+                    assert stolen.status_code == 404, (thief, tool, stolen.status_code)
+                    assert "TOOL-" not in stolen.text
+                gone = await http.delete(url, headers={**MCP_HEADERS, **thief, **session})
+                assert gone.status_code == 404
+            # The owner's session is untouched.
+            again = await http.post(url, json=_call_body("secret", 3), headers={**good, **session})
+            assert again.status_code == 200 and "TOOL-SECRET" in again.text
+
+
+@pytest.mark.asyncio
+async def test_a_public_tool_registered_on_a_running_server_is_reachable_at_once() -> None:
+    server = _server(with_public=False)
+    async with serve_mcp(server, graceful_timeout=2) as port:
+        url = f"http://127.0.0.1:{port}/mcp"
+        async with httpx.AsyncClient(timeout=TIMEOUT) as http:
+            assert (await http.post(url, json=INIT, headers=MCP_HEADERS)).status_code == 401
+
+            @server.tool(public=True)
+            async def late() -> str:
+                """Added while serving."""
+                return "TOOL-LATE"
+
+            assert (await http.post(url, json=INIT, headers=MCP_HEADERS)).status_code == 200

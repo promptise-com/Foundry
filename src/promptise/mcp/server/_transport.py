@@ -323,9 +323,16 @@ class AuthGateVerifier:
         self,
         verify: Callable[[str], bool | Awaitable[bool]],
         api_key_header: str = "x-api-key",
+        *,
+        required: Callable[[], bool] | None = None,
     ) -> None:
         self._verify = verify
         self.api_key_header = api_key_header.lower()
+        #: Asked on every request: ``True`` refuses a request without a valid
+        #: credential with ``401``; ``False`` lets it through unbound (the
+        #: server has a public definition), and each call is authenticated
+        #: in the middleware chain instead.
+        self.required = required
 
     def __call__(self, token: str) -> bool | Awaitable[bool]:
         return self._verify(token)
@@ -389,6 +396,7 @@ class _AuthGateASGI:
         self._verify_api_key = api_key_verify_fn
         header = api_key_header or getattr(verify_fn, "api_key_header", None) or "x-api-key"
         self._api_key_header = header.lower()
+        self._required = getattr(verify_fn, "required", None)
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         # Let lifespan events through unconditionally
@@ -404,6 +412,10 @@ class _AuthGateASGI:
                 return
 
             headers = dict(scope.get("headers", []))
+            # A server with a public definition accepts every request and
+            # authenticates each call in the chain.  A valid credential still
+            # binds the session it opens, so nobody else can ride it.
+            optional = self._required is not None and not self._required()
 
             # Try Bearer token first (Authorization: Bearer <token>)
             auth_value = headers.get(b"authorization", b"").decode("latin-1")
@@ -411,6 +423,9 @@ class _AuthGateASGI:
                 token = auth_value[7:]
                 if await _verified(self._verify, token):
                     scope["user"] = session_principal("bearer", token)
+                    await self.app(scope, receive, send)
+                    return
+                if optional:
                     await self.app(scope, receive, send)
                     return
                 await _send_json(
@@ -432,6 +447,9 @@ class _AuthGateASGI:
                     scope["user"] = session_principal("api-key", api_key)
                     await self.app(scope, receive, send)
                     return
+                if optional:
+                    await self.app(scope, receive, send)
+                    return
                 await _send_json(
                     send,
                     401,
@@ -443,6 +461,9 @@ class _AuthGateASGI:
                 return
 
             # No credentials at all
+            if optional:
+                await self.app(scope, receive, send)
+                return
             await _send_json(
                 send,
                 401,

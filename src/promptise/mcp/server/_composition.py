@@ -81,6 +81,20 @@ def mount(
         ]
         return [*carried, *own]
 
+    parent_providers = [m._provider for m in parent._middlewares if isinstance(m, AuthMiddleware)]
+    child_providers = [m._provider for m in child._middlewares if isinstance(m, AuthMiddleware)]
+    if parent_providers and any(
+        all(p is not own for own in parent_providers) for p in child_providers
+    ):
+        logger.warning(
+            "Mounting '%s' into '%s': both servers have their own auth provider, and both "
+            "run on every call to the mounted definitions, reading the same request. A "
+            "caller needs a credential that both accept. To let one provider decide, give "
+            "both servers the same provider object, or mount a server that has none.",
+            child.name,
+            parent.name,
+        )
+
     # Mount tools
     for tdef in child._tool_registry.list_all():
         name = f"{prefix}_{tdef.name}" if prefix else tdef.name

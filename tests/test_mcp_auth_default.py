@@ -813,8 +813,11 @@ def test_the_http_gate_is_on_while_nothing_is_public() -> None:
     async def health() -> str:
         return "ok"
 
+    # The gate stays installed: it stops refusing, and still binds a session
+    # to the credential that opened it.
     assert server._gate_all_requests() is False
-    assert server._transport_auth_gate() is None
+    gate = server._transport_auth_gate()
+    assert gate is not None and gate.required() is False
 
 
 def test_a_server_without_auth_has_no_gate() -> None:
@@ -1191,3 +1194,66 @@ def test_before_auth_refuses_the_approval_gate() -> None:
     with pytest.raises(ValueError, match="before authentication"):
         server.add_middleware(gate, before_auth=True)
     server.add_middleware(gate)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("headers", [None, WRONG], ids=["none", "wrong"])
+async def test_an_unverified_caller_cannot_tell_a_missing_name_from_a_protected_one(
+    headers: Any,
+) -> None:
+    server = _server()
+
+    @server.tool()
+    async def secret() -> str:
+        """x"""
+        return "S"
+
+    @server.tool(public=True)
+    async def ping() -> str:
+        """x"""
+        return "pong"
+
+    @server.resource("data://a")
+    async def a() -> str:
+        return "A"
+
+    @server.prompt()
+    async def p() -> str:
+        """x"""
+        return "P"
+
+    client = TestClient(server)
+    known = str(await client.call_tool("secret", {}, headers=headers))
+    unknown = str(await client.call_tool("no_such_tool", {}, headers=headers))
+    assert "AUTHENTICATION_ERROR" in known and "AUTHENTICATION_ERROR" in unknown
+    assert "NOT_FOUND" not in unknown
+    for call, name in (
+        (client.read_resource, "data://a"),
+        (client.read_resource, "data://missing"),
+        (client.get_prompt, "p"),
+        (client.get_prompt, "missing"),
+    ):
+        with pytest.raises(AuthenticationError):
+            await call(name, headers=headers)
+    # A verified caller still gets the plain answer.
+    assert "TOOL_NOT_FOUND" in str(await client.call_tool("no_such_tool", {}, headers=CLERK))
+
+
+def test_an_auth_middleware_of_an_auth_server_is_not_shared_with_another_server() -> None:
+    from promptise.mcp.server import AuthMiddleware
+
+    shared = AuthMiddleware(_keys())
+    MCPServer("a", auth=shared)
+    with pytest.raises(ValueError, match="separate AuthMiddleware"):
+        MCPServer("b").add_middleware(shared)
+
+
+def test_mounting_a_server_with_another_provider_warns(caplog: pytest.LogCaptureFixture) -> None:
+    from promptise.mcp.server import mount
+
+    parent, child, sibling = _server(), MCPServer("child", auth=_keys()), MCPServer("plain")
+    with caplog.at_level(logging.WARNING, logger="promptise.server"):
+        mount(parent, sibling, prefix="s")
+        assert "own auth provider" not in caplog.text
+        mount(parent, child, prefix="c")
+    assert "own auth provider" in caplog.text

@@ -769,6 +769,22 @@ class MCPServer:
         self._auth_provider = middleware._provider
         self._auth_default = True
 
+    async def _verify_before_not_found(self, name: str, meta: Any) -> None:
+        """Authenticate the caller before an unknown name is reported.
+
+        On a server created with ``auth=``, a caller that has not been
+        verified gets the same ``AUTHENTICATION_ERROR`` for a name that
+        does not exist as for a protected one, so it cannot probe which
+        tools, resources or prompts the server has.
+
+        Raises:
+            AuthenticationError: The caller presented no valid credential.
+        """
+        if not self._auth_default or self._auth_middleware is None:
+            return
+        ctx = RequestContext(server_name=self.name, tool_name=name, meta=dict(meta or {}))
+        await self._auth_middleware.authenticate(ctx)
+
     def _server_auth(self, auth: bool, public: bool, kind: str) -> bool:
         """The ``auth`` flag a definition registered on this server gets."""
         if public:
@@ -817,6 +833,12 @@ class MCPServer:
                     "Authentication is configured twice: this server was created with "
                     "MCPServer(auth=...), which already installs an AuthMiddleware. "
                     "Pass a configured AuthMiddleware as auth= to customise it."
+                )
+            if getattr(middleware, "_protect_all", False):
+                raise ValueError(
+                    "This AuthMiddleware belongs to a server created with MCPServer(auth=...), "
+                    "where it protects every definition. Create a separate AuthMiddleware "
+                    "for this server."
                 )
             self._auth_provider = middleware._provider
         self._middlewares.append(middleware)
@@ -1375,23 +1397,32 @@ class MCPServer:
         )
 
     def _transport_auth_gate(self) -> Callable[[str], Any] | None:
-        """Verifier for the HTTP auth gate, when the gate is on.
+        """Verifier for the HTTP auth gate.
+
+        Installed with ``require_auth`` and on every server created with
+        ``auth=``.  While nothing is public it refuses a request without a
+        valid credential; with a public definition it lets every request
+        through and only binds sessions to the credential that opened them.
 
         Prefers the provider's async ``averify_token`` (it can consult an
         async key store or revocation hook), else its ``verify_token``.
         """
-        if self._gate_all_requests() and self._auth_provider:
+        if (self._gate_all_requests() or self._auth_default) and self._auth_provider:
             verify = getattr(self._auth_provider, "averify_token", None) or getattr(
                 self._auth_provider, "verify_token", None
             )
             if callable(verify):
+                # The gate reads an API key from APIKeyAuth(header=...).
                 from ._transport import AuthGateVerifier
 
-                # The gate reads an API key from APIKeyAuth(header=...).
                 header = getattr(self._auth_provider, "header", None)
+                key_header = header if isinstance(header, str) and header else "x-api-key"
                 return AuthGateVerifier(
                     cast("Callable[[str], Any]", verify),
-                    api_key_header=header if isinstance(header, str) and header else "x-api-key",
+                    api_key_header=key_header,
+                    # Asked per request, so a public definition registered on a
+                    # running server is reachable at once.
+                    required=self._gate_all_requests,
                 )
         return None
 
@@ -1774,6 +1805,16 @@ class MCPServer:
             note_session(ll)
             tdef = resolve_tool(name)
             if tdef is None:
+                from ._context import bind_transport_request as _bind
+
+                try:
+                    _unknown_request = getattr(_sdk.request_context(ll), "request", None)
+                except LookupError:
+                    _unknown_request = None
+                try:
+                    await self._verify_before_not_found(name, _bind(_unknown_request)[0])
+                except MCPError as exc:
+                    raise _ToolErrorResult(exc.to_text()) from None
                 raise _ToolErrorResult(
                     json.dumps(
                         {

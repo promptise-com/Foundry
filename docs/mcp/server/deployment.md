@@ -91,7 +91,7 @@ Exposes `/sse` for the event stream and `/messages/` for client-to-server messag
 
 Both network transports keep an MCP *session* open across many HTTP requests. Everything the framework derives from HTTP headers (`ctx.meta`, the credential `AuthMiddleware` verifies, `ctx.client` (client id, tenant, roles, IP address), and `ctx.request_id` from `X-Request-ID`) is read from the HTTP request that carries **that** `tools/call`, never from the request that opened the session. A caller that sends a different credential on a later call is that credential's principal for that call; a call without one is unauthenticated, even inside a session that was opened with a valid token.
 
-With the transport auth gate on (`MCPServer(auth=...)` with nothing `public=True`, or `require_auth=True`), the session is additionally bound to the credential that created it: a request that presents a *different* valid credential for a known `mcp-session-id` is answered `404 Session not found`, exactly as if the session did not exist. A client that rotates its token therefore opens a new session (re-initialises): it cannot ride the old one, and neither can anyone who picked the session id out of a proxy log.
+On a server created with `MCPServer(auth=...)` or `require_auth=True`, the session is additionally bound to the credential that created it: a request that presents a *different* valid credential for a known `mcp-session-id` is answered `404 Session not found`, exactly as if the session did not exist. A client that rotates its token therefore opens a new session (re-initialises): it cannot ride the old one, and neither can anyone who picked the session id out of a proxy log.
 
 ---
 
@@ -274,7 +274,7 @@ A request without a credential receives a `401` JSON response:
 
 A request with a credential that fails verification receives a `401` with `"error": "Invalid authentication token"`.
 
-A `public=True` tool, resource or prompt has to be reachable without a credential. A server that has one accepts the connection and authenticates each call instead. Add `require_auth=True` to refuse public definitions at registration, so the gate always applies.
+A `public=True` tool, resource or prompt has to be reachable without a credential. A server that has one accepts the connection and authenticates each call instead; a session opened with a valid credential is still bound to it. This is decided per request, so it also holds for a public definition registered while the server runs. Add `require_auth=True` to refuse public definitions at registration, so the gate always applies.
 
 The gate also binds each MCP session to the credential that opened it. A request that presents a different valid credential for an existing `mcp-session-id` is answered `404 Session not found`; a client whose token changes opens a new session. Inside a session, the credential on each request is still what `AuthMiddleware` verifies and what `ctx.client` describes: see [Identity is per request, not per session](#identity-is-per-request-not-per-session).
 

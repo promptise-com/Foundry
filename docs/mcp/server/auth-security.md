@@ -64,10 +64,10 @@ Over HTTP, a server with no public definitions refuses a request without a valid
 ### What to know about public definitions
 
 - **A public tool does not identify the caller.** Authentication is skipped for it, even when a valid credential is sent: `ctx.client_id` is `None`. Rate limits and caches treat all its callers as one. Leave a tool protected when it needs to know who is calling.
-- **One public definition turns the HTTP `401` off.** The connection has to be accepted so the public definition can be reached. Every other call is still refused one by one, but [sessions are no longer bound to a credential](deployment.md#transport-level-auth-gate), and an unverified caller can tell an existing protected name (`AUTHENTICATION_ERROR`) from an unknown one (`TOOL_NOT_FOUND`). Use `require_auth=True` when nothing may be public.
-- **Register public definitions before the server starts.** Whether the `401` gate runs is decided at startup. A public tool added to a running server that had none stays behind the gate until the next start.
+- **One public definition turns the HTTP `401` off.** The connection has to be accepted so the public definition can be reached. Every other call is still refused one by one. A session opened with a valid credential stays bound to it: a request for that session with another credential, or with none, gets `404`. A caller that has not been verified gets `AUTHENTICATION_ERROR` for an unknown name as well as for a protected one, so it cannot probe what the server has. Use `require_auth=True` when nothing may be public.
+- **Public definitions can be added to a running server.** Whether a request without a credential is refused is decided per request.
 - **stdio has no credential channel.** On a server run over stdio, every definition that is not public is refused. Serve an `auth=` server over HTTP.
-- **A mounted server brings its own rules.** When a child server with its own provider is mounted, both the parent's and the child's authentication run on its tools, and both read the same header. Give parent and child the same provider object, or mount a child without `auth=` and let the parent protect it.
+- **A mounted server brings its own rules.** When a child server with its own provider is mounted, both the parent's and the child's authentication run on its tools, and both read the same request. A caller needs a credential both accept, and `mount()` logs a warning. To let one provider decide, give parent and child the same provider object, or mount a child without `auth=` and let the parent protect it.
 
 ### Rules add up
 
@@ -475,7 +475,7 @@ On the HTTP and SSE transports an MCP session spans many HTTP requests. The cred
 
 - A call that presents a different valid credential than the one that opened the session runs as *that* credential's principal, with its own tenant and roles.
 - A call with no credential is unauthenticated, even inside a session opened with a valid one: every tool that is not `public=True` answers `AuthenticationError`.
-- When the transport gate is active (`auth=` with no public definition, or `require_auth=True`), it goes one step further and binds the session to the credential that created it: a different credential on a known `mcp-session-id` is answered `404 Session not found`. See [Transport-level auth gate](deployment.md#transport-level-auth-gate).
+- On a server with `auth=` or `require_auth=True`, the transport goes one step further and binds the session to the credential that created it: a different credential on a known `mcp-session-id` is answered `404 Session not found`. See [Transport-level auth gate](deployment.md#transport-level-auth-gate).
 
 `TestClient` behaves the same way: headers passed to one `call_tool` apply to that call only.
 

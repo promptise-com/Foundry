@@ -200,6 +200,15 @@ class TestClient:
                 )
 
         if tdef is None:
+            from ._context import get_request_headers as _headers
+            from ._errors import MCPError as _MCPError
+
+            verify = getattr(self._server, "_verify_before_not_found", None)
+            if verify is not None:
+                try:
+                    await verify(name, {**dict(_headers()), **dict(self._meta), **(headers or {})})
+                except _MCPError as exc:
+                    return [TextContent(type="text", text=exc.to_text())]
             return [
                 TextContent(
                     type="text",
