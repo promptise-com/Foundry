@@ -5,6 +5,7 @@
 ### Fixed
 
 - **`promptise run` read an approval answer of `"approved": "false"` as an approval** -- `ApprovalBridge` coerced the value with `bool()`, so any non-empty string approved. The bundled terminal UI always sends JSON booleans, so only a custom client on the internal run channel could send one. Only JSON `true` approves now, in `handle_command()` and in `decide()`, as in `WebhookApprovalHandler`. Thanks to Vancir for the report.
+- **`MCPRouter(auth=False)` opened tools registered with `auth=True`** -- the router's flag replaced the tool's own, so such a tool, resource or prompt answered a caller with no credentials, and a router's `auth=True` did not reach the tools of a nested router. A router's `auth` now only adds: `auth=True` covers the router and its sub-routers, and `auth=False` never removes a definition's `auth=True`.
 
 ## 1.12.1 — 2026-12-06
 

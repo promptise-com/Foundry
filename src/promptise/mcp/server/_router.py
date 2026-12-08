@@ -47,8 +47,10 @@ class MCPRouter:
     Args:
         prefix: Prepended to all tool names (e.g. ``"db"`` → ``"db_search"``).
         tags: Default tags merged with per-tool tags.
-        auth: If set, overrides the per-tool / per-resource / per-prompt
-            auth flag.
+        auth: ``True`` requires authentication for every tool, resource and
+            prompt in the router and its sub-routers.  A router can only add
+            authentication: ``auth=False`` never opens a definition that was
+            registered with ``auth=True``.
         middleware: Router-level middleware (runs after server middleware)
             for the router's tools, resources and prompts.
         guards: Router-level guards applied to all tools, resources and
@@ -336,6 +338,7 @@ def _merge_router(
     extra_tags: list[str] | None = None,
     parent_middleware: list[Any] | None = None,
     parent_guards: list[Any] | None = None,
+    parent_auth: bool = False,
 ) -> None:
     """Recursively merge router registrations into a server.
 
@@ -346,16 +349,21 @@ def _merge_router(
         extra_tags: Additional tags from parent routers.
         parent_middleware: Middleware accumulated from parent routers.
         parent_guards: Guards accumulated from parent routers.
+        parent_auth: Whether an enclosing router requires authentication.
     """
     combined_tags = (extra_tags or []) + router.config.tags
     combined_middleware = (parent_middleware or []) + router.config.middleware
     combined_guards = (parent_guards or []) + router.config.guards
+    # Authentication only adds up from the server down: a router's ``auth``
+    # applies to its sub-routers, and ``auth=False`` cannot remove a
+    # definition's own ``auth=True``.
+    combined_auth = parent_auth or router.config.auth is True
 
     # Merge tools
     for tdef in router._tool_registry.list_all():
         prefixed_name = f"{resolved_prefix}_{tdef.name}" if resolved_prefix else tdef.name
         merged_tags = combined_tags + list(tdef.tags)
-        merged_auth = router.config.auth if router.config.auth is not None else tdef.auth
+        merged_auth = tdef.auth or combined_auth
         # Force auth when server requires it
         if hasattr(server, "_require_auth") and server._require_auth:
             merged_auth = True
@@ -400,7 +408,7 @@ def _merge_router(
     # Resources and prompts get the router's auth, guards, middleware and
     # tags exactly like tools.  URIs and prompt names are not prefixed.
     def _scoped(definition: Any) -> Any:
-        merged_auth = router.config.auth if router.config.auth is not None else definition.auth
+        merged_auth = definition.auth or combined_auth
         if getattr(server, "_require_auth", False):
             merged_auth = True
         merged_guards = combined_guards + list(definition.guards)
@@ -432,4 +440,5 @@ def _merge_router(
             extra_tags=combined_tags + sub_config.tags,
             parent_middleware=combined_middleware,
             parent_guards=combined_guards,
+            parent_auth=combined_auth,
         )
