@@ -102,6 +102,24 @@ def _require_guard(candidate: object) -> None:
         )
 
 
+def as_guard_list(guards: Any) -> list[Any]:
+    """``guards=`` as a list: ``None``, one guard or several."""
+    if guards is None:
+        return []
+    if isinstance(guards, (list, tuple)):
+        return list(guards)
+    return [guards]  # guards=HasRole("admin") means the same as guard=
+
+
+def passed(result: object) -> bool:
+    """Whether a guard's answer allows the call: only ``True`` does.
+
+    A guard that forgets to return, returns an un-awaited coroutine or any
+    other value denies.
+    """
+    return result is True
+
+
 def _denial_of(guard: object, ctx: RequestContext) -> str:
     describe = getattr(guard, "describe_denial", None)
     if callable(describe):
@@ -126,14 +144,20 @@ class AllOf(GuardBase):
 
     async def _first_denial(self, ctx: RequestContext) -> object | None:
         for guard in self.guards:
-            if not await guard.check(ctx):
+            if not passed(await guard.check(ctx)):
                 return guard
         return None
 
     async def check(self, ctx: RequestContext) -> bool:
-        return await self._first_denial(ctx) is None
+        denied = await self._first_denial(ctx)
+        # Remember which guard refused, so the message names that one only.
+        ctx.state.setdefault("_guard_denials", {})[id(self)] = denied
+        return denied is None
 
     def describe_denial(self, ctx: RequestContext) -> str:
+        denied = ctx.state.get("_guard_denials", {}).get(id(self))
+        if denied is not None:
+            return _denial_of(denied, ctx)
         return "; ".join(_denial_of(g, ctx) for g in self.guards)
 
     def __repr__(self) -> str:
@@ -157,7 +181,7 @@ class AnyOf(GuardBase):
 
     async def check(self, ctx: RequestContext) -> bool:
         for guard in self.guards:
-            if await guard.check(ctx):
+            if passed(await guard.check(ctx)):
                 return True
         return False
 
@@ -480,7 +504,12 @@ def resolve_access(
     """
     if isinstance(roles, str):
         raise TypeError(f"{what}: roles= takes a list of role names, got the string {roles!r}")
-    all_guards = list(guards or [])
+    if not isinstance(auth, bool):
+        raise TypeError(
+            f"{what}: auth= takes True or False, got {type(auth).__name__}. The auth "
+            "provider belongs on the server: MCPServer(auth=provider)."
+        )
+    all_guards = as_guard_list(guards)
     if guard is not None:
         all_guards.append(guard)
     for candidate in all_guards:

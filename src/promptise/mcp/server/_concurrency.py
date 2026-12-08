@@ -146,10 +146,15 @@ def insert_per_tool_limiter(middlewares: list[Any], limiter: PerToolConcurrencyL
     """
     if any(isinstance(m, PerToolConcurrencyLimiter) for m in middlewares):
         return
+    from ._auth import AuthMiddleware
     from ._circuit_breaker import CircuitBreakerMiddleware
 
     index = next(
         (i for i, m in enumerate(middlewares) if isinstance(m, CircuitBreakerMiddleware)),
         len(middlewares),
     )
+    # Never ahead of authentication: an unverified caller must not hold a slot.
+    auth_at = [i for i, m in enumerate(middlewares) if isinstance(m, AuthMiddleware)]
+    if auth_at:
+        index = max(index, auth_at[-1] + 1)
     middlewares.insert(index, limiter)

@@ -78,6 +78,12 @@ class MCPRouter:
     ) -> None:
         from ._guards import HasRole, resolve_access
 
+        if auth is not None and not isinstance(auth, bool):
+            raise TypeError(
+                "MCPRouter(auth=...) takes True or False, got "
+                f"{type(auth).__name__}. The auth provider belongs on the server: "
+                "MCPServer(auth=provider)."
+            )
         _, router_guards = resolve_access(
             what="router",
             public=False,
@@ -138,7 +144,9 @@ class MCPRouter:
         prefix when it is included: ``billing_charge_v1_0`` and
         ``billing_charge``.
         """
-        all_guards = list(guards or [])
+        from ._guards import as_guard_list
+
+        all_guards = as_guard_list(guards)
         if roles:
             from ._guards import HasRole
 
@@ -395,7 +403,7 @@ def _merge_router(
     # Authentication only adds up from the server down: a router's ``auth``
     # applies to its sub-routers, and ``auth=False`` cannot remove a
     # definition's own ``auth=True``.
-    combined_auth = parent_auth or router.config.auth is True
+    combined_auth = parent_auth or bool(router.config.auth)
     router_needs_caller = combined_auth or needs_identity(combined_guards)
 
     def _refuse_public(definition: Any) -> None:

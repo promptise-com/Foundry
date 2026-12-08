@@ -425,7 +425,7 @@ class JWTAuth(_RevocableJWT):
             if cached_payload is not None:
                 await self._deny.check(cached_payload)
                 ctx.state["_jwt_payload"] = cached_payload
-                return cached_payload.get("sub", cached_payload.get("client_id", "unknown"))
+                return _subject(cached_payload)
 
         payload = self._verify_token(token)
         await self._deny.check(payload)
@@ -436,7 +436,7 @@ class JWTAuth(_RevocableJWT):
 
         # Store full payload for downstream use (e.g. role extraction)
         ctx.state["_jwt_payload"] = payload
-        return payload.get("sub", payload.get("client_id", "unknown"))
+        return _subject(payload)
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         """Verify and decode a HS256 JWT token."""
@@ -652,7 +652,7 @@ class AsymmetricJWTAuth(_RevocableJWT):
             if cached_payload is not None:
                 await self._deny.check(cached_payload)
                 ctx.state["_jwt_payload"] = cached_payload
-                return cached_payload.get("sub", cached_payload.get("client_id", "unknown"))
+                return _subject(cached_payload)
 
         payload = self._verify_token(token)
         await self._deny.check(payload)
@@ -661,7 +661,7 @@ class AsymmetricJWTAuth(_RevocableJWT):
             self._cache.put(token, payload)
 
         ctx.state["_jwt_payload"] = payload
-        return payload.get("sub", payload.get("client_id", "unknown"))
+        return _subject(payload)
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         """Verify and decode a JWT using PyJWT."""
@@ -1029,7 +1029,7 @@ class JwksAuth(_RevocableJWT):
         payload = self._verify_token(token)
         await self._deny.check(payload)
         ctx.state["_jwt_payload"] = payload
-        return payload.get("sub", payload.get("client_id", "unknown"))
+        return _subject(payload)
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         """Verify a JWT against the JWKS and return its claims."""
@@ -1112,6 +1112,25 @@ APIKeySource = Callable[
 APIKeyLookup = Callable[[str], Union[APIKeyConfig, None, Awaitable[Union[APIKeyConfig, None]]]]
 
 
+def _subject(payload: Mapping[str, Any]) -> str:
+    """The caller a verified token names.
+
+    Its ``sub``, else ``client_id``, ``azp`` or ``appid``.  A token with
+    none of them gets an id derived from its own claims (without the
+    per-token ones), never one shared id: callers that share an id share
+    caches, rate limits and queued jobs.
+    """
+    for claim in ("sub", "client_id", "azp", "appid"):
+        value = payload.get(claim)
+        if isinstance(value, str) and value.strip():
+            return value
+        if isinstance(value, int) and not isinstance(value, bool):
+            return str(value)
+    stable = {k: v for k, v in payload.items() if k not in ("iat", "exp", "nbf", "jti")}
+    digest = hashlib.sha256(json.dumps(stable, sort_keys=True, default=str).encode("utf-8"))
+    return "claims-" + digest.hexdigest()[:16]
+
+
 def _normalise_key_config(value: Any) -> dict[str, Any] | None:
     """An API key's config in the rich form, or ``None`` when it is not one."""
     if isinstance(value, str):
@@ -1119,7 +1138,8 @@ def _normalise_key_config(value: Any) -> dict[str, Any] | None:
     if isinstance(value, Mapping):
         tenant = value.get("tenant_id")
         return {
-            "client_id": value.get("client_id", "unknown"),
+            # None: the key's own fingerprint is used (see APIKeyAuth.authenticate)
+            "client_id": value.get("client_id") or None,
             "roles": list(value.get("roles", [])),
             "tenant_id": tenant if isinstance(tenant, str) and tenant.strip() else None,
         }
@@ -1359,6 +1379,9 @@ class APIKeyAuth:
         # ClientContext.tenant_id (there is no JWT claim to read from)
         if entry.get("tenant_id"):
             ctx.state["_api_key_tenant"] = entry["tenant_id"]
+        if entry["client_id"] is None:
+            # A key with no client_id is its own caller, never a shared one.
+            return "key-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
         return str(entry["client_id"])
 
     def verify_token(self, key: str) -> bool:
@@ -1492,6 +1515,34 @@ def _build_client_context_from_api_key(
 # =====================================================================
 
 
+def chain_with_router_auth(
+    middlewares: Sequence[Any], router_middleware: Sequence[Any]
+) -> list[Any]:
+    """The middleware chain of one definition: the server's, then its router's.
+
+    An ``AuthMiddleware`` that came with the definition (a mounted server's,
+    or a router's own) is moved up: directly behind the server's own
+    authentication, or else in front of the first cache.  A cache in the
+    server's chain can then never answer before that authentication ran.
+    """
+    from ._cache import CacheMiddleware
+
+    carried = [m for m in router_middleware if isinstance(m, AuthMiddleware)]
+    if not carried:
+        return [*middlewares, *router_middleware]
+    rest = [m for m in router_middleware if not isinstance(m, AuthMiddleware)]
+    chain = list(middlewares)
+    auth_at = [i for i, m in enumerate(chain) if isinstance(m, AuthMiddleware)]
+    cache_at = [i for i, m in enumerate(chain) if isinstance(m, CacheMiddleware)]
+    if auth_at:
+        index = auth_at[-1] + 1
+    elif cache_at:
+        index = cache_at[0]
+    else:
+        index = len(chain)
+    return [*chain[:index], *carried, *chain[index:], *rest]
+
+
 class AuthMiddleware:
     """Middleware that authenticates callers.
 
@@ -1539,9 +1590,13 @@ class AuthMiddleware:
         self._provider = provider
         self._on_authenticate = on_authenticate
         self._tenant_claim = tenant_claim
-        # Set by MCPServer(auth=...): authenticate every request except one
-        # for a definition registered with public=True.
-        self._protect_all = False
+
+    #: Set by ``MCPServer(auth=...)``: authenticate every request except one
+    #: for a definition registered with ``public=True``.  A class attribute,
+    #: so a subclass with its own ``__init__`` still has it.
+    _protect_all: bool = False
+    #: The server this middleware was installed on (one server only).
+    _installed_on: Any = None
 
     async def __call__(self, ctx: RequestContext, call_next: Callable[..., Any]) -> Any:
         tool_def = ctx.state.get("tool_def")
@@ -1566,6 +1621,11 @@ class AuthMiddleware:
                 provider returned no client id (``None``, a bool, ``""`` or
                 any other empty value such as ``0`` or ``[]``).
         """
+        # This provider alone decides who the caller is.  Drop what another
+        # provider on the same request left behind (a mounted server's
+        # parent), so its roles, claims and tenant never mix into this one.
+        for key in ("roles", "_jwt_payload", "jwt_payload", "_api_key_tenant"):
+            ctx.state.pop(key, None)
         client_id = await self._provider.authenticate(ctx)
         if (
             client_id is None

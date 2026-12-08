@@ -14,6 +14,8 @@ import ipaddress
 import json as _json
 import logging
 import secrets
+import time
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -281,6 +283,13 @@ class CORSConfig:
 # test guesses of a low-entropy API key offline.
 _PRINCIPAL_KEY = secrets.token_bytes(32)
 
+#: How many sessions callers without a valid credential may open within
+#: :data:`ANONYMOUS_SESSION_WINDOW` seconds on a server that has a public
+#: definition.  The MCP SDK keeps at most 10,000 sessions and drops an idle
+#: one after 30 minutes, so this leaves room for clients with credentials.
+ANONYMOUS_SESSION_LIMIT = 2000
+ANONYMOUS_SESSION_WINDOW = 1800.0
+
 
 def session_principal(scheme: str, credential: str) -> Any:
     """The transport-level principal a verified *credential* represents.
@@ -397,6 +406,11 @@ class _AuthGateASGI:
         header = api_key_header or getattr(verify_fn, "api_key_header", None) or "x-api-key"
         self._api_key_header = header.lower()
         self._required = getattr(verify_fn, "required", None)
+        # Sessions opened without a valid credential (possible only while the
+        # server has a public definition) are counted over a sliding window, so
+        # anonymous callers cannot use up the session table and lock out
+        # clients that do present a credential.
+        self._anonymous_opened: deque[float] = deque()
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         # Let lifespan events through unconditionally
@@ -419,14 +433,21 @@ class _AuthGateASGI:
 
             # Try Bearer token first (Authorization: Bearer <token>)
             auth_value = headers.get(b"authorization", b"").decode("latin-1")
-            if auth_value and auth_value.startswith("Bearer "):
-                token = auth_value[7:]
+            # The JWT providers also accept a bare token in Authorization, so
+            # the gate reads it the same way (unless that header is the API
+            # key header, handled below).
+            bare = bool(auth_value) and " " not in auth_value.strip()
+            if auth_value and (
+                auth_value.startswith("Bearer ")
+                or (bare and self._api_key_header != "authorization")
+            ):
+                token = auth_value[7:] if auth_value.startswith("Bearer ") else auth_value.strip()
                 if await _verified(self._verify, token):
                     scope["user"] = session_principal("bearer", token)
                     await self.app(scope, receive, send)
                     return
                 if optional:
-                    await self.app(scope, receive, send)
+                    await self._anonymous(scope, receive, send, headers)
                     return
                 await _send_json(
                     send,
@@ -448,7 +469,7 @@ class _AuthGateASGI:
                     await self.app(scope, receive, send)
                     return
                 if optional:
-                    await self.app(scope, receive, send)
+                    await self._anonymous(scope, receive, send, headers)
                     return
                 await _send_json(
                     send,
@@ -462,7 +483,7 @@ class _AuthGateASGI:
 
             # No credentials at all
             if optional:
-                await self.app(scope, receive, send)
+                await self._anonymous(scope, receive, send, headers)
                 return
             await _send_json(
                 send,
@@ -477,6 +498,43 @@ class _AuthGateASGI:
             return
 
         await self.app(scope, receive, send)
+
+    async def _anonymous(
+        self, scope: Any, receive: Any, send: Any, headers: dict[Any, Any]
+    ) -> None:
+        """Forward a request that carries no valid credential.
+
+        A request that would open a new session is refused with ``503``
+        once :data:`ANONYMOUS_SESSION_LIMIT` anonymous sessions were opened
+        within :data:`ANONYMOUS_SESSION_WINDOW` seconds.
+        """
+        opens_session = scope["type"] == "http" and b"mcp-session-id" not in headers
+        if not opens_session:
+            await self.app(scope, receive, send)
+            return
+        now = time.monotonic()
+        opened = self._anonymous_opened
+        while opened and now - opened[0] > ANONYMOUS_SESSION_WINDOW:
+            opened.popleft()
+        if len(opened) >= ANONYMOUS_SESSION_LIMIT:
+            await _send_json(
+                send,
+                503,
+                {
+                    "error": "Too many unauthenticated sessions",
+                    "message": "Send a credential, or retry later.",
+                },
+            )
+            return
+
+        async def counting_send(message: Any) -> None:
+            if message.get("type") == "http.response.start" and any(
+                name.lower() == b"mcp-session-id" for name, _ in message.get("headers", [])
+            ):
+                opened.append(time.monotonic())
+            await send(message)
+
+        await self.app(scope, receive, counting_send)
 
 
 async def _send_json(send: Any, status: int, body: dict[str, Any]) -> None:

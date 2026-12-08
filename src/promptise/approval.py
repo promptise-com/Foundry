@@ -1434,7 +1434,7 @@ class _ApprovalToolWrapper(WrappingTool):
                 request_id,
                 policy.on_timeout,
             )
-            if not decision.approved:
+            if decision.approved is not True:
                 # A reviewer was asked and didn't answer: counts like a denial.
                 self._state.denials.record(deny_key)
         except Exception as exc:
@@ -1454,7 +1454,7 @@ class _ApprovalToolWrapper(WrappingTool):
             # rule's denial doesn't use up the reviewer's patience, and its
             # approval doesn't reset what the reviewer denied.
             if decision.decided_by == "reviewer":
-                if decision.approved:
+                if decision.approved is True:
                     self._state.denials.clear(deny_key)
                 else:
                     self._state.denials.record(deny_key)

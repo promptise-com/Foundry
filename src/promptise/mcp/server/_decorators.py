@@ -429,7 +429,9 @@ def _infer_mime_type(func: Callable[..., Any]) -> str:
 
 def _guards_for(guards: list[Any] | None, roles: list[str] | None) -> list[Any]:
     """Return *guards* plus a ``HasRole`` guard for the ``roles=`` shorthand."""
-    all_guards = list(guards or [])
+    from ._guards import as_guard_list
+
+    all_guards = as_guard_list(guards)
     if roles:
         from ._guards import HasRole
 

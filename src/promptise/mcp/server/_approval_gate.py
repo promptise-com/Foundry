@@ -277,7 +277,7 @@ class ApprovalGateMiddleware:
                 reviewer_id=decision.reviewer_id,
             )
 
-        if not decision.approved:
+        if decision.approved is not True:
             reason = f": {decision.reason}" if decision.reason else ""
             logger.info(
                 "Approval DENIED: tool=%s client=%s reviewer=%s request_id=%s",

@@ -449,9 +449,16 @@ class MCPServer:
                 return await db.search(query, limit)
         """
         auth = self._server_auth(auth, public, "tool")
+        if public and requires_approval:
+            raise ValueError(
+                "A tool cannot be public=True and requires_approval=True: a caller that has "
+                "not been verified could queue approval requests."
+            )
 
         # roles shorthand → HasRole guard
-        all_guards = list(guards or [])
+        from ._guards import as_guard_list
+
+        all_guards = as_guard_list(guards)
         if roles:
             from ._guards import HasRole
 
@@ -757,10 +764,11 @@ class MCPServer:
         elif isinstance(auth, (bool, type)) or not callable(getattr(auth, "authenticate", None)):
             raise TypeError(
                 "MCPServer(auth=...) takes an auth provider such as JWTAuth(...), "
-                f"JwksAuth(...) or APIKeyAuth(...), or an AuthMiddleware, not {auth!r}"
+                f"JwksAuth(...) or APIKeyAuth(...), or an AuthMiddleware, not {type(auth).__name__}"
             )
         else:
             middleware = AuthMiddleware(auth)
+        self._claim_auth_middleware(middleware)
         # Fail closed in the middleware too: it authenticates every request
         # whose definition is not public, whatever its auth flag says.
         middleware._protect_all = True
@@ -785,20 +793,40 @@ class MCPServer:
         ctx = RequestContext(server_name=self.name, tool_name=name, meta=dict(meta or {}))
         await self._auth_middleware.authenticate(ctx)
 
+    def _claim_auth_middleware(self, middleware: Any) -> None:
+        """An ``AuthMiddleware`` serves one server: its settings are per server."""
+        owner = getattr(middleware, "_installed_on", None)
+        if owner is not None and owner is not self:
+            raise ValueError(
+                "This AuthMiddleware is already installed on another server. Create a "
+                "separate AuthMiddleware for each server (they can share one provider)."
+            )
+        middleware._installed_on = self
+
     def _server_auth(self, auth: bool, public: bool, kind: str) -> bool:
         """The ``auth`` flag a definition registered on this server gets."""
         if public:
             if self._require_auth:
                 raise ValueError(
                     f"A {kind} cannot be public=True on a server with require_auth=True or "
-                    f"require_tenant=True: every {kind} there needs a caller. Drop "
-                    "require_auth and use MCPServer(auth=...) to allow public ones."
+                    f"require_tenant=True: every {kind} there needs a caller. Use "
+                    "MCPServer(auth=...) without them to allow public ones."
+                )
+            if not self._auth_default:
+                logger.warning(
+                    "MCP server %r: public=True on a %s has no effect, because the server "
+                    "was not created with MCPServer(auth=...). Without auth=, a %s is open "
+                    "unless it says auth=True, roles= or has an identity guard.",
+                    self.name,
+                    kind,
+                    kind,
                 )
             return auth  # the builder refuses public=True with auth, roles or identity guards
         if auth and self._auth_default:
             warnings.warn(
                 "auth=True is not needed on a server created with MCPServer(auth=...): "
-                f"every {kind} there requires authentication unless it says public=True.",
+                f"every {kind} there requires authentication"
+                + ("." if self._require_auth else " unless it says public=True."),
                 DeprecationWarning,
                 stacklevel=3,
             )
@@ -834,12 +862,7 @@ class MCPServer:
                     "MCPServer(auth=...), which already installs an AuthMiddleware. "
                     "Pass a configured AuthMiddleware as auth= to customise it."
                 )
-            if getattr(middleware, "_protect_all", False):
-                raise ValueError(
-                    "This AuthMiddleware belongs to a server created with MCPServer(auth=...), "
-                    "where it protects every definition. Create a separate AuthMiddleware "
-                    "for this server."
-                )
+            self._claim_auth_middleware(middleware)
             self._auth_provider = middleware._provider
         self._middlewares.append(middleware)
 
@@ -1154,6 +1177,13 @@ class MCPServer:
                 non-loopback bind, or an empty ``allowed_hosts`` list.
         """
         transport_type = TransportType(transport)
+        if transport_type == TransportType.STDIO and self._auth_default:
+            logger.warning(
+                "MCP server %r was created with auth= and is starting on stdio, which carries "
+                "no credentials: every tool, resource and prompt that is not public=True "
+                "will be refused. Run it with transport='http'.",
+                self.name,
+            )
 
         # ---- Host/Origin validation policy (decided before anything binds) ----
         security_settings = None
@@ -1407,7 +1437,7 @@ class MCPServer:
         Prefers the provider's async ``averify_token`` (it can consult an
         async key store or revocation hook), else its ``verify_token``.
         """
-        if (self._gate_all_requests() or self._auth_default) and self._auth_provider:
+        if (self._gate_all_requests() or self._auth_default) and self._auth_provider is not None:
             verify = getattr(self._auth_provider, "averify_token", None) or getattr(
                 self._auth_provider, "verify_token", None
             )
@@ -1473,6 +1503,7 @@ class MCPServer:
             self._lifecycle.add_shutdown(self._drain_background_tasks)
             self._background_drain_registered = True
 
+        self._built = True
         ll = _LowLevelServer(self.name, version=self.version, instructions=self.instructions)
         self._install_request_state_boundary(ll)
         self._register_tool_handlers(ll)
@@ -1656,7 +1687,11 @@ class MCPServer:
         """Schedule a ``list_changed`` notification for a registration made while serving."""
         loop = self._loop
         if loop is None or loop.is_closed():
-            return  # not serving yet: clients will list after they connect
+            # Not serving yet, but the app may already be built (asgi_app()):
+            # the server-wide auth and tenant rules still reach this one.
+            if getattr(self, "_built", False):
+                self._apply_require_tenant()
+            return  # clients will list after they connect
         # Re-apply server-wide auth/tenant invariants to the new registration.
         self._apply_require_tenant()
         if kind in self._pending_notifications:
@@ -1748,14 +1783,15 @@ class MCPServer:
                 "would not be enforced."
             )
 
+        from ._auth import chain_with_router_auth
+
         # Pre-compile middleware chains per tool at build time so we
         # don't re-build closure chains on every request.
         _compiled_chains: dict[str, Any] = {}
         for _tdef in tool_reg.list_all():
-            all_mw = list(middlewares)
-            if _tdef.router_middleware:
-                all_mw.extend(_tdef.router_middleware)
-            _compiled_chains[_tdef.name] = compile_middleware_chain(all_mw)
+            _compiled_chains[_tdef.name] = compile_middleware_chain(
+                chain_with_router_auth(middlewares, _tdef.router_middleware or [])
+            )
 
         def late_chain(tdef: Any) -> list[Any]:
             """The middleware for a tool registered after build."""
@@ -1768,7 +1804,7 @@ class MCPServer:
 
                 if not any(isinstance(m, DeclaredRateLimitMiddleware) for m in middlewares):
                     middlewares.append(DeclaredRateLimitMiddleware())
-            return [*middlewares, *(tdef.router_middleware or [])]
+            return chain_with_router_auth(middlewares, tdef.router_middleware or [])
 
         note_session = self._note_session
         listed_tools = self._listed_tools
@@ -1815,6 +1851,18 @@ class MCPServer:
                     await self._verify_before_not_found(name, _bind(_unknown_request)[0])
                 except MCPError as exc:
                     raise _ToolErrorResult(exc.to_text()) from None
+                except Exception:  # noqa: BLE001 - a provider's own error text stays inside
+                    logger.exception("Auth provider failed while checking an unknown tool")
+                    raise _ToolErrorResult(
+                        json.dumps(
+                            {
+                                "error": {
+                                    "code": "INTERNAL_ERROR",
+                                    "message": "An internal error occurred.",
+                                }
+                            }
+                        )
+                    ) from None
                 raise _ToolErrorResult(
                     json.dumps(
                         {

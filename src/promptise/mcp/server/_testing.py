@@ -91,7 +91,7 @@ async def check_guards(guards: list[Any], ctx: RequestContext) -> None:
     """
     for guard in guards:
         allowed = await guard.check(ctx)
-        if not allowed:
+        if allowed is not True:
             guard_name = type(guard).__name__
             # Use descriptive denial message if the guard provides one
             if hasattr(guard, "describe_denial"):
@@ -209,6 +209,20 @@ class TestClient:
                     await verify(name, {**dict(_headers()), **dict(self._meta), **(headers or {})})
                 except _MCPError as exc:
                     return [TextContent(type="text", text=exc.to_text())]
+                except Exception:  # noqa: BLE001 - same generic answer as the live server
+                    return [
+                        TextContent(
+                            type="text",
+                            text=json.dumps(
+                                {
+                                    "error": {
+                                        "code": "INTERNAL_ERROR",
+                                        "message": "An internal error occurred.",
+                                    }
+                                }
+                            ),
+                        )
+                    ]
             return [
                 TextContent(
                     type="text",
@@ -291,7 +305,9 @@ class TestClient:
                 if not any(isinstance(m, DeclaredRateLimitMiddleware) for m in all_mw):
                     all_mw.append(self._declared_rate_limiter)
             if tdef.router_middleware:
-                all_mw.extend(tdef.router_middleware)
+                from ._auth import chain_with_router_auth
+
+                all_mw = chain_with_router_auth(all_mw, tdef.router_middleware)
 
             # 4) Wrap handler with guard checks (guards run after
             #    middleware so auth middleware can populate roles first)

@@ -196,8 +196,12 @@ async def _run(
 
             handler = _guarded
 
+        from ._auth import chain_with_router_auth
+
         chain = compile_middleware_chain(
-            [*server._middlewares, *extra_middleware, *definition.router_middleware]
+            chain_with_router_auth(
+                [*server._middlewares, *extra_middleware], definition.router_middleware
+            )
         )
         return await chain(ctx, handler, arguments)
     except MCPError:

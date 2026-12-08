@@ -95,6 +95,18 @@ def mount(
             parent.name,
         )
 
+    if getattr(child, "_auth_default", False) and not getattr(parent, "_auth_default", False):
+        logger.warning(
+            "Mounting '%s' (created with auth=) into '%s', which was not: each mounted "
+            "definition is still authenticated per call, but '%s' lists them to every "
+            "caller and does not refuse unauthenticated connections. Create '%s' with "
+            "MCPServer(auth=...) to keep those protections.",
+            child.name,
+            parent.name,
+            parent.name,
+            parent.name,
+        )
+
     # Mount tools
     for tdef in child._tool_registry.list_all():
         name = f"{prefix}_{tdef.name}" if prefix else tdef.name
