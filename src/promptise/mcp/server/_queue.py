@@ -642,7 +642,8 @@ class MCPQueue:
         """Auto-register the 5 queue management MCP tools."""
         prefix = self._tool_prefix
         queue_ref = self
-        auth = self._auth
+        # MCPServer(auth=...) already authenticates every tool: the flag adds nothing there.
+        auth = self._auth and not getattr(server, "_auth_default", False)
 
         @server.tool(
             name=f"{prefix}_submit",

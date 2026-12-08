@@ -1141,3 +1141,24 @@ def test_rate_limit_warning_for_a_public_tool_does_not_suggest_auth_true() -> No
     assert len(found) == 1
     assert "'ping'" in found[0] and "public=True" in found[0] and "key_func" in found[0]
     assert "auth=True" not in found[0] and "private" not in found[0]
+
+
+@pytest.mark.asyncio
+async def test_queue_auth_flag_is_quiet_and_still_protected_on_an_auth_server() -> None:
+    from promptise.mcp.server import MCPQueue
+
+    server = _server()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        queue = MCPQueue(server, auth=True)
+
+        @queue.job(name="work")
+        async def work() -> str:
+            """x"""
+            return "done"
+
+        client = TestClient(server)
+        names = [t.name for t in await client.list_tools(headers=CLERK)]
+    assert names and await client.list_tools() == []
+    for name in names:
+        assert server._tool_registry.get(name).auth is True
