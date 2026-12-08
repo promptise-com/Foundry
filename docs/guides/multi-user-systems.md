@@ -416,10 +416,10 @@ Each audit entry includes `client_id`, `tool_name`, `request_id`, `timestamp`, `
 MCP session state lets tools store per-client data that persists across tool calls within the same session:
 
 ```python
-from promptise.mcp.server import SessionState
+from promptise.mcp.server import Depends, SessionState
 
 @server.tool()
-async def track_search(query: str, state: SessionState) -> str:
+async def track_search(query: str, state: SessionState = Depends(SessionState)) -> str:
     """Track user searches within this session."""
     history = state.get("search_history", [])
     history.append(query)

@@ -135,6 +135,6 @@ class HealthCheck:
             mime_type="application/json",
         )
         async def _readiness() -> str:
-            # Like the HTTP probe: any MCP client can read this resource, so a
+            # Like the HTTP probe: every client that can read this resource sees it, so a
             # failed check's exception text (connection strings, hosts) stays out.
             return json.dumps(await health.readiness_report(include_errors=False))

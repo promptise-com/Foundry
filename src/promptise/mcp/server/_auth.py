@@ -60,7 +60,8 @@ class AuthProvider(Protocol):
     Refuse a request by raising :class:`AuthenticationError`; a return of
     ``None``, a bool or an empty string is refused too.  Either way the
     call ends with ``AUTHENTICATION_ERROR`` before the tool runs.  With
-    ``MCPServer(require_auth=True)`` the HTTP auth gate also refuses a bad
+    ``MCPServer(auth=...)`` and no public definition (or with
+    ``require_auth=True``) the HTTP auth gate also refuses a bad
     credential with ``401`` before any MCP request, but only for a provider
     that has ``async def averify_token(credential) -> bool`` (or a sync
     ``verify_token``), as the built-in providers do.
@@ -522,7 +523,7 @@ class JWTAuth(_RevocableJWT):
     async def averify_token(self, token: str) -> bool:
         """:meth:`verify_token` that also runs an async ``is_revoked`` hook.
 
-        The HTTP auth gate (``MCPServer(require_auth=True)``) uses this.
+        The HTTP auth gate uses this.
         """
         try:
             await self._deny.check(self._verify_token(token))
@@ -1171,9 +1172,8 @@ class APIKeyAuth:
             returning one.
         header: HTTP header name used to transmit the key, matched
             case-insensitively (HTTP header names are; ``"X-API-Key"``
-            and ``"x-api-key"`` are the same).  With
-            ``MCPServer(require_auth=True)`` the HTTP auth gate reads the
-            same header.
+            and ``"x-api-key"`` are the same).  The HTTP auth gate reads
+            the same header.
         lookup: Callable ``(api_key) -> config | None`` used instead of
             ``keys``.  It compares keys itself, so store hashes and compare
             in constant time.  If it (or a ``keys`` callable) raises, the
@@ -1375,7 +1375,7 @@ class APIKeyAuth:
     async def averify_token(self, key: str) -> bool:
         """:meth:`verify_token` that also runs an async key store.
 
-        The HTTP auth gate (``MCPServer(require_auth=True)``) uses this.
+        The HTTP auth gate uses this.
         """
         try:
             return await self._resolve(key) is not None
@@ -1558,15 +1558,21 @@ class AuthMiddleware:
         """Verify the request's credentials and populate ``ctx.client``.
 
         Runs the provider and the ``on_authenticate`` hook.  Used for every
-        tool call to an ``auth=True`` tool, and for ``tools/list`` when the
+        call that needs a verified caller, and for ``tools/list`` when the
         server hides tools the caller may not call.
 
         Raises:
             AuthenticationError: Missing or invalid credentials, or the
-                provider returned no client id (``None``, a bool, ``""``).
+                provider returned no client id (``None``, a bool, ``""`` or
+                any other empty value such as ``0`` or ``[]``).
         """
         client_id = await self._provider.authenticate(ctx)
-        if client_id is None or isinstance(client_id, bool) or not str(client_id).strip():
+        if (
+            client_id is None
+            or isinstance(client_id, bool)
+            or not client_id
+            or not str(client_id).strip()
+        ):
             # Fail closed: a provider that refuses by returning None, False or
             # "" (instead of raising) let the call through unauthenticated.
             logger.warning(

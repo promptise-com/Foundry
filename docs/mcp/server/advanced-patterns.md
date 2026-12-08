@@ -86,9 +86,12 @@ You want different agents to discover different tools: prefixed names, hidden ad
 A transform changes the tool list clients discover. `server.add_transform(transform)` adds one; transforms run in the order they were added, on every `tools/list` and on the `docs://manifest` resource, each on the output of the previous one (after `hide_unauthorized_tools` filtering).
 
 ```python
-from promptise.mcp.server import MCPServer, NamespaceTransform, TagFilterTransform
+from promptise.mcp.server import APIKeyAuth, MCPServer, NamespaceTransform, TagFilterTransform
 
-server = MCPServer(name="analytics")
+server = MCPServer(
+    name="analytics",
+    auth=APIKeyAuth({"sk-ops": {"client_id": "ops", "roles": ["admin"]}}),
+)
 
 @server.tool(tags=["public"])
 async def query(sql: str) -> list[dict]:

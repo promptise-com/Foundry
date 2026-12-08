@@ -76,8 +76,7 @@ async def check_access(definition: Any, ctx: RequestContext) -> None:
         raise AuthenticationError(
             "Authentication required",
             suggestion=(
-                "No AuthMiddleware authenticated this call. Add one with "
-                "server.add_middleware(AuthMiddleware(...))."
+                "Nothing authenticated this call. Create the server with MCPServer(auth=...)."
             ),
         )
 

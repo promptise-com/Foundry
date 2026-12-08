@@ -75,7 +75,7 @@ class ClientContext:
 
     Example::
 
-        @server.tool(auth=True)
+        @server.tool()  # on a server created with MCPServer(auth=...)
         async def my_tool(ctx: RequestContext) -> str:
             print(ctx.client.client_id)   # "agent-007"
             print(ctx.client.roles)       # {"admin", "analyst"}

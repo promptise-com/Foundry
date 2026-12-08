@@ -259,8 +259,9 @@ def shared_bucket_warnings(tool_defs: list[Any], middlewares: list[Any]) -> list
         warnings.append(
             f"RateLimitMiddleware runs before AuthMiddleware for tools {_names(before_auth)}: "
             "no caller is identified yet when it picks a bucket, so every caller "
-            "shares one 'global' bucket. Add AuthMiddleware first (middleware runs "
-            "in the order it was added), or pass key_func= to RateLimitMiddleware "
+            "shares one 'global' bucket. Let authentication run first (on a server "
+            "created with MCPServer(auth=...), drop before_auth=True; otherwise add "
+            "AuthMiddleware before it), or pass key_func= to RateLimitMiddleware "
             "if one shared bucket is intended."
         )
     if unauthenticated:

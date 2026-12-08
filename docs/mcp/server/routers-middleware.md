@@ -48,7 +48,7 @@ After mounting, the tools are registered as `db_query` and `db_tables` (prefix +
 ### Creating a router
 
 ```python
-from promptise.mcp.server import MCPRouter
+from promptise.mcp.server import HasScope, MCPRouter
 
 analytics_router = MCPRouter(
     prefix="analytics",    # Prepended to tool names: "analytics_<name>"
@@ -103,11 +103,18 @@ URIs and prompt names are not prefixed. The router's `roles`, `guard`, `guards`,
 ### Mounting routers on the server
 
 ```python
-server = MCPServer(name="platform")
-server.include_router(analytics_router)
+from promptise.mcp.server import JWTAuth, MCPServer
 
-# Add an extra prefix and tags at mount time
-server.include_router(analytics_router, prefix="v2", tags=["v2"])
+# The router's guard and roles need a verified caller: give the server a provider
+server = MCPServer(name="platform", auth=JWTAuth(secret="your-secret-key-min-32-chars-long!!"))
+server.include_router(analytics_router)
+```
+
+Add an extra prefix and tags at mount time. Resource URIs and prompt names are not prefixed, so include a router that has them only once per server:
+
+```python
+v2_server = MCPServer(name="platform-v2", auth=JWTAuth(secret="your-secret-key-min-32-chars-long!!"))
+v2_server.include_router(analytics_router, prefix="v2", tags=["v2"])
 # Tool names: "v2_analytics_daily_report", ...
 ```
 

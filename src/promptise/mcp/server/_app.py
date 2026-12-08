@@ -822,6 +822,7 @@ class MCPServer:
         self._middlewares.append(middleware)
 
     def _add_before_auth(self, middleware: Any) -> None:
+        from ._approval_gate import ApprovalGateMiddleware
         from ._auth import AuthMiddleware
         from ._cache import CacheMiddleware
 
@@ -835,6 +836,11 @@ class MCPServer:
             raise ValueError(
                 f"{type(middleware).__name__} cannot run before authentication: it could "
                 "answer a caller that has not been verified."
+            )
+        if isinstance(middleware, ApprovalGateMiddleware):
+            raise ValueError(
+                "ApprovalGateMiddleware cannot run before authentication: a caller that "
+                "has not been verified could queue approval requests."
             )
         self._middlewares.insert(self._middlewares.index(self._auth_middleware), middleware)
 
@@ -1369,7 +1375,7 @@ class MCPServer:
         )
 
     def _transport_auth_gate(self) -> Callable[[str], Any] | None:
-        """Verifier for the HTTP auth gate when ``require_auth`` is on.
+        """Verifier for the HTTP auth gate, when the gate is on.
 
         Prefers the provider's async ``averify_token`` (it can consult an
         async key store or revocation hook), else its ``verify_token``.

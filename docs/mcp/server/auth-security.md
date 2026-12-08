@@ -61,6 +61,14 @@ server = MCPServer(name="secure-api", auth=AuthMiddleware(jwt_auth, on_authentic
 
 Over HTTP, a server with no public definitions refuses a request without a valid credential with `401` before it reaches MCP. With a public definition, the server accepts the connection and authenticates each call.
 
+### What to know about public definitions
+
+- **A public tool does not identify the caller.** Authentication is skipped for it, even when a valid credential is sent: `ctx.client_id` is `None`. Rate limits and caches treat all its callers as one. Leave a tool protected when it needs to know who is calling.
+- **One public definition turns the HTTP `401` off.** The connection has to be accepted so the public definition can be reached. Every other call is still refused one by one, but [sessions are no longer bound to a credential](deployment.md#transport-level-auth-gate), and an unverified caller can tell an existing protected name (`AUTHENTICATION_ERROR`) from an unknown one (`TOOL_NOT_FOUND`). Use `require_auth=True` when nothing may be public.
+- **Register public definitions before the server starts.** Whether the `401` gate runs is decided at startup. A public tool added to a running server that had none stays behind the gate until the next start.
+- **stdio has no credential channel.** On a server run over stdio, every definition that is not public is refused. Serve an `auth=` server over HTTP.
+- **A mounted server brings its own rules.** When a child server with its own provider is mounted, both the parent's and the child's authentication run on its tools, and both read the same header. Give parent and child the same provider object, or mount a child without `auth=` and let the parent protect it.
+
 ### Rules add up
 
 The server, every router around a definition and the definition itself each add rules. Nothing below can remove a rule from above:
@@ -78,7 +86,7 @@ server.include_router(admin)
 
 ### Servers without `auth=`
 
-A server created without `auth=` works as in earlier versions: a definition is protected when it says `auth=True`, `roles=` or has an identity guard, and you add the middleware yourself with `server.add_middleware(AuthMiddleware(provider))`. Existing servers need no change. On a server with `auth=`, `auth=True` is redundant and logs a `DeprecationWarning`.
+A server created without `auth=` works as in earlier versions: a definition is protected when it says `auth=True`, `roles=` or has an identity guard, and you add the middleware yourself with `server.add_middleware(AuthMiddleware(provider))`. Existing servers need no change. On a server with `auth=`, `auth=True` is redundant and emits a `DeprecationWarning`.
 
 ## Concepts
 
@@ -385,7 +393,7 @@ Install it like any provider: `MCPServer(name="secure-api", auth=OAuth2Introspec
 
 **Refusing a request.** Raise `AuthenticationError` with the reason. The call ends with an `AUTHENTICATION_ERROR` result carrying your message, and the tool never runs. Returning `None`, `True`, `False` or an empty string is refused the same way, with the message `Authentication failed` and a warning in the server log, so a provider that forgets to raise can't let a caller through.
 
-**Refusing at the transport.** On HTTP or SSE, a server with `auth=` and no public definition, or with `require_auth=True`, runs the [transport gate](deployment.md#transport-level-auth-gate). It checks the credential on every HTTP request and answers a bad one with `401` before any MCP message is handled. The gate only has the credential (the bearer token, or the API key header), not a `RequestContext`, so it can't call `authenticate()`. It calls the provider's `async def averify_token(credential) -> bool` (or a sync `verify_token`) instead. The built-in providers have one. A custom provider without one still refuses every call in `AuthMiddleware`, but any client can open a session and list the tools, and the server logs a warning at startup. Add `averify_token` to close that gap:
+**Refusing at the transport.** On HTTP or SSE, a server with `auth=` and no public definition, or with `require_auth=True`, runs the [transport gate](deployment.md#transport-level-auth-gate). It checks the credential on every HTTP request and answers a bad one with `401` before any MCP message is handled. The gate only has the credential (the bearer token, or the API key header), not a `RequestContext`, so it can't call `authenticate()`. It calls the provider's `async def averify_token(credential) -> bool` (or a sync `verify_token`) instead. The built-in providers have one. A custom provider without one still refuses every call in `AuthMiddleware`, but any client can open a session (it is shown only `public=True` definitions), and the server logs a warning at startup. Add `averify_token` to close that gap:
 
 ```python
 import hashlib
@@ -459,7 +467,7 @@ server.add_middleware(AuditMiddleware(log_path="audit.jsonl"), before_auth=True)
 
 A refused call is then written with `error_code: "AUTHENTICATION_ERROR"`. Several `before_auth=True` middlewares keep the order you add them in.
 
-A middleware placed there runs for callers nobody has verified yet, so use it only to observe. `CacheMiddleware` is refused with a `ValueError`, because a cache ahead of authentication could answer an unverified caller. `before_auth=True` also raises on a server without `auth=`: there you order `AuthMiddleware` yourself.
+A middleware placed there runs for callers nobody has verified yet, so use it only to observe. `CacheMiddleware` and `ApprovalGateMiddleware` are refused with a `ValueError`: a cache ahead of authentication could answer an unverified caller, and an approval gate there would let one queue requests. A rate limiter placed there cannot tell callers apart, so give it a `key_func=`. `before_auth=True` also raises on a server without `auth=`: there you order `AuthMiddleware` yourself.
 
 ### Identity is resolved per request
 

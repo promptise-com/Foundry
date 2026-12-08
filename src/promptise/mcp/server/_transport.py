@@ -348,7 +348,8 @@ class _AuthGateASGI:
 
     Wraps the Starlette application and checks the ``Authorization``
     or ``x-api-key`` header before forwarding to the MCP session manager.
-    Only applied when ``require_auth=True`` on the server.
+    Applied on a server created with ``auth=`` that has no public
+    definition, or with ``require_auth=True``.
 
     Supports two auth methods (checked in order):
 

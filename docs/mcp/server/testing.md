@@ -218,7 +218,6 @@ async def test_list_tools():
     tools = await client.list_tools()
     names = [t.name for t in tools]
     assert "add" in names
-    assert "greet" in names
 ```
 
 ### Reading resources

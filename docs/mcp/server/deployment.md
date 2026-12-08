@@ -261,16 +261,18 @@ With `auth=` and no `public=True` definition, the server checks every HTTP reque
 
 The gate calls the provider's `averify_token()` when it has one (all built-in providers do), else its `verify_token()`, so an async key store or revocation hook runs on every request, and a revoked key or token gets `401` on its next request. A verifier that raises rejects the request.
 
-A provider with neither, such as a custom provider with only `authenticate()`, gets no gate: the server logs a warning at startup, any client can open a session and list the tools, and `AuthMiddleware` refuses each call with `AUTHENTICATION_ERROR` before the tool runs. Give the provider an `averify_token(credential) -> bool` to refuse a bad credential with `401` as the built-in providers do (see [Custom auth provider](auth-security.md#custom-auth-provider)).
+A provider with neither, such as a custom provider with only `authenticate()`, gets no gate: the server logs a warning at startup, any client can open a session (it is shown only `public=True` definitions), and `AuthMiddleware` refuses each call with `AUTHENTICATION_ERROR` before the tool runs. Give the provider an `averify_token(credential) -> bool` to refuse a bad credential with `401` as the built-in providers do (see [Custom auth provider](auth-security.md#custom-auth-provider)).
 
-Unauthenticated requests receive a `401` JSON response:
+A request without a credential receives a `401` JSON response:
 
 ```json
 {
   "error": "Authentication required",
-  "message": "Pass a Bearer token via the Authorization header or an API key via the x-api-key header."
+  "message": "This server requires authentication. Pass a Bearer token via the Authorization header or an API key via the x-api-key header."
 }
 ```
+
+A request with a credential that fails verification receives a `401` with `"error": "Invalid authentication token"`.
 
 A `public=True` tool, resource or prompt has to be reachable without a credential. A server that has one accepts the connection and authenticates each call instead. Add `require_auth=True` to refuse public definitions at registration, so the gate always applies.
 

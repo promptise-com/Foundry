@@ -1162,3 +1162,32 @@ async def test_queue_auth_flag_is_quiet_and_still_protected_on_an_auth_server() 
     assert names and await client.list_tools() == []
     for name in names:
         assert server._tool_registry.get(name).auth is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [0, 0.0, [], {}, (), "", "  ", None, True, False])
+async def test_a_provider_that_returns_an_empty_value_does_not_authenticate(answer: Any) -> None:
+    class Provider:
+        async def authenticate(self, ctx: Any) -> Any:
+            return answer
+
+    server = MCPServer("s", auth=Provider())
+
+    @server.tool()
+    async def secret() -> str:
+        """x"""
+        return "S3CR3T"
+
+    client = TestClient(server)
+    assert "S3CR3T" not in str(await client.call_tool("secret", {}))
+    assert await client.list_tools() == []
+
+
+def test_before_auth_refuses_the_approval_gate() -> None:
+    from promptise.mcp.server import ApprovalGateMiddleware, PendingApprover
+
+    server = _server()
+    gate = ApprovalGateMiddleware(PendingApprover(server, approver_role="admin"))
+    with pytest.raises(ValueError, match="before authentication"):
+        server.add_middleware(gate, before_auth=True)
+    server.add_middleware(gate)

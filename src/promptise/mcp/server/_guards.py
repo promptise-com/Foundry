@@ -11,12 +11,12 @@ Example::
 
     from promptise.mcp.server import MCPServer, HasRole, HasScope
 
-    @server.tool(auth=True, roles=["admin"])
+    @server.tool(roles=["admin"])
     async def delete_user(user_id: str) -> str:
         return f"Deleted {user_id}"
 
     # Scope-based guard (OAuth2):
-    @server.tool(auth=True, guards=[HasScope("write")])
+    @server.tool(guard=HasScope("write"))
     async def update_record(record_id: str) -> str:
         return f"Updated {record_id}"
 """
@@ -293,7 +293,7 @@ class RequireTenant(GuardBase, Guard):
 
     Example::
 
-        @server.tool(auth=True, guards=[RequireTenant()])
+        @server.tool(guard=RequireTenant())
         async def list_records() -> list:
             ...
     """
@@ -318,7 +318,7 @@ class HasTenant(GuardBase, Guard):
 
     Example::
 
-        @server.tool(auth=True, guards=[HasTenant("acme", "globex")])
+        @server.tool(guard=HasTenant("acme", "globex"))
         async def partner_tool() -> str:
             ...
     """
@@ -360,7 +360,7 @@ class HasScope(GuardBase, Guard):
 
     Example::
 
-        @server.tool(auth=True, guards=[HasScope("read", "admin")])
+        @server.tool(guard=HasScope("read", "admin"))
         async def get_data() -> str:
             return "data"
     """

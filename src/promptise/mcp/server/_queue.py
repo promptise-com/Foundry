@@ -456,9 +456,9 @@ class MCPQueue:
     Jobs are owned by the client and tenant that submitted them.  The
     status, result, cancel and list tools only expose a caller's own jobs;
     a caller holding ``admin_role`` sees every job of its own tenant.
-    Ownership relies on authenticated tool calls — on a server without
-    ``require_auth=True``, pass ``auth=True`` so the queue tools
-    authenticate; unauthenticated callers all share one anonymous owner.
+    Ownership relies on authenticated tool calls.  ``MCPServer(auth=...)``
+    authenticates them; on a server without it, pass ``auth=True`` so the
+    queue tools authenticate; unauthenticated callers all share one anonymous owner.
 
     Args:
         server: The MCPServer to attach to. When provided, tools and
@@ -472,8 +472,8 @@ class MCPQueue:
             auto-cleanup (seconds).
         cleanup_interval: Seconds between cleanup sweeps.
         tool_prefix: Prefix for auto-registered tool names.
-        auth: Require authentication on the queue tools (in addition to
-            the server's ``require_auth``).
+        auth: Require authentication on the queue tools.  Not needed on a
+            server created with ``MCPServer(auth=...)``.
         admin_role: Role that may see and cancel other clients' jobs
             within its own tenant.  ``None`` disables the override.
         cancel_grace_period: Seconds a cancelled running job gets to stop
