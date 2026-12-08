@@ -9,6 +9,7 @@
 - **`MCPRouter(roles=[...])` and `MCPRouter(guard=...)`** apply to every tool, resource and prompt in the router and its sub-routers. A `public=True` definition in a router that requires a caller is refused when the router is included.
 - **`add_middleware(mw, before_auth=True)`** puts a middleware ahead of authentication on an `auth=` server, so an audit log, request log or metrics middleware also records calls that fail authentication. A `CacheMiddleware` is refused there, because it could answer a caller that has not been verified.
 - **Warnings match the new style.** `public=True` with `roles=` now says a public tool cannot require roles. `RateLimitMiddleware` names a `public=True` tool as sharing one bucket and points to `key_func=`. The startup warnings for a server bound to a public address and for a provider without `verify_token()` no longer mention `AuthMiddleware` or `require_auth`.
+- **MCPcast writes the new style.** A generated `api-key` server is built with `MCPServer(auth=APIKeyAuth(...), require_tenant=True)`, and its tenant-scoped approval tools use `guard=HasRole("approver")`. Behaviour is unchanged; regenerate to pick it up.
 - **A warning at startup when definitions require authentication but the server has no auth provider**, where every call would be refused.
 
 ### Changed
