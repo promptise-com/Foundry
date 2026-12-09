@@ -21018,6 +21018,30 @@
           </tr>
           <tr class="doc-section-item">
             <td>
+                <code>auth</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>An auth provider (<code>JWTAuth</code>, <code>JwksAuth</code>, <code>APIKeyAuth</code>,
+your own) or a ready <code>AuthMiddleware</code>.  The server
+authenticates with it before any other middleware, and every
+tool, resource and prompt needs a verified caller unless it is
+registered with <code>public=True</code>.  A caller without valid
+credentials is shown only the public ones in <code>tools/list</code>,
+<code>resources/list</code> and <code>prompts/list</code>.  Without <code>auth=</code>,
+a definition is protected only when it says <code>auth=True</code>,
+<code>roles=</code> or has an identity guard.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
                 <code>require_auth</code>
             </td>
             <td>
@@ -21025,8 +21049,8 @@
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Force <code>auth=True</code> on every registered tool,
-resource and prompt.</p>
+                <p>Force authentication on every registered tool,
+resource and prompt, with no <code>public=True</code> exceptions.</p>
               </div>
             </td>
             <td>
@@ -21178,7 +21202,7 @@ async def log_calls(ctx, call_next):
 
 
 <h5 id="promptise.mcp.server.MCPServer.add_middleware" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">add_middleware</span><span class="p">(</span><span class="n">middleware</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">add_middleware</span><span class="p">(</span><span class="n">middleware</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">before_auth</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPServer.add_middleware" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -21188,6 +21212,60 @@ async def log_calls(ctx, call_next):
         <p>Add a middleware to the processing chain.</p>
 <p>The chain runs for tool calls, resource reads and prompt requests;
 <code>ctx.request_type</code> says which.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>middleware</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>The middleware to add.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>before_auth</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>On a server created with <code>auth=</code>, authentication
+runs before every other middleware, so they only see
+verified callers.  <code>before_auth=True</code> puts this
+middleware ahead of it, so it also sees requests that fail
+authentication: use it for audit logs, request logs and
+metrics that should record refused calls.  Such a
+middleware must only observe; it runs for anonymous
+requests, where <code>ctx.client</code> is not set.</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
 
 
     </div>
@@ -21867,7 +21945,7 @@ returns some other way.</p>
 
 
 <h5 id="promptise.mcp.server.MCPServer.prompt" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">prompt</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">prompt</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPServer.prompt" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -22033,7 +22111,7 @@ through the server's middleware chain, like tool calls.</p>
 
 
 <h5 id="promptise.mcp.server.MCPServer.resource" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">resource</span><span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">resource</span><span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPServer.resource" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -22232,7 +22310,7 @@ implies <code>auth=True</code>).</p>
 
 
 <h5 id="promptise.mcp.server.MCPServer.resource_template" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">resource_template</span><span class="p">(</span><span class="n">uri_template</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">resource_template</span><span class="p">(</span><span class="n">uri_template</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPServer.resource_template" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -22771,7 +22849,7 @@ non-loopback bind, or an empty <code>allowed_hosts</code> list.</p>
 
 
 <h5 id="promptise.mcp.server.MCPServer.tool" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">tool</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">read_only_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">destructive_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idempotent_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">open_world_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_concurrent</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">requires_approval</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">tool</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">read_only_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">destructive_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idempotent_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">open_world_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_concurrent</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">requires_approval</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPServer.tool" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -22882,6 +22960,42 @@ non-loopback bind, or an empty <code>allowed_hosts</code> list.</p>
             <td>
               <div class="doc-md-description">
                 <p>Per-call timeout in seconds.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>public</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p><code>True</code> opens the tool to callers without credentials
+on a server created with <code>auth=</code>.  Cannot be combined with
+<code>auth=True</code>, <code>roles=</code> or an identity guard.</p>
+              </div>
+            </td>
+            <td>
+                  <code>False</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>guard</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>One guard or guard expression, for example
+<code>HasRole("admin") | HasScope("users:write")</code>.  Applies in
+addition to <code>guards=</code> and <code>roles=</code>.</p>
               </div>
             </td>
             <td>
@@ -23180,8 +23294,10 @@ async def search(query: str, limit: int = 10) -&gt; list[dict]:
             </td>
             <td>
               <div class="doc-md-description">
-                <p>If set, overrides the per-tool / per-resource / per-prompt
-auth flag.</p>
+                <p><code>True</code> requires authentication for every tool, resource and
+prompt in the router and its sub-routers.  A router can only add
+authentication: <code>auth=False</code> never opens a definition that was
+registered with <code>auth=True</code>.</p>
               </div>
             </td>
             <td>
@@ -23215,7 +23331,41 @@ for the router's tools, resources and prompts.</p>
             <td>
               <div class="doc-md-description">
                 <p>Router-level guards applied to all tools, resources and
-prompts.</p>
+prompts.  All must pass.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>roles</code>
+            </td>
+            <td>
+                  <code><span title="list">list</span>[<span title="str">str</span>] | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Roles shorthand for the whole router: a caller needs one of
+them for every tool, resource and prompt in it.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>guard</code>
+            </td>
+            <td>
+                  <code><span title="typing.Any">Any</span> | None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>One guard expression for the whole router, such as
+<code>HasRole("admin") | HasScope("billing")</code>.</p>
               </div>
             </td>
             <td>
@@ -23224,6 +23374,9 @@ prompts.</p>
           </tr>
       </tbody>
     </table>
+        <p>Rules add up: a definition must pass the guards of every router around
+it and its own.  A <code>public=True</code> definition cannot sit in a router
+that requires a caller.</p>
 
 
 
@@ -23320,7 +23473,7 @@ prompts.</p>
 
 
 <h5 id="promptise.mcp.server.MCPRouter.prompt" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">prompt</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">prompt</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPRouter.prompt" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -23338,7 +23491,7 @@ prompts.</p>
 
 
 <h5 id="promptise.mcp.server.MCPRouter.resource" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">resource</span><span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">resource</span><span class="p">(</span><span class="n">uri</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPRouter.resource" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -23356,7 +23509,7 @@ prompts.</p>
 
 
 <h5 id="promptise.mcp.server.MCPRouter.resource_template" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">resource_template</span><span class="p">(</span><span class="n">uri_template</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">resource_template</span><span class="p">(</span><span class="n">uri_template</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">mime_type</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPRouter.resource_template" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -23374,7 +23527,7 @@ prompts.</p>
 
 
 <h5 id="promptise.mcp.server.MCPRouter.tool" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">tool</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">read_only_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">destructive_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idempotent_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">open_world_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_concurrent</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">requires_approval</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">tool</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">tags</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">rate_limit</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">guards</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">roles</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">public</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">guard</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">read_only_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">destructive_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">idempotent_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">open_world_hint</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_concurrent</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">requires_approval</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">version</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.mcp.server.MCPRouter.tool" class="headerlink" title="Link to this section">&para;</a></h5>
 
@@ -24089,7 +24242,7 @@ etc.) goes here.</p>
           </tr>
       </tbody>
     </table>
-        <div class="language-text highlight"><pre><span></span><code>@server.tool(auth=True)
+        <div class="language-text highlight"><pre><span></span><code>@server.tool()  # on a server created with MCPServer(auth=...)
 async def my_tool(ctx: RequestContext) -&gt; str:
     print(ctx.client.client_id)   # "agent-007"
     print(ctx.client.roles)       # {"admin", "analyst"}
@@ -24838,7 +24991,7 @@ auth.revoke(subject="agent-007")             # every token of agent-007
     <div class="doc doc-contents ">
 
         <p>:meth:<code>verify_token</code> that also runs an async <code>is_revoked</code> hook.</p>
-<p>The HTTP auth gate (<code>MCPServer(require_auth=True)</code>) uses this.</p>
+<p>The HTTP auth gate uses this.</p>
 
 
     </div>
@@ -25820,9 +25973,8 @@ returning one.</p>
               <div class="doc-md-description">
                 <p>HTTP header name used to transmit the key, matched
 case-insensitively (HTTP header names are; <code>"X-API-Key"</code>
-and <code>"x-api-key"</code> are the same).  With
-<code>MCPServer(require_auth=True)</code> the HTTP auth gate reads the
-same header.</p>
+and <code>"x-api-key"</code> are the same).  The HTTP auth gate reads
+the same header.</p>
               </div>
             </td>
             <td>
@@ -26070,7 +26222,7 @@ includes roles.</p>
     <div class="doc doc-contents ">
 
         <p>:meth:<code>verify_token</code> that also runs an async key store.</p>
-<p>The HTTP auth gate (<code>MCPServer(require_auth=True)</code>) uses this.</p>
+<p>The HTTP auth gate uses this.</p>
 
 
     </div>
@@ -26174,7 +26326,8 @@ from them as it does for a JWT (<code>roles</code>, <code>scope</code>, the tena
 <p>Refuse a request by raising :class:<code>AuthenticationError</code>; a return of
 <code>None</code>, a bool or an empty string is refused too.  Either way the
 call ends with <code>AUTHENTICATION_ERROR</code> before the tool runs.  With
-<code>MCPServer(require_auth=True)</code> the HTTP auth gate also refuses a bad
+<code>MCPServer(auth=...)</code> and no public definition (or with
+<code>require_auth=True</code>) the HTTP auth gate also refuses a bad
 credential with <code>401</code> before any MCP request, but only for a provider
 that has <code>async def averify_token(credential) -&gt; bool</code> (or a sync
 <code>verify_token</code>), as the built-in providers do.</p>
@@ -26292,7 +26445,12 @@ that has <code>async def averify_token(credential) -&gt; bool</code> (or a sync
 
 
 
-        <p>Middleware that enforces authentication on tools with <code>auth=True</code>.</p>
+        <p>Middleware that authenticates callers.</p>
+<p>Installed by <code>MCPServer(auth=...)</code>, it authenticates every call
+except those to <code>public=True</code> definitions.  Added by hand with
+<code>server.add_middleware(AuthMiddleware(provider))</code>, it authenticates
+calls to definitions that need a caller (<code>auth=True</code>, <code>roles=</code> or
+an identity guard).</p>
 <p>After successful authentication, populates <code>ctx.client</code> with a
 fully structured :class:<code>ClientContext</code> containing roles, scopes,
 standard JWT claims, client IP, and user-agent.</p>
@@ -26417,7 +26575,7 @@ server.add_middleware(AuthMiddleware(auth, on_authenticate=enrich_client))
 
         <p>Verify the request's credentials and populate <code>ctx.client</code>.</p>
 <p>Runs the provider and the <code>on_authenticate</code> hook.  Used for every
-tool call to an <code>auth=True</code> tool, and for <code>tools/list</code> when the
+call that needs a verified caller, and for <code>tools/list</code> when the
 server hides tools the caller may not call.</p>
 
 
@@ -26437,7 +26595,8 @@ server hides tools the caller may not call.</p>
             <td>
               <div class="doc-md-description">
                 <p>Missing or invalid credentials, or the
-provider returned no client id (<code>None</code>, a bool, <code>""</code>).</p>
+provider returned no client id (<code>None</code>, a bool, <code>""</code> or
+any other empty value such as <code>0</code> or <code>[]</code>).</p>
               </div>
             </td>
           </tr>
@@ -26789,7 +26948,7 @@ The default returns a generic message with the guard class name.</p>
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -26838,7 +26997,7 @@ The default returns a generic message with the guard class name.</p>
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -26921,7 +27080,7 @@ has <strong>at least one</strong> of these roles.</p>
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -27001,7 +27160,7 @@ has <strong>at least one</strong> of these roles.</p>
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -27047,7 +27206,7 @@ has <strong>at least one</strong> of these scopes.</p>
           </tr>
       </tbody>
     </table>
-        <div class="language-text highlight"><pre><span></span><code>@server.tool(auth=True, guards=[HasScope("read", "admin")])
+        <div class="language-text highlight"><pre><span></span><code>@server.tool(guard=HasScope("read", "admin"))
 async def get_data() -&gt; str:
     return "data"
 </code></pre></div>
@@ -27095,7 +27254,7 @@ async def get_data() -&gt; str:
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -27175,7 +27334,7 @@ async def get_data() -&gt; str:
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -28307,7 +28466,8 @@ denial, <code>AUTHENTICATION_ERROR</code> for a missing or rejected credential,
 <code>AuthenticationError</code> too.  Entries written before 1.3.5 have no
 <code>error_code</code> and still verify.</p>
 <p>The middleware only sees requests that reach the MCP layer.  With
-<code>require_auth=True</code> on an HTTP transport, a request whose token
+the HTTP auth gate on (<code>MCPServer(auth=...)</code> with no public
+definition, or <code>require_auth=True</code>), a request whose token
 fails verification is rejected with <code>401</code> before that, so it is in
 the HTTP server's access log, not in this audit log.</p>
 
@@ -31048,9 +31208,9 @@ for worker management.</p>
 <p>Jobs are owned by the client and tenant that submitted them.  The
 status, result, cancel and list tools only expose a caller's own jobs;
 a caller holding <code>admin_role</code> sees every job of its own tenant.
-Ownership relies on authenticated tool calls — on a server without
-<code>require_auth=True</code>, pass <code>auth=True</code> so the queue tools
-authenticate; unauthenticated callers all share one anonymous owner.</p>
+Ownership relies on authenticated tool calls.  <code>MCPServer(auth=...)</code>
+authenticates them; on a server without it, pass <code>auth=True</code> so the
+queue tools authenticate; unauthenticated callers all share one anonymous owner.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -31189,8 +31349,8 @@ auto-cleanup (seconds).</p>
             </td>
             <td>
               <div class="doc-md-description">
-                <p>Require authentication on the queue tools (in addition to
-the server's <code>require_auth</code>).</p>
+                <p>Require authentication on the queue tools.  Not needed on a
+server created with <code>MCPServer(auth=...)</code>.</p>
               </div>
             </td>
             <td>
@@ -37108,7 +37268,7 @@ async def run(log: ServerLogger = Depends(ServerLogger)) -&gt; str:
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -37119,7 +37279,7 @@ API-key config dict.  Fails closed: no authentication → no tenant →
 denied.  Auto-applied to every tool when the server is built with
 <code>MCPServer(require_tenant=True)</code>.</p>
 <p>Example::</p>
-<div class="language-text highlight"><pre><span></span><code>@server.tool(auth=True, guards=[RequireTenant()])
+<div class="language-text highlight"><pre><span></span><code>@server.tool(guard=RequireTenant())
 async def list_records() -&gt; list:
     ...
 </code></pre></div>
@@ -37167,7 +37327,7 @@ async def list_records() -&gt; list:
 
     <div class="doc doc-contents first">
             <p class="doc doc-class-bases">
-              Bases: <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
+              Bases: <code><span title="promptise.mcp.server._guards.GuardBase">GuardBase</span></code>, <code><a class="autorefs autorefs-internal" title="promptise.mcp.server.Guard (promptise.mcp.server._guards.Guard)" href="#promptise.mcp.server.Guard">Guard</a></code></p>
 
 
 
@@ -37203,7 +37363,7 @@ async def list_records() -&gt; list:
           </tr>
       </tbody>
     </table>
-        <div class="language-text highlight"><pre><span></span><code>@server.tool(auth=True, guards=[HasTenant("acme", "globex")])
+        <div class="language-text highlight"><pre><span></span><code>@server.tool(guard=HasTenant("acme", "globex"))
 async def partner_tool() -&gt; str:
     ...
 </code></pre></div>

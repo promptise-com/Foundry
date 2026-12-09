@@ -9364,7 +9364,7 @@
 
 
 <h1 id="public-api-index">Public API Index<a class="headerlink" href="#public-api-index" title="Link to this section">&para;</a></h1>
-<p>Every name in the <code>__all__</code> of <code>promptise</code> and its public subpackages in 1.6.0, with
+<p>Every name in the <code>__all__</code> of <code>promptise</code> and its public subpackages, with
 a one-line summary and the page that explains it. Import a name from the module
 it is listed under. Names that are also exported from the top-level <code>promptise</code>
 package are listed there only. The <a href="../../api/agent/">API Reference</a> pages
@@ -10622,6 +10622,18 @@ render the full docstrings.</p>
 </thead>
 <tbody>
 <tr>
+<td><code>AllOf</code></td>
+<td>class</td>
+<td>Passes when <strong>every</strong> guard passes (<code>a &amp; b</code>).</td>
+<td><a href="../../mcp/server/auth-security/">MCP Server Authentication &amp; Security</a></td>
+</tr>
+<tr>
+<td><code>AnyOf</code></td>
+<td>class</td>
+<td>Passes when <strong>at least one</strong> guard passes (<code>a \| b</code>).</td>
+<td><a href="../../mcp/server/auth-security/">MCP Server Authentication &amp; Security</a></td>
+</tr>
+<tr>
 <td><code>APIKeyAuth</code></td>
 <td>class</td>
 <td>API key-based authentication provider.</td>
@@ -10672,7 +10684,7 @@ render the full docstrings.</p>
 <tr>
 <td><code>AuthMiddleware</code></td>
 <td>class</td>
-<td>Middleware that enforces authentication on tools with <code>auth=True</code>.</td>
+<td>Middleware that authenticates callers; <code>MCPServer(auth=...)</code> installs it.</td>
 <td><a href="../../mcp/server/auth-security/">MCP Server Authentication &amp; Security</a></td>
 </tr>
 <tr>
@@ -10862,6 +10874,12 @@ render the full docstrings.</p>
 <td><a href="../../mcp/server/auth-security/">MCP Server Authentication &amp; Security</a></td>
 </tr>
 <tr>
+<td><code>GuardBase</code></td>
+<td>class</td>
+<td>Adds <code>&amp;</code>, <code>\|</code> and <code>~</code> to a guard.</td>
+<td><a href="../../mcp/server/auth-security/">MCP Server Authentication &amp; Security</a></td>
+</tr>
+<tr>
 <td><code>HasAllRoles</code></td>
 <td>class</td>
 <td>Guard that requires <strong>all</strong> of the given roles.</td>
@@ -11004,6 +11022,12 @@ render the full docstrings.</p>
 <td>class</td>
 <td>Prefix all tool names with a namespace.</td>
 <td><a href="../../mcp/server/advanced-patterns/">Advanced MCP Server Patterns</a></td>
+</tr>
+<tr>
+<td><code>Not</code></td>
+<td>class</td>
+<td>Passes when the guard denies (<code>~a</code>).</td>
+<td><a href="../../mcp/server/auth-security/">MCP Server Authentication &amp; Security</a></td>
 </tr>
 <tr>
 <td><code>OnAuthenticateHook</code></td>
@@ -13281,7 +13305,7 @@ render the full docstrings.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 24, 2026 01:36:39 UTC">2026-10-24</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 9, 2026 13:14:37 UTC">2026-12-09</span>
   </span>
 
     

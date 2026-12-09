@@ -10089,7 +10089,7 @@ deployments look like this:</p>
 <tr>
 <td><code>api-key</code></td>
 <td>Per-tenant credential from <code>MCPCAST_UPSTREAM_TOKENS</code>, presented in the same slot as under <code>env-token</code>; clients never see the upstream secret, not even when the upstream echoes it back in an error page (every body is scrubbed)</td>
-<td><code>x-api-key</code> header, checked by <code>AuthMiddleware(APIKeyAuth(keys=MCPCAST_CLIENT_KEYS))</code> on a <code>MCPServer(require_tenant=True)</code>; a missing key is an <code>AUTHENTICATION_ERROR</code>, a tenant without a configured token is <code>UPSTREAM_AUTH_MISSING</code>. <code>build_server()</code> refuses to start with an empty <code>MCPCAST_CLIENT_KEYS</code>, with a key that still holds a <code>&lt;placeholder&gt;</code> or with a key copied from the documentation (<code>sk-acme</code>, <code>sk-reviewer</code>): <code>.env.example</code> ships no working key; mint one with <code>python -c 'import secrets; print("sk-" + secrets.token_urlsafe(32))'</code></td>
+<td><code>x-api-key</code> header, checked by a server built as <code>MCPServer(auth=APIKeyAuth(keys=MCPCAST_CLIENT_KEYS), require_tenant=True)</code>; a missing key is an <code>AUTHENTICATION_ERROR</code>, a tenant without a configured token is <code>UPSTREAM_AUTH_MISSING</code>. <code>build_server()</code> refuses to start with an empty <code>MCPCAST_CLIENT_KEYS</code>, with a key that still holds a <code>&lt;placeholder&gt;</code> or with a key copied from the documentation (<code>sk-acme</code>, <code>sk-reviewer</code>): <code>.env.example</code> ships no working key; mint one with <code>python -c 'import secrets; print("sk-" + secrets.token_urlsafe(32))'</code></td>
 <td>HTTP / SSE</td>
 </tr>
 <tr>
@@ -10754,7 +10754,7 @@ an API key in the environment.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 1, 2026 14:58:38 UTC">2026-12-01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 9, 2026 13:14:37 UTC">2026-12-09</span>
   </span>
 
     

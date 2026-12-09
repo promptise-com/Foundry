@@ -9795,18 +9795,17 @@
 </tr>
 </tbody>
 </table>
-<p>Ownership comes from the authenticated identity (<code>ctx.client_id</code> and <code>ctx.client.tenant_id</code>, set by <code>AuthMiddleware</code>) so the queue tools must authenticate. Either build the server with <code>require_auth=True</code> (or <code>require_tenant=True</code>), or authenticate only the queue tools:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">APIKeyAuth</span><span class="p">,</span> <span class="n">AuthMiddleware</span><span class="p">,</span> <span class="n">MCPQueue</span><span class="p">,</span> <span class="n">MCPServer</span>
+<p>Ownership comes from the authenticated identity (<code>ctx.client_id</code> and <code>ctx.client.tenant_id</code>, set by <code>AuthMiddleware</code>) so the queue tools must authenticate. On a server built with <code>auth=</code> they do, like every other tool:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.mcp.server</span><span class="w"> </span><span class="kn">import</span> <span class="n">APIKeyAuth</span><span class="p">,</span> <span class="n">MCPQueue</span><span class="p">,</span> <span class="n">MCPServer</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">server</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"analytics"</span><span class="p">)</span>
-</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="n">server</span><span class="o">.</span><span class="n">add_middleware</span><span class="p">(</span><span class="n">AuthMiddleware</span><span class="p">(</span><span class="n">APIKeyAuth</span><span class="p">(</span><span class="n">keys</span><span class="o">=</span><span class="p">{</span>
-</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="s2">"sk-alice"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"alice"</span><span class="p">,</span> <span class="s2">"roles"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"analyst"</span><span class="p">],</span> <span class="s2">"tenant_id"</span><span class="p">:</span> <span class="s2">"acme"</span><span class="p">},</span>
-</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a>    <span class="s2">"sk-ops"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"ops"</span><span class="p">,</span> <span class="s2">"roles"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"admin"</span><span class="p">],</span> <span class="s2">"tenant_id"</span><span class="p">:</span> <span class="s2">"acme"</span><span class="p">},</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="p">})))</span>
-</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="n">queue</span> <span class="o">=</span> <span class="n">MCPQueue</span><span class="p">(</span><span class="n">server</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># queue tools require a valid key</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">server</span> <span class="o">=</span> <span class="n">MCPServer</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s2">"analytics"</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="n">APIKeyAuth</span><span class="p">(</span><span class="n">keys</span><span class="o">=</span><span class="p">{</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>    <span class="s2">"sk-alice"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"alice"</span><span class="p">,</span> <span class="s2">"roles"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"analyst"</span><span class="p">],</span> <span class="s2">"tenant_id"</span><span class="p">:</span> <span class="s2">"acme"</span><span class="p">},</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>    <span class="s2">"sk-ops"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"client_id"</span><span class="p">:</span> <span class="s2">"ops"</span><span class="p">,</span> <span class="s2">"roles"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"admin"</span><span class="p">],</span> <span class="s2">"tenant_id"</span><span class="p">:</span> <span class="s2">"acme"</span><span class="p">},</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="p">}))</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a>
+</span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="n">queue</span> <span class="o">=</span> <span class="n">MCPQueue</span><span class="p">(</span><span class="n">server</span><span class="p">)</span>  <span class="c1"># queue tools require a valid key</span>
 </span></code></pre></div>
-<p>Unauthenticated callers have no identity: on a server where the queue tools don't authenticate, they all share one anonymous owner and see each other's jobs.</p>
+<p>Unauthenticated callers have no identity: on a server where the queue tools don't authenticate, they all share one anonymous owner and see each other's jobs. On a server without <code>auth=</code>, pass <code>MCPQueue(server, auth=True)</code> to authenticate only the queue tools. A server that authenticates with <code>add_middleware(AuthMiddleware(...))</code> logs a warning at startup when its queue tools are left unauthenticated.</p>
 <p>Use <code>admin_role="ops-admin"</code> to pick a different role, or <code>admin_role=None</code> to disable the override. Python code calling the queue directly (<code>await queue.status(job_id)</code>) is not restricted; pass <code>caller=QueueCaller(client_id=..., tenant_id=...)</code> (from <code>promptise.mcp.server</code>) to scope it.</p>
 <h2 id="job-lifecycle">Job Lifecycle<a class="headerlink" href="#job-lifecycle" title="Link to this section">&para;</a></h2>
 <pre class="mermaid"><code>stateDiagram-v2
@@ -9978,7 +9977,7 @@
 <td><code>auth</code></td>
 <td><code>bool</code></td>
 <td><code>False</code></td>
-<td>Require authentication on the queue tools (on top of the server's <code>require_auth</code>)</td>
+<td>Require authentication on the queue tools. Only needed on a server without <code>auth=</code></td>
 </tr>
 <tr>
 <td><code>admin_role</code></td>
@@ -10124,7 +10123,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 22, 2026 21:00:46 UTC">2026-10-22</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 9, 2026 13:14:37 UTC">2026-12-09</span>
   </span>
 
     
