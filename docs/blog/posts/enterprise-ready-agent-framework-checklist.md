@@ -72,12 +72,10 @@ from promptise.mcp.server import (
 
 SECRET = "rotate-me-in-prod"          # prod: PROMPTISE_AUDIT_SECRET from a vault
 
-server = MCPServer(name="billing-api")
-
 # 1. Verify the caller's JWT server-side. The principal is CHECKED, not asserted;
 #    the tenant is read from the `tenant_id` claim onto ctx.client.tenant_id.
 auth = JWTAuth(secret=SECRET)
-server.add_middleware(AuthMiddleware(auth, tenant_claim="tenant_id"))
+server = MCPServer(name="billing-api", auth=AuthMiddleware(auth, tenant_claim="tenant_id"))
 
 # 2. One HMAC-chained trail. include_args stays False, so amounts and order ids
 #    (potential PII) never enter the evidence log.
@@ -86,7 +84,7 @@ server.add_middleware(audit)
 
 
 # Capability-based per-tool guard: only a billing-clerk agent may issue refunds.
-@server.tool(auth=True, guards=[HasRole("billing-clerk")])
+@server.tool(guard=HasRole("billing-clerk"))
 async def refund(order_id: str, amount: float, ctx: RequestContext) -> dict:
     """Issue a refund — a consequential action a security reviewer scrutinizes."""
     return {"order_id": order_id, "refunded": amount, "by": ctx.client.subject}

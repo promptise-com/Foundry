@@ -40,7 +40,6 @@ import asyncio
 
 from promptise.mcp.server import (
     ApprovalGateMiddleware,
-    AuthMiddleware,
     JWTAuth,
     MCPServer,
     PendingApprover,
@@ -54,11 +53,10 @@ hdr = lambda tok: {"authorization": f"Bearer {tok}"}
 
 def build(gate):
     """A fresh ops server with one high-stakes, gated tool."""
-    server = MCPServer(name="ops")
-    server.add_middleware(AuthMiddleware(auth))          # identity first
+    server = MCPServer(name="ops", auth=auth)            # identity first
     server.add_middleware(gate)
 
-    @server.tool(auth=True, roles=["operator"], requires_approval=True)
+    @server.tool(roles=["operator"], requires_approval=True)
     async def wire_transfer(to_account: str, amount: float) -> dict:
         """Send money — a human must approve before this body runs."""
         return {"to": to_account, "amount": amount, "status": "SENT"}

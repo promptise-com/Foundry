@@ -2515,7 +2515,7 @@ class HumanNode(BaseNode):
             prompt = self.prompt_template.format(**state.context)
             decision = await asyncio.wait_for(handler(prompt, state), timeout=self.timeout)
             if hasattr(decision, "approved"):
-                decision = bool(decision.approved)
+                decision = decision.approved is True
 
             if decision:
                 result.next_node = self.on_approve

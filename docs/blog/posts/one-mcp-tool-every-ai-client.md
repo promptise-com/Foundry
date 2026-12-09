@@ -117,12 +117,16 @@ Because the tool is shared across Claude Desktop, Cursor, ChatGPT, and your agen
 ```python
 import os
 
-from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth
+from promptise.mcp.server import MCPServer, JWTAuth
 
-server = MCPServer(name="invoice-tools", version="1.0.0")
-server.add_middleware(AuthMiddleware(JWTAuth(secret=os.environ["JWT_SECRET"])))
+server = MCPServer(
+    name="invoice-tools",
+    version="1.0.0",
+    auth=JWTAuth(secret=os.environ["JWT_SECRET"]),
+)
 
 # ... your @server.tool() definitions stay exactly as before ...
+# Each one now needs a verified caller.
 
 server.run(transport="http", host="0.0.0.0", port=8080, dashboard=True)
 ```

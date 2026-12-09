@@ -29,7 +29,7 @@ These are two different holes. The first is "approved, but too many." The second
 The first lock moves approval off the caller and onto the tool. In Promptise you mark the tool, and the **server** takes on the obligation to gate it for every client that ever reaches it:
 
 ```python
-@server.tool(auth=True, roles=["clerk"], requires_approval=True)
+@server.tool(roles=["clerk"], requires_approval=True)
 async def refund(order_id: str, amount: float) -> dict:
     """Refund an order — a human must approve before money moves."""
     return {"order_id": order_id, "amount": amount, "status": "refunded"}
@@ -69,7 +69,7 @@ Here is the composition, fully runnable with nothing but `pip install promptise`
 import asyncio
 
 from promptise.mcp.server import (
-    ApprovalGateMiddleware, AuthMiddleware, JWTAuth, MCPServer, TestClient,
+    ApprovalGateMiddleware, JWTAuth, MCPServer, TestClient,
 )
 from promptise.approval import ApprovalDecision
 from promptise.runtime import BudgetConfig, BudgetState, ToolCostAnnotation
@@ -78,11 +78,10 @@ auth = JWTAuth(secret="dev-secret")
 
 
 def build_billing(approver):
-    server = MCPServer(name="billing")
-    server.add_middleware(AuthMiddleware(auth))                    # identity first
+    server = MCPServer(name="billing", auth=auth)                  # identity first
     server.add_middleware(ApprovalGateMiddleware(approver, timeout=5))
 
-    @server.tool(auth=True, roles=["clerk"], requires_approval=True)
+    @server.tool(roles=["clerk"], requires_approval=True)
     async def refund(order_id: str, amount: float) -> dict:
         """Refund an order — a human must approve before money moves."""
         return {"order_id": order_id, "amount": amount, "status": "refunded"}

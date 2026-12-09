@@ -48,25 +48,26 @@ After mounting, the tools are registered as `db_query` and `db_tables` (prefix +
 ### Creating a router
 
 ```python
-from promptise.mcp.server import MCPRouter
+from promptise.mcp.server import HasScope, MCPRouter
 
 analytics_router = MCPRouter(
     prefix="analytics",    # Prepended to tool names: "analytics_<name>"
     tags=["reporting"],    # Default tags merged with per-tool tags
-    auth=True,             # Override: force auth on all tools in this router
-    guards=[RequireAuth()],  # Router-level guards applied to all tools
+    guard=HasScope("analytics:read"),  # Router-level guard applied to all tools
 )
 ```
 
-`MCPRouter(*, prefix="", tags=None, auth=None, middleware=None, guards=None)`:
+`MCPRouter(*, prefix="", tags=None, auth=None, middleware=None, guards=None, roles=None, guard=None)`:
 
 | Parameter | Default | Description |
 |---|---|---|
 | `prefix` | `""` | Prepended to tool names with an underscore |
 | `tags` | `None` | Merged with each registration's tags |
-| `auth` | `None` | `True` / `False` overrides every registration's `auth`; `None` keeps each one's own |
+| `auth` | `None` | `True` requires an authenticated caller for every registration. Only needed on a [server without `auth=`](auth-security.md#servers-without-auth). `False` never opens a registration. Must be `True`, `False` or `None`; anything else raises `TypeError` |
 | `middleware` | `None` | Middleware for this router's tools, resources and prompts, run after the server's |
-| `guards` | `None` | Guards added to every registration (before its own guards) |
+| `guards` | `None` | Guards added to every registration (before its own guards); all must pass |
+| `roles` | `None` | A caller needs one of these roles for every registration, in addition to the registration's own `roles=` |
+| `guard` | `None` | One guard or guard expression (`&`, `\|`, `~`) added to every registration |
 
 ### Registering tools on a router
 
@@ -97,16 +98,23 @@ async def report_prompt(metric: str) -> str:
     return f"Analyze the trend for {metric} over the last 30 days."
 ```
 
-URIs and prompt names are not prefixed. The router's `auth`, `guards`, `middleware` and `tags` apply to its resources and prompts exactly as they do to its tools.
+URIs and prompt names are not prefixed. The router's `roles`, `guard`, `guards`, `middleware` and `tags` apply to its resources and prompts exactly as they do to its tools.
 
 ### Mounting routers on the server
 
 ```python
-server = MCPServer(name="platform")
-server.include_router(analytics_router)
+from promptise.mcp.server import JWTAuth, MCPServer
 
-# Add an extra prefix and tags at mount time
-server.include_router(analytics_router, prefix="v2", tags=["v2"])
+# The router's guard and roles need a verified caller: give the server a provider
+server = MCPServer(name="platform", auth=JWTAuth(secret="your-secret-key-min-32-chars-long!!"))
+server.include_router(analytics_router)
+```
+
+Add an extra prefix and tags at mount time. Resource URIs and prompt names are not prefixed, so include a router that has them only once per server:
+
+```python
+v2_server = MCPServer(name="platform-v2", auth=JWTAuth(secret="your-secret-key-min-32-chars-long!!"))
+v2_server.include_router(analytics_router, prefix="v2", tags=["v2"])
 # Tool names: "v2_analytics_daily_report", ...
 ```
 
@@ -248,13 +256,15 @@ server.add_middleware(AuditMiddleware(audit_trail))
 
 ### Middleware ordering
 
-Middleware runs in **registration order**: the first middleware added is the outermost layer:
+Middleware runs in **registration order**: the first middleware added is the outermost layer. `MCPServer(auth=...)` puts authentication ahead of the middleware you add:
 
 ```python
-server.add_middleware(AuthMiddleware(jwt_auth))   # 1. Runs first (outermost)
+server = MCPServer(name="api", auth=jwt_auth)      # 1. Auth runs first (outermost)
 server.add_middleware(LoggingMiddleware())         # 2. Runs second
 server.add_middleware(TimeoutMiddleware())         # 3. Runs third (innermost)
 ```
+
+To run an observing middleware ahead of authentication, add it with `server.add_middleware(mw, before_auth=True)`. It sees a call that authentication refuses only when that call reaches MCP: over stdio, or over HTTP on a server with a `public=True` definition. It never sees a request the HTTP transport answers with `401`, and never a call to an unknown name. See [Middleware that runs before authentication](auth-security.md#middleware-that-runs-before-authentication).
 
 The execution flow for a tool call:
 
@@ -316,7 +326,7 @@ def audit_helper() -> str:
 
 | Symbol | Type | Description |
 |---|---|---|
-| `MCPRouter(prefix, tags, auth, middleware, guards)` | Class | Modular tool/resource/prompt grouping |
+| `MCPRouter(prefix, tags, auth, middleware, guards, roles, guard)` | Class | Modular tool/resource/prompt grouping |
 | `router.tool(...)` | Decorator | Register a tool on the router |
 | `router.resource(uri, ...)` | Decorator | Register a resource on the router |
 | `router.resource_template(uri, ...)` | Decorator | Register a resource template on the router |
@@ -335,7 +345,7 @@ def audit_helper() -> str:
     Middleware chains are compiled once when the server is built into closures, so no chain is assembled per request. Middleware added after the server starts serving is not part of the compiled chain.
 
 !!! warning "Middleware order matters"
-    Authentication middleware must run **before** any middleware that reads `ctx.client_id` or `ctx.state["roles"]`. Place `AuthMiddleware` first in your chain.
+    Authentication must run **before** any middleware that reads `ctx.client_id` or `ctx.state["roles"]`. `MCPServer(auth=...)` places `AuthMiddleware` first for you.
 
 !!! tip "Router prefix convention"
     Use short, lowercase prefixes that describe the domain: `db`, `users`, `reports`. The underscore separator is added automatically.

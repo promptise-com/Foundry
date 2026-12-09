@@ -1922,8 +1922,7 @@ def register_tenant_scoped_approvals(server: MCPServer, approver: PendingApprove
     @server.tool(
         name="approvals_list",
         description="List this tenant's tool calls awaiting human approval.",
-        auth=True,
-        guards=[HasRole("approver")],
+        guard=HasRole("approver"),
         tags=["approvals"],
     )
     async def approvals_list(ctx: RequestContext) -> list[dict[str, Any]]:
@@ -1933,8 +1932,7 @@ def register_tenant_scoped_approvals(server: MCPServer, approver: PendingApprove
     @server.tool(
         name="approvals_decide",
         description="Approve or deny one of this tenant's pending tool calls by request id.",
-        auth=True,
-        guards=[HasRole("approver")],
+        guard=HasRole("approver"),
         tags=["approvals"],
     )
     async def approvals_decide(
@@ -2120,7 +2118,7 @@ def _render_server_module(plan: MCPcastPlan) -> str:
     )
     imports = ["MCPServer"]
     if api_key:
-        imports += ["APIKeyAuth", "AuthMiddleware"]
+        imports += ["APIKeyAuth"]
     config_names = ["INSTRUCTIONS", "SERVER_NAME", "SERVER_VERSION"]
     if loopback:
         config_names.append("PUBLIC")
@@ -2173,16 +2171,7 @@ def _render_server_module(plan: MCPcastPlan) -> str:
             "            still holding <...> from .env.example, or a key copied from the",
             "            documentation (sk-acme, sk-reviewer), which anyone can read.",
         ]
-    lines += [
-        '    """',
-        f"    server = {'LoopbackOnlyServer' if loopback else 'MCPServer'}(",
-        "        name=SERVER_NAME,",
-        "        version=SERVER_VERSION,",
-        "        instructions=INSTRUCTIONS,",
-    ]
-    if api_key:
-        lines.append("        require_tenant=True,")
-    lines.append("    )")
+    lines.append('    """')
     if api_key:
         lines += [
             "    # MCP clients authenticate with an API key; each key names a tenant whose",
@@ -2205,8 +2194,19 @@ def _render_server_module(plan: MCPcastPlan) -> str:
             '            "be a secret of your own — mint one with "',
             '            "python -c \'import secrets; print(\\"sk-\\" + secrets.token_urlsafe(32))\'"',
             "        )",
-            "    server.add_middleware(AuthMiddleware(APIKeyAuth(keys=keys)))",
         ]
+    lines += [
+        f"    server = {'LoopbackOnlyServer' if loopback else 'MCPServer'}(",
+        "        name=SERVER_NAME,",
+        "        version=SERVER_VERSION,",
+        "        instructions=INSTRUCTIONS,",
+    ]
+    if api_key:
+        lines += [
+            "        auth=APIKeyAuth(keys=keys),  # every tool needs a verified caller",
+            "        require_tenant=True,",
+        ]
+    lines.append("    )")
     lines += [
         "    install_approval_gate(server, approval_handler)",
         "    upstream = Upstream(http_client)",

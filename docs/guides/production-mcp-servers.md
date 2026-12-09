@@ -115,25 +115,22 @@ async def task_summary(project: str, status: str = "all") -> str:
 
 ## Step 4: Authentication and Client Context
 
-Add JWT authentication to protect sensitive tools. After authentication, every tool receives a structured `ClientContext` with the caller's identity, roles, scopes, and JWT claims:
+Add JWT authentication with `auth=` on the server. Every tool then needs a verified caller unless it says `public=True`. Every protected tool receives a structured `ClientContext` with the caller's identity, roles, scopes, and JWT claims. A `public=True` tool receives it only for a caller who sends a valid token; everyone else is served as `"anonymous"`.
 
 ```python
-from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JWTAuth, RequestContext,
-)
+from promptise.mcp.server import MCPServer, JWTAuth, RequestContext
 
 jwt_auth = JWTAuth(secret="your-secret-key-min-32-chars-long!!")
-server = MCPServer(name="task-api", version="1.0.0")
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="task-api", version="1.0.0", auth=jwt_auth)
 
-# Public tool -- no auth required
+# Public tool: no auth required, and the caller is not identified
+@server.tool(public=True)
+async def server_info() -> dict:
+    """Version and documentation link, for anyone."""
+    return {"version": "1.0.0", "docs": "https://example.com/docs"}
+
+# Protected tool: requires a valid JWT
 @server.tool()
-async def health_check() -> dict:
-    """Check server health."""
-    return {"status": "healthy"}
-
-# Protected tool -- requires valid JWT
-@server.tool(auth=True)
 async def create_task(ctx: RequestContext, title: str) -> dict:
     """Create a task (authenticated users only)."""
     return {
@@ -142,17 +139,19 @@ async def create_task(ctx: RequestContext, title: str) -> dict:
         "created_by": ctx.client.client_id,  # Structured client identity
     }
 
-# Role-restricted tool -- requires 'admin' role in JWT claims
-@server.tool(auth=True, roles=["admin"])
+# Role-restricted tool: requires the 'admin' role in the JWT claims
+@server.tool(roles=["admin"])
 async def delete_task(task_id: str) -> dict:
     """Delete a task (admin only)."""
     return {"deleted": task_id}
 ```
 
+One public tool changes how the whole server answers over HTTP: a request without a valid token is no longer refused with `401`, and each call to a protected tool returns an `AUTHENTICATION_ERROR` result instead. Leave every tool protected when you want the `401`, and use the built-in `GET /health` and `GET /health/ready` routes for probes: they never need a credential. See [Public definitions](../mcp/server/auth-security.md#public-definitions).
+
 The `ctx.client` object gives you typed access to everything about the caller:
 
 ```python
-@server.tool(auth=True)
+@server.tool()
 async def whoami(ctx: RequestContext) -> dict:
     """Return full client identity."""
     return {
@@ -191,31 +190,31 @@ Guards enforce fine-grained permissions after authentication. Use role-based gua
 from promptise.mcp.server import HasRole, HasAllRoles, HasScope, HasAllScopes, RequireClientId
 
 # Any ONE of these roles grants access
-@server.tool(auth=True, guards=[HasRole("admin", "manager")])
+@server.tool(guard=HasRole("admin", "manager"))
 async def approve_task(task_id: str) -> dict:
     """Approve a task (admin or manager)."""
     return {"approved": task_id}
 
 # ALL roles required
-@server.tool(auth=True, guards=[HasAllRoles("admin", "billing")])
+@server.tool(guard=HasAllRoles("admin", "billing"))
 async def refund_payment(payment_id: str) -> dict:
     """Refund a payment (requires both admin AND billing roles)."""
     return {"refunded": payment_id}
 
 # OAuth2 scope-based access (reads from JWT "scope" claim)
-@server.tool(auth=True, guards=[HasScope("tasks:write")])
+@server.tool(guard=HasScope("tasks:write"))
 async def bulk_update(task_ids: list[str]) -> dict:
     """Bulk update tasks (requires tasks:write scope)."""
     return {"updated": len(task_ids)}
 
 # All scopes required
-@server.tool(auth=True, guards=[HasAllScopes("tasks:read", "tasks:write")])
+@server.tool(guard=HasAllScopes("tasks:read", "tasks:write"))
 async def export_and_archive(project: str) -> dict:
     """Export and archive (requires both read AND write scopes)."""
     return {"archived": project}
 
 # Restrict to specific client identifiers
-@server.tool(auth=True, guards=[RequireClientId("agent-prod", "agent-staging")])
+@server.tool(guard=RequireClientId("agent-prod", "agent-staging"))
 async def deploy(version: str) -> dict:
     """Deploy (only specific agents allowed)."""
     return {"deployed": version}
@@ -232,10 +231,10 @@ Requires all scopes [tasks:read, tasks:write], client has [tasks:read], missing 
 
 ## Step 6: Client Enrichment Hook
 
-Use `on_authenticate` to add custom data to the client context after authentication: look up user profiles, load permissions from a database, or inject organization metadata:
+Use `on_authenticate` to add custom data to the client context after authentication: look up user profiles, load permissions from a database, or inject organization metadata. Pass an `AuthMiddleware` with the hook as `auth=`:
 
 ```python
-from promptise.mcp.server import AuthMiddleware, JWTAuth, RequestContext, ToolError
+from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer, RequestContext, ToolError
 
 async def enrich_client(client, ctx):
     """Called after every successful authentication."""
@@ -246,9 +245,13 @@ async def enrich_client(client, ctx):
     client.extra["feature_flags"] = org.feature_flags
 
 jwt_auth = JWTAuth(secret="your-secret-key-min-32-chars-long!!")
-server.add_middleware(AuthMiddleware(jwt_auth, on_authenticate=enrich_client))
+server = MCPServer(
+    name="task-api",
+    version="1.0.0",
+    auth=AuthMiddleware(jwt_auth, on_authenticate=enrich_client),
+)
 
-@server.tool(auth=True)
+@server.tool()
 async def premium_feature(ctx: RequestContext) -> dict:
     """A feature only available on premium plans."""
     if ctx.client.extra.get("plan") != "premium":
@@ -260,13 +263,13 @@ async def premium_feature(ctx: RequestContext) -> dict:
 
 ## Step 7: Routers
 
-Organize tools by domain with `MCPRouter`. Each router adds a prefix and can apply shared auth, tags, and guards:
+Organize tools by domain with `MCPRouter`. Each router adds a prefix and can apply shared tags, roles and guards. The server's `auth=` already covers every tool in a router:
 
 ```python
 from promptise.mcp.server import MCPRouter
 
 # Task management tools
-task_router = MCPRouter(prefix="tasks", tags=["tasks"], auth=True)
+task_router = MCPRouter(prefix="tasks", tags=["tasks"])
 
 @task_router.tool(name="list")
 async def list_tasks(status: str = "all") -> list[dict]:
@@ -279,7 +282,7 @@ async def create(title: str) -> dict:
     return {"id": "1", "title": title}
 
 # User management tools
-user_router = MCPRouter(prefix="users", tags=["users"], auth=True)
+user_router = MCPRouter(prefix="users", tags=["users"], roles=["admin"])  # admin role for every tool
 
 @user_router.tool()
 async def list_users() -> list[dict]:
@@ -386,7 +389,7 @@ async def process_data(data: str, bg: BackgroundTasks = Depends(BackgroundTasks)
 **Request tracing** propagates a unique ID through the entire request lifecycle. Clients send `X-Request-ID` headers (or one is generated automatically), and you can use it for distributed debugging:
 
 ```python
-@server.tool(auth=True)
+@server.tool()
 async def traced_operation(ctx: RequestContext, data: str) -> dict:
     """An operation with full tracing context."""
     # Request ID available on every context
@@ -403,7 +406,7 @@ async def traced_operation(ctx: RequestContext, data: str) -> dict:
 ```python
 from promptise.mcp.server import ToolResponse
 
-@server.tool(auth=True)
+@server.tool()
 async def create_order(ctx: RequestContext, product_id: str, qty: int) -> ToolResponse:
     """Create an order with audit metadata."""
     order = await db.create_order(product_id, qty)
@@ -514,18 +517,21 @@ from promptise.mcp.server import (
     HasScope, RequestContext, ToolResponse,
 )
 
-# Server setup
-server = MCPServer(name="task-api", version="1.0.0")
-jwt_auth = JWTAuth(secret="your-production-secret-key-here!!")
-cache = InMemoryCache(max_size=500)
-
 # Client enrichment
 async def enrich(client, ctx):
     client.extra["tier"] = "enterprise"
 
-# Middleware stack
+# Server setup: auth= makes every tool require a verified caller
+jwt_auth = JWTAuth(secret="your-production-secret-key-here!!")
+server = MCPServer(
+    name="task-api",
+    version="1.0.0",
+    auth=AuthMiddleware(jwt_auth, on_authenticate=enrich),
+)
+cache = InMemoryCache(max_size=500)
+
+# Middleware stack (authentication already runs first)
 server.add_middleware(LoggingMiddleware())
-server.add_middleware(AuthMiddleware(jwt_auth, on_authenticate=enrich))
 server.add_middleware(TimeoutMiddleware(default_timeout=30.0))
 server.add_middleware(RateLimitMiddleware(rate_per_minute=100))
 
@@ -538,7 +544,7 @@ async def list_tasks(status: str = "all") -> list[dict]:
     """List tasks with optional status filter."""
     return [{"id": "1", "title": "Example", "status": "open"}]
 
-@tasks.tool(auth=True, guards=[HasScope("tasks:write")])
+@tasks.tool(guard=HasScope("tasks:write"))
 async def create_task(ctx: RequestContext, title: str, priority: int = 3) -> ToolResponse:
     """Create a new task with audit trail."""
     return ToolResponse(
@@ -546,7 +552,7 @@ async def create_task(ctx: RequestContext, title: str, priority: int = 3) -> Too
         metadata={"actor": ctx.client.client_id, "action": "task.create"},
     )
 
-@tasks.tool(auth=True, roles=["admin"])
+@tasks.tool(roles=["admin"])
 async def delete_task(task_id: str) -> dict:
     """Delete a task (admin only)."""
     return {"deleted": task_id}

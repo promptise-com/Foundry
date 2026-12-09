@@ -54,16 +54,14 @@ Here is the whole mechanism in one runnable file. It stands up a billing server,
 import asyncio
 
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JWTAuth, AuditMiddleware, TestClient, RequestContext,
+    MCPServer, JWTAuth, AuditMiddleware, TestClient, RequestContext,
 )
 
 SECRET = "rotate-me-in-prod"          # in prod: PROMPTISE_AUDIT_SECRET from a vault
 
-server = MCPServer(name="billing-api")
-
 # 1. Verify the caller's JWT server-side — the principal is CHECKED, not asserted.
 auth = JWTAuth(secret=SECRET)
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="billing-api", auth=auth)
 
 # 2. Write each call to an HMAC-chained audit. The verified subject / issuer /
 #    audience / roles land as a first-class `identity` field in every entry.
@@ -71,7 +69,7 @@ audit = AuditMiddleware(log_path="billing-audit.jsonl", signed=True, hmac_secret
 server.add_middleware(audit)
 
 
-@server.tool(auth=True)
+@server.tool()
 async def issue_refund(order_id: str, amount: float, ctx: RequestContext) -> dict:
     """Issue a refund. Requires a valid, verified identity."""
     return {"order_id": order_id, "refunded": amount, "by": ctx.client.subject}

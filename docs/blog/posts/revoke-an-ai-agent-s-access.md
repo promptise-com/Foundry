@@ -114,22 +114,20 @@ Server-side, the resource verifies the token against the IdP's published keys â€
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JwksAuth, RequireClientId, AuditMiddleware,
+    MCPServer, JwksAuth, RequireClientId, AuditMiddleware,
 )
 
-server = MCPServer(name="billing")
-
 # Verify tokens this IdP issued for THIS resource. `audience` is mandatory.
-server.add_middleware(AuthMiddleware(JwksAuth.from_discovery(
+server = MCPServer(name="billing", auth=JwksAuth.from_discovery(
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing",
-)))
+))
 
 # Each entry records the VERIFIED acting agent inside a tamper-evident HMAC chain.
 server.add_middleware(AuditMiddleware(log_path="billing-audit.jsonl", signed=True))
 
 
-@server.tool(auth=True, guards=[RequireClientId("billing-bot")])
+@server.tool(guard=RequireClientId("billing-bot"))
 async def issue_refund(ctx, invoice_id: str, amount: float) -> str:
     # ctx.client.subject -> the verified identity of the calling agent
     return f"Refunded {amount} on {invoice_id}"

@@ -44,6 +44,13 @@ RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND"
 PROMPT_NOT_FOUND = "PROMPT_NOT_FOUND"
 
 
+async def _verify_before_not_found(server: Any, name: str, meta: Any) -> None:
+    """An unverified caller learns nothing from asking for an unknown name."""
+    verify = getattr(server, "_verify_before_not_found", None)
+    if verify is not None:
+        await verify(name, meta)
+
+
 async def read_resource(
     server: Any,
     uri: str,
@@ -67,6 +74,7 @@ async def read_resource(
     if definition is None:
         match = registry.match_template(uri)
         if match is None:
+            await _verify_before_not_found(server, uri, meta)
             raise ResourceError(
                 f"Resource not found: {uri}",
                 code=RESOURCE_NOT_FOUND,
@@ -105,6 +113,7 @@ async def get_prompt(
     """
     definition = server._prompt_registry.get(name)
     if definition is None:
+        await _verify_before_not_found(server, name, meta)
         raise PromptError(
             f"Prompt not found: {name}",
             code=PROMPT_NOT_FOUND,
@@ -187,8 +196,12 @@ async def _run(
 
             handler = _guarded
 
+        from ._auth import chain_with_router_auth
+
         chain = compile_middleware_chain(
-            [*server._middlewares, *extra_middleware, *definition.router_middleware]
+            chain_with_router_auth(
+                [*server._middlewares, *extra_middleware], definition.router_middleware
+            )
         )
         return await chain(ctx, handler, arguments)
     except MCPError:

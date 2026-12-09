@@ -77,12 +77,13 @@ default. The `scope` argument widens that, and you opt in explicitly:
 | `"shared"` | Everyone | Data that is the same for every caller: public reference data, weather, exchange rates |
 
 ```python
-@server.tool(auth=True)
+# server = MCPServer(..., auth=...)
+@server.tool()
 @cached(ttl=300)                       # per caller
 async def my_open_tickets(ctx: RequestContext) -> list[dict]:
     return await db.tickets(owner=ctx.client.client_id)
 
-@server.tool(auth=True)
+@server.tool()
 @cached(ttl=300, scope="tenant")       # one entry per tenant
 async def org_holidays(ctx: RequestContext) -> list[str]:
     return await db.holidays(org=ctx.client.tenant_id)
@@ -175,20 +176,28 @@ TTLs are stored with millisecond precision, so a sub-second `ttl` (say
 Apply caching to all tools server-wide (instead of per-tool with `@cached`):
 
 ```python
-from promptise.mcp.server import AuthMiddleware, CacheMiddleware, InMemoryCache
+import os
+
+from promptise.mcp.server import CacheMiddleware, InMemoryCache, JWTAuth, MCPServer
 
 cache = InMemoryCache(max_size=200)
-server.add_middleware(AuthMiddleware(auth))          # identify the caller first
+auth = JWTAuth(secret=os.environ["JWT_SECRET"])
+server = MCPServer(name="api", auth=auth)            # identifies the caller first
 server.add_middleware(CacheMiddleware(backend=cache, ttl=120))
 ```
 
 Entries are keyed on the server, the tool, its arguments and the caller,
 with the same `scope` choices as `@cached` (default `"client"`).
 
-- **Add `AuthMiddleware` first.** Middleware runs in the order added. If
-  `CacheMiddleware` runs before the caller is identified, calls to
+- **Identify the caller first.** `MCPServer(auth=...)` authenticates before
+  the middleware you add. On a server without `auth=`, middleware runs in
+  the order added, so add `AuthMiddleware` first. If `CacheMiddleware` runs
+  before the caller is identified, calls to
   authenticated tools skip the cache (and a warning is logged once) rather
   than share entries between callers.
+- **A `public=True` tool has one entry for everyone.** No caller is
+  identified for it, so every caller, authenticated or not, shares its
+  cached result. Mark it `cache=False` when that is not what you want.
 - **Guards run on cache hits.** A hit still evaluates the tool's guards, so
   a cached result is never returned to a caller the tool would refuse.
 - **It caches every tool that doesn't opt out**: a second identical call
@@ -252,13 +261,15 @@ An agent enters a retry loop and hammers your server with 1000 requests per seco
 Apply token-bucket rate limiting globally or per-tool:
 
 ```python
+import os
+
 from promptise.mcp.server import (
-    MCPServer, RateLimitMiddleware, TokenBucketLimiter,
+    JWTAuth, MCPServer, RateLimitMiddleware, TokenBucketLimiter,
 )
 
-server = MCPServer(name="api")
+server = MCPServer(name="api", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
 
-# Global rate limit: 120 requests/minute per client
+# 120 requests/minute per client: auth= identifies the caller before the limiter runs
 server.add_middleware(RateLimitMiddleware(
     limiter=TokenBucketLimiter(rate_per_minute=120, burst=20),
 ))
@@ -278,16 +289,37 @@ It applies to tool calls, resource reads and prompt requests.
 
 !!! warning "Per client needs authentication first"
     Buckets are per client (and per tenant) only when `ctx.client_id` is set
-    by the time the limiter runs. That takes an `AuthMiddleware` added
-    **before** `RateLimitMiddleware` (middleware runs in the order it is
-    added) and an authenticated tool: `auth=True`, `roles=[...]`, or
-    `MCPServer(require_auth=True)`. Otherwise every caller shares one
+    by the time the limiter runs. `MCPServer(auth=...)` does that for every
+    tool that is not `public=True`: it authenticates before the middleware
+    you add. On a server without `auth=`, it takes an `AuthMiddleware`
+    added **before** `RateLimitMiddleware` (middleware runs in the order it
+    is added) and an authenticated tool. Otherwise every caller shares one
     `"global"` bucket, and one runaway client throttles everyone. When an
     `AuthMiddleware` is installed but cannot identify the caller for the
     limiter (it runs after the limiter, or the tool is not authenticated),
     the server logs a warning at startup naming the affected tools. Pass
     `key_func=` to choose the key yourself when one shared bucket is what
     you want.
+
+!!! warning "A `public=True` tool has one bucket for all anonymous callers"
+    A public tool identifies a caller who sends a valid credential, and that
+    caller has their own bucket. Callers without a valid credential are not
+    identified and share one bucket, so anyone who can reach the server can
+    use up the limit for every other anonymous caller. The server logs a
+    warning at startup naming such
+    tools. Leave the tool protected, or pass a `key_func=` that returns a key
+    from something you trust, for example a header your reverse proxy sets:
+
+    ```python
+    from promptise.mcp.server import RateLimitMiddleware, RequestContext
+
+    def bucket_key(ctx: RequestContext) -> str:
+        if ctx.client_id:                               # a verified caller
+            return f"client:{ctx.client_id}"
+        return f"addr:{ctx.meta.get('x-real-ip', 'unknown')}"   # set by your proxy
+
+    limiter = RateLimitMiddleware(rate_per_minute=120, key_func=bucket_key)
+    ```
 
 ### Per-tool rate limits
 
@@ -349,7 +381,7 @@ limiter picks the bucket size from it:
 
 ```python
 from promptise.mcp.server import (
-    APIKeyAuth, AuthMiddleware, MCPServer, RateLimitMiddleware,
+    APIKeyAuth, MCPServer, RateLimitMiddleware,
     RequestContext, TokenBucketLimiter,
 )
 
@@ -373,11 +405,10 @@ def tier_key(ctx: RequestContext) -> str:
     return f"{tier}|{ctx.client_id}"
 
 
-server = MCPServer(name="api", require_auth=True)  # every tool identifies its caller
-server.add_middleware(AuthMiddleware(APIKeyAuth(keys={
+server = MCPServer(name="api", auth=APIKeyAuth(keys={  # every tool identifies its caller
     "sk-free": {"client_id": "free-bot", "roles": []},
     "sk-premium": {"client_id": "premium-bot", "roles": ["premium"]},
-})))
+}))
 server.add_middleware(RateLimitMiddleware(TieredLimiter(), key_func=tier_key))
 
 

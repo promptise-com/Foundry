@@ -24,21 +24,20 @@ Start with one agent. Add a second only when the work needs different instructio
 Several agents can call the same MCP server. Give each agent its own token, and let the server decide which tools each one may call. The server checks a JWT and the role claims in it:
 
 ```python title="team_tools.py"
-from promptise.mcp.server import AuthMiddleware, HasRole, JWTAuth, MCPServer
+from promptise.mcp.server import HasRole, JWTAuth, MCPServer
 
 jwt_auth = JWTAuth(secret="change-me-shared-secret")
 
-server = MCPServer(name="team-tools")
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="team-tools", auth=jwt_auth)
 
 
-@server.tool(auth=True, guards=[HasRole("researcher")])
+@server.tool(guard=HasRole("researcher"))
 async def web_search(query: str) -> str:
     """Search the web (researcher role only)."""
     return f"3 results for {query!r}"
 
 
-@server.tool(auth=True, guards=[HasRole("writer")])
+@server.tool(guard=HasRole("writer"))
 async def publish(title: str, body: str) -> str:
     """Publish an article (writer role only)."""
     return f"Published {title!r}"

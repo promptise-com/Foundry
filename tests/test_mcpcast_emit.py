@@ -2721,3 +2721,23 @@ class TestPathParameterStyle:
             client = TestClient(mod.build_server(http_client=http))
             await client.call_tool("get_flag", {"on": True, "ids": [1, 2, 3]})
         assert upstream.requests[0].url.path == "/flags/true/1,2,3"
+
+
+def test_api_key_project_is_written_in_the_auth_first_style(tmp_path, monkeypatch) -> None:
+    """Generated code builds the server with ``auth=`` and raises no deprecation."""
+    import warnings
+
+    monkeypatch.setenv(
+        "MCPCAST_CLIENT_KEYS",
+        json.dumps({"sk-own-key": {"client_id": "a", "tenant_id": "acme", "roles": []}}),
+    )
+    monkeypatch.setenv("MCPCAST_UPSTREAM_TOKENS", json.dumps({"acme": "Bearer acme"}))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        _plan, out, mod = _generate(tmp_path, auth=AuthMode.API_KEY, profile=SafetyProfile.FULL)
+        server = mod.build_server()
+    source = "".join(p.read_text() for p in (out / "petstore_mcp").rglob("*.py"))
+    assert "auth=APIKeyAuth(keys=keys)" in source
+    assert "AuthMiddleware" not in source and "auth=True" not in source
+    assert server._auth_default is True
+    assert all(t.auth and not t.public for t in server._tool_registry.list_all())

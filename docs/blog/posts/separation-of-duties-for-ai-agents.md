@@ -48,26 +48,24 @@ The invariant that turns this from a queue into dual control: **`approvals_decid
 ```python
 import asyncio
 from promptise.mcp.server import (
-    APIKeyAuth, AuthMiddleware, ApprovalGateMiddleware,
+    APIKeyAuth, ApprovalGateMiddleware,
     MCPServer, PendingApprover, TestClient,
 )
 
-server = MCPServer(name="billing")
-server.add_middleware(
-    AuthMiddleware(
-        APIKeyAuth(keys={
-            # The caller ALSO holds the approver role — the tempting shortcut
-            # that most stacks leave open. Promptise closes it anyway.
-            "sk-dana": {"client_id": "dana", "roles": ["approver"]},
-            "sk-omar": {"client_id": "omar", "roles": ["approver"]},
-        })
-    )
+server = MCPServer(
+    name="billing",
+    auth=APIKeyAuth(keys={
+        # The caller ALSO holds the approver role: the tempting shortcut
+        # that most stacks leave open. Promptise closes it anyway.
+        "sk-dana": {"client_id": "dana", "roles": ["approver"]},
+        "sk-omar": {"client_id": "omar", "roles": ["approver"]},
+    }),
 )
 approver = PendingApprover(server)  # auto-registers approvals_list / approvals_decide
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=30))
 
 
-@server.tool(auth=True, requires_approval=True)
+@server.tool(requires_approval=True)
 async def refund(order_id: str, amount: float) -> str:
     """Refund an order — blocks until an independent reviewer signs off."""
     return f"refunded {order_id} (${amount})"
@@ -115,7 +113,7 @@ omar approves dana's call -> {"resolved": true, "request_id": "…", "approved":
 tool result             -> refunded A-1 ($5000.0)
 ```
 
-Two details make this hold under scrutiny. First, `AuthMiddleware` runs before the gate, so every request — the refund *and* the decision — carries a verified `client_id`; the reviewer identity the invariant compares against is authenticated, not asserted. Second, the check is server-side, so it applies no matter which MCP client calls the tool: a chat agent, a cron job, a curl command, or a second agent all inherit the same "you can't approve your own call" rule. It's an invariant of the tool, not a courtesy of the caller — the same philosophy that makes the gate [refuse to ship ungated](build-time-enforced-approval-gate-mcp.md) in the first place. A role check alone would have let `dana` through, because she holds `approver`; the identity comparison is what makes it genuine dual control.
+Two details make this hold under scrutiny. First, the server's `auth=` provider runs before the gate, so every request, the refund *and* the decision, carries a verified `client_id`; the reviewer identity the invariant compares against is authenticated, not asserted. Second, the check is server-side, so it applies no matter which MCP client calls the tool: a chat agent, a cron job, a curl command, or a second agent all inherit the same "you can't approve your own call" rule. It's an invariant of the tool, not a courtesy of the caller: the same philosophy that makes the gate [refuse to ship ungated](build-time-enforced-approval-gate-mcp.md) in the first place. A role check alone would have let `dana` through, because she holds `approver`; the identity comparison is what makes it genuine dual control.
 
 ## Frequently asked questions
 

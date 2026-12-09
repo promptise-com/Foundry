@@ -47,12 +47,22 @@ class MCPRouter:
     Args:
         prefix: Prepended to all tool names (e.g. ``"db"`` → ``"db_search"``).
         tags: Default tags merged with per-tool tags.
-        auth: If set, overrides the per-tool / per-resource / per-prompt
-            auth flag.
+        auth: ``True`` requires authentication for every tool, resource and
+            prompt in the router and its sub-routers.  A router can only add
+            authentication: ``auth=False`` never opens a definition that was
+            registered with ``auth=True``.
         middleware: Router-level middleware (runs after server middleware)
             for the router's tools, resources and prompts.
         guards: Router-level guards applied to all tools, resources and
-            prompts.
+            prompts.  All must pass.
+        roles: Roles shorthand for the whole router: a caller needs one of
+            them for every tool, resource and prompt in it.
+        guard: One guard expression for the whole router, such as
+            ``HasRole("admin") | HasScope("billing")``.
+
+    Rules add up: a definition must pass the guards of every router around
+    it and its own.  A ``public=True`` definition cannot sit in a router
+    that requires a caller.
     """
 
     def __init__(
@@ -63,13 +73,33 @@ class MCPRouter:
         auth: bool | None = None,
         middleware: list[Any] | None = None,
         guards: list[Any] | None = None,
+        roles: list[str] | None = None,
+        guard: Any | None = None,
     ) -> None:
+        from ._guards import HasRole, resolve_access
+
+        if auth is not None and not isinstance(auth, bool):
+            raise TypeError(
+                "MCPRouter(auth=...) takes True or False, got "
+                f"{type(auth).__name__}. The auth provider belongs on the server: "
+                "MCPServer(auth=provider)."
+            )
+        _, router_guards = resolve_access(
+            what="router",
+            public=False,
+            auth=bool(auth),
+            roles=roles,
+            guards=guards,
+            guard=guard,
+        )
+        if roles:
+            router_guards.append(HasRole(*roles))
         self.config = RouterConfig(
             prefix=prefix,
             tags=tags or [],
             auth=auth,
             middleware=middleware or [],
-            guards=guards or [],
+            guards=router_guards,
         )
         self._tool_registry = ToolRegistry()
         self._resource_registry = ResourceRegistry()
@@ -91,6 +121,8 @@ class MCPRouter:
         timeout: float | None = None,
         guards: list[Any] | None = None,
         roles: list[str] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         # Tool annotations (MCP spec hints)
         title: str | None = None,
         read_only_hint: bool | None = None,
@@ -112,7 +144,9 @@ class MCPRouter:
         prefix when it is included: ``billing_charge_v1_0`` and
         ``billing_charge``.
         """
-        all_guards = list(guards or [])
+        from ._guards import as_guard_list
+
+        all_guards = as_guard_list(guards)
         if roles:
             from ._guards import HasRole
 
@@ -152,6 +186,8 @@ class MCPRouter:
                 timeout=timeout,
                 guards=all_guards,
                 roles=roles,
+                public=public,
+                guard=guard,
                 annotations=annotations,
                 max_concurrent=max_concurrent,
                 requires_approval=requires_approval,
@@ -181,6 +217,8 @@ class MCPRouter:
         auth: bool = False,
         roles: list[str] | None = None,
         guards: list[Any] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         rate_limit: str | None = None,
         timeout: float | None = None,
     ) -> Callable[..., Any]:
@@ -198,6 +236,8 @@ class MCPRouter:
                 auth=auth,
                 roles=roles,
                 guards=guards,
+                public=public,
+                guard=guard,
                 rate_limit=rate_limit,
                 timeout=timeout,
             )
@@ -217,6 +257,8 @@ class MCPRouter:
         auth: bool = False,
         roles: list[str] | None = None,
         guards: list[Any] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         rate_limit: str | None = None,
         timeout: float | None = None,
     ) -> Callable[..., Any]:
@@ -234,6 +276,8 @@ class MCPRouter:
                 auth=auth,
                 roles=roles,
                 guards=guards,
+                public=public,
+                guard=guard,
                 rate_limit=rate_limit,
                 timeout=timeout,
             )
@@ -251,6 +295,8 @@ class MCPRouter:
         auth: bool = False,
         roles: list[str] | None = None,
         guards: list[Any] | None = None,
+        public: bool = False,
+        guard: Any | None = None,
         rate_limit: str | None = None,
         timeout: float | None = None,
     ) -> Callable[..., Any]:
@@ -265,6 +311,8 @@ class MCPRouter:
                 auth=auth,
                 roles=roles,
                 guards=guards,
+                public=public,
+                guard=guard,
                 rate_limit=rate_limit,
                 timeout=timeout,
             )
@@ -336,6 +384,7 @@ def _merge_router(
     extra_tags: list[str] | None = None,
     parent_middleware: list[Any] | None = None,
     parent_guards: list[Any] | None = None,
+    parent_auth: bool = False,
 ) -> None:
     """Recursively merge router registrations into a server.
 
@@ -346,18 +395,44 @@ def _merge_router(
         extra_tags: Additional tags from parent routers.
         parent_middleware: Middleware accumulated from parent routers.
         parent_guards: Guards accumulated from parent routers.
+        parent_auth: Whether an enclosing router requires authentication.
     """
     combined_tags = (extra_tags or []) + router.config.tags
     combined_middleware = (parent_middleware or []) + router.config.middleware
     combined_guards = (parent_guards or []) + router.config.guards
+    # Authentication only adds up from the server down: a router's ``auth``
+    # applies to its sub-routers, and ``auth=False`` cannot remove a
+    # definition's own ``auth=True``.
+    combined_auth = parent_auth or bool(router.config.auth)
+    router_needs_caller = combined_auth or needs_identity(combined_guards)
+
+    def _refuse_public(definition: Any) -> None:
+        """A public definition cannot sit where a caller is required."""
+        if not getattr(definition, "public", False):
+            return
+        label = getattr(definition, "name", None) or getattr(definition, "uri", "")
+        if router_needs_caller:
+            raise ValueError(
+                f"'{label}' is public=True but its router requires an authenticated "
+                "caller (auth=True, roles= or an identity guard). Move it out of the "
+                "router or drop public=True."
+            )
+        if getattr(server, "_require_auth", False):
+            raise ValueError(
+                f"'{label}' is public=True but the server has require_auth=True or "
+                "require_tenant=True, which allows no public definitions."
+            )
 
     # Merge tools
     for tdef in router._tool_registry.list_all():
         prefixed_name = f"{resolved_prefix}_{tdef.name}" if resolved_prefix else tdef.name
         merged_tags = combined_tags + list(tdef.tags)
-        merged_auth = router.config.auth if router.config.auth is not None else tdef.auth
+        _refuse_public(tdef)
+        merged_auth = tdef.auth or combined_auth
         # Force auth when server requires it
-        if hasattr(server, "_require_auth") and server._require_auth:
+        if getattr(server, "_require_auth", False) or (
+            getattr(server, "_auth_default", False) and not tdef.public
+        ):
             merged_auth = True
         merged_guards = combined_guards + list(tdef.guards)
         # A router-level identity guard needs authentication too.
@@ -400,8 +475,11 @@ def _merge_router(
     # Resources and prompts get the router's auth, guards, middleware and
     # tags exactly like tools.  URIs and prompt names are not prefixed.
     def _scoped(definition: Any) -> Any:
-        merged_auth = router.config.auth if router.config.auth is not None else definition.auth
-        if getattr(server, "_require_auth", False):
+        _refuse_public(definition)
+        merged_auth = definition.auth or combined_auth
+        if getattr(server, "_require_auth", False) or (
+            getattr(server, "_auth_default", False) and not definition.public
+        ):
             merged_auth = True
         merged_guards = combined_guards + list(definition.guards)
         return replace(
@@ -432,4 +510,5 @@ def _merge_router(
             extra_tags=combined_tags + sub_config.tags,
             parent_middleware=combined_middleware,
             parent_guards=combined_guards,
+            parent_auth=combined_auth,
         )

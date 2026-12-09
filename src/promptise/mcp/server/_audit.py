@@ -136,7 +136,8 @@ class AuditMiddleware:
     ``error_code`` and still verify.
 
     The middleware only sees requests that reach the MCP layer.  With
-    ``require_auth=True`` on an HTTP transport, a request whose token
+    the HTTP auth gate on (``MCPServer(auth=...)`` with no public
+    definition, or ``require_auth=True``), a request whose token
     fails verification is rejected with ``401`` before that, so it is in
     the HTTP server's access log, not in this audit log.
 

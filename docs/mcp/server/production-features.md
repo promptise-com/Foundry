@@ -11,18 +11,16 @@ The features for running MCP servers in production: caching, rate limiting, heal
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JWTAuth,
+    MCPServer, JWTAuth,
     LoggingMiddleware, TimeoutMiddleware, ConcurrencyLimiter,
     RateLimitMiddleware, MetricsMiddleware, MetricsCollector,
     CircuitBreakerMiddleware, AuditMiddleware,
     HealthCheck, InMemoryCache, cached,
 )
 
-server = MCPServer(name="production-api", version="1.0.0")
-
 # Auth
 jwt = JWTAuth(secret="your-secret-key")
-server.add_middleware(AuthMiddleware(jwt))
+server = MCPServer(name="production-api", version="1.0.0", auth=jwt)
 
 # Observability
 metrics = MetricsCollector()
@@ -42,7 +40,7 @@ health.add_check("database", check_db, required_for_ready=True)
 health.register_resources(server)
 metrics.register_resource(server)
 
-@server.tool(auth=True)
+@server.tool()
 @cached(ttl=300)
 async def expensive_query(query: str) -> dict:
     """Run an expensive query (cached for 5 minutes)."""
@@ -59,7 +57,7 @@ if __name__ == "__main__":
     )
 ```
 
-`run()` binds `127.0.0.1` unless you pass `host`, so a server is reachable from the same machine only until you choose otherwise. Bind `0.0.0.0` deliberately (in a container, or behind a load balancer) together with `AuthMiddleware` (or an authenticating gateway) and `allowed_hosts`; a non-loopback bind without them logs a warning at startup. See [Deployment](deployment.md#host-and-origin-validation).
+`run()` binds `127.0.0.1` unless you pass `host`, so a server is reachable from the same machine only until you choose otherwise. Bind `0.0.0.0` deliberately (in a container, or behind a load balancer) together with `auth=` (or an authenticating gateway) and `allowed_hosts`; a non-loopback bind without them logs a warning at startup. See [Deployment](deployment.md#host-and-origin-validation).
 
 ## Feature Guide
 
@@ -80,29 +78,41 @@ Choose the right page for what you need:
 For production servers, apply middleware in this order (outermost to innermost):
 
 ```python
+import os
+
+from promptise.mcp.server import (
+    AuditMiddleware, CircuitBreakerMiddleware, ConcurrencyLimiter, JWTAuth,
+    LoggingMiddleware, MCPServer, MetricsCollector, MetricsMiddleware,
+    RateLimitMiddleware, TimeoutMiddleware, WebhookMiddleware,
+)
+
+metrics = MetricsCollector()
+
 # 1. Dashboard (auto-inserted when dashboard=True)
-# 2. Audit logging — capture everything
-server.add_middleware(AuditMiddleware(log_path="audit.jsonl"))  # key: PROMPTISE_AUDIT_SECRET
-# 3. Webhooks — alert on errors
+# 2. Auth: auth= rejects unauthenticated requests before the middleware below
+server = MCPServer(name="production-api", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
+# 3. Audit logging: every call by a verified caller (signing key: PROMPTISE_AUDIT_SECRET)
+server.add_middleware(AuditMiddleware(log_path="audit.jsonl"))
+# 4. Webhooks: alert on errors
 server.add_middleware(WebhookMiddleware(url="https://hooks.slack.com/..."))
-# 4. Circuit breaker — fail fast for broken dependencies
+# 5. Circuit breaker: fail fast for broken dependencies
 server.add_middleware(CircuitBreakerMiddleware(failure_threshold=5))
-# 5. Auth — reject unauthenticated requests
-server.add_middleware(AuthMiddleware(jwt))
-# 6. Metrics — track call counts and latency
+# 6. Metrics: track call counts and latency
 server.add_middleware(MetricsMiddleware(metrics))
-# 7. Logging — log every request
+# 7. Logging: log every request
 server.add_middleware(LoggingMiddleware())
-# 8. Rate limiting — prevent abuse
+# 8. Rate limiting: prevent abuse
 server.add_middleware(RateLimitMiddleware(rate_per_minute=100))
-# 9. Timeouts — prevent runaway calls
+# 9. Timeouts: prevent runaway calls
 server.add_middleware(TimeoutMiddleware(default_timeout=30.0))
-# 10. Concurrency — protect server capacity
+# 10. Concurrency: protect server capacity
 server.add_middleware(ConcurrencyLimiter(max_concurrent=50))
 ```
 
-!!! tip "Auth must be before guards"
-    `AuthMiddleware` must run before any tool guards (`HasRole`, `RequireAuth`) because guards read `ctx.client_id` and `ctx.state["roles"]`, which are set by the auth middleware.
+Over HTTP, a request without a valid credential is answered with `401` before any middleware runs, so it is in the HTTP access log and not in the audit log. Adding the audit middleware with `before_auth=True` records refused calls only where they reach MCP (stdio, or a server with a `public=True` definition): see [Middleware that runs before authentication](auth-security.md#middleware-that-runs-before-authentication).
+
+!!! tip "Auth runs before guards"
+    Tool guards (`HasRole`, `RequireAuth`) read `ctx.client_id` and `ctx.state["roles"]`, which are set by the auth middleware. `MCPServer(auth=...)` installs it ahead of the middleware you add, so you do not order it yourself. Only a middleware added with `before_auth=True` runs ahead of it; that option is for middleware that only observes, and it is refused for a cache and for an approval gate.
 
 ## Deep-Dive Pages
 

@@ -21,7 +21,6 @@ import asyncio
 
 from promptise.mcp.server import (
     ApprovalGateMiddleware,
-    AuthMiddleware,
     HasRole,
     MCPServer,
     PendingApprover,
@@ -32,9 +31,6 @@ from promptise.mcp.server._context import RequestContext
 
 
 def build_server() -> tuple[MCPServer, PendingApprover]:
-    # require_tenant=True → every tool authenticates AND must carry a tenant.
-    server = MCPServer(name="billing", require_tenant=True)
-
     # API keys map to (client_id, roles, tenant_id). Two tenants deliberately
     # share the client id "svc-agent" to prove isolation is by tenant, not id.
     auth = APIKeyAuth(
@@ -44,17 +40,19 @@ def build_server() -> tuple[MCPServer, PendingApprover]:
             "sk-approver": {"client_id": "dana", "roles": ["approver"], "tenant_id": "acme"},
         }
     )
-    server.add_middleware(AuthMiddleware(auth))
+    # auth= → every tool authenticates; require_tenant=True → the caller must
+    # also carry a tenant.
+    server = MCPServer(name="billing", auth=auth, require_tenant=True)
 
     approver = PendingApprover(server, approver_role="approver")
     server.add_middleware(ApprovalGateMiddleware(approver, timeout=10.0))
 
-    @server.tool(rate_limit="1/min", guards=[HasRole("billing")])
+    @server.tool(rate_limit="1/min", guard=HasRole("billing"))
     async def get_invoice(invoice_id: str, ctx: RequestContext) -> dict:
         """Look up an invoice (rate-limited per tenant)."""
         return {"invoice": invoice_id, "tenant": ctx.client.tenant_id}
 
-    @server.tool(guards=[HasRole("billing")], requires_approval=True)
+    @server.tool(guard=HasRole("billing"), requires_approval=True)
     async def issue_refund(order_id: str, amount: float, ctx: RequestContext) -> dict:
         """Issue a refund — requires human approval before it executes."""
         return {"refunded": order_id, "amount": amount, "tenant": ctx.client.tenant_id}
@@ -82,7 +80,9 @@ async def main() -> None:
     print(f"  globex call 1 -> {r[0].text}  (own bucket — unaffected by acme)")
 
     print("\n=== 2. require_tenant invariant ===")
-    # No x-api-key at all → unauthenticated → denied before the handler.
+    # require_tenant=True also requires authentication. This call sends no
+    # x-api-key, so it is refused as unauthenticated before the handler runs.
+    # A key that carries no tenant is refused by the tenant check itself.
     r = await client.call_tool("get_invoice", {"invoice_id": "INV-1"})
     print(
         f"  unauthenticated -> {'DENIED' if 'error' in r[0].text.lower() or 'denied' in r[0].text.lower() else r[0].text}"

@@ -45,7 +45,7 @@ from mcp.types import (
 from ._context import RequestContext, clear_context, set_context
 from ._di import DependencyResolver
 from ._errors import AuthenticationError, MCPError, ValidationError
-from ._guards import needs_identity
+from ._guards import enforces_identity
 from ._middleware import MiddlewareChain
 from ._validation import defer_validation_error, validate_arguments
 
@@ -60,22 +60,23 @@ async def check_access(definition: Any, ctx: RequestContext) -> None:
     whose middleware was not carried over, a router added while serving), the
     request has no client id and is refused instead of served.
 
-    A definition with an identity guard (roles, scopes, client id, tenant) is
-    covered by that guard, which passes only when a middleware put the
-    identity it asks for on the request.
+    A definition whose guards can only pass for an identified caller (roles,
+    scopes, client id, tenant) is covered by them: they pass only when a
+    middleware put that identity on the request.  A combination that an
+    anonymous request could satisfy, such as ``~HasRole("banned")`` or
+    ``HasRole("admin") | MyGuard()``, is not, and is refused here.
     """
     if definition.guards:
         await check_guards(definition.guards, ctx)
     if (
         getattr(definition, "auth", False)
         and ctx.client_id is None
-        and not needs_identity(definition.guards)
+        and not enforces_identity(definition.guards)
     ):
         raise AuthenticationError(
             "Authentication required",
             suggestion=(
-                "No AuthMiddleware authenticated this call. Add one with "
-                "server.add_middleware(AuthMiddleware(...))."
+                "Nothing authenticated this call. Create the server with MCPServer(auth=...)."
             ),
         )
 
@@ -90,7 +91,7 @@ async def check_guards(guards: list[Any], ctx: RequestContext) -> None:
     """
     for guard in guards:
         allowed = await guard.check(ctx)
-        if not allowed:
+        if allowed is not True:
             guard_name = type(guard).__name__
             # Use descriptive denial message if the guard provides one
             if hasattr(guard, "describe_denial"):
@@ -164,8 +165,9 @@ class TestClient:
                 Merged with client-level meta (headers take precedence).
         """
         # Auth/tenant invariant parity with the live build path
-        if getattr(self._server, "_require_auth", False):
-            self._server._apply_require_tenant()
+        apply_invariants = getattr(self._server, "_apply_require_tenant", None)
+        if apply_invariants is not None:
+            apply_invariants()
         # Same build-time warning as the live server (logged once per message)
         warn_shared = getattr(self._server, "_warn_shared_rate_limit_buckets", None)
         if warn_shared is not None:
@@ -198,6 +200,29 @@ class TestClient:
                 )
 
         if tdef is None:
+            from ._context import get_request_headers as _headers
+            from ._errors import MCPError as _MCPError
+
+            verify = getattr(self._server, "_verify_before_not_found", None)
+            if verify is not None:
+                try:
+                    await verify(name, {**dict(_headers()), **dict(self._meta), **(headers or {})})
+                except _MCPError as exc:
+                    return [TextContent(type="text", text=exc.to_text())]
+                except Exception:  # noqa: BLE001 - same generic answer as the live server
+                    return [
+                        TextContent(
+                            type="text",
+                            text=json.dumps(
+                                {
+                                    "error": {
+                                        "code": "INTERNAL_ERROR",
+                                        "message": "An internal error occurred.",
+                                    }
+                                }
+                            ),
+                        )
+                    ]
             return [
                 TextContent(
                     type="text",
@@ -280,7 +305,9 @@ class TestClient:
                 if not any(isinstance(m, DeclaredRateLimitMiddleware) for m in all_mw):
                     all_mw.append(self._declared_rate_limiter)
             if tdef.router_middleware:
-                all_mw.extend(tdef.router_middleware)
+                from ._auth import chain_with_router_auth
+
+                all_mw = chain_with_router_auth(all_mw, tdef.router_middleware)
 
             # 4) Wrap handler with guard checks (guards run after
             #    middleware so auth middleware can populate roles first)
@@ -371,8 +398,9 @@ class TestClient:
         Args:
             headers: Simulated HTTP headers, merged over the client meta.
         """
-        if getattr(self._server, "_require_tenant", False):
-            self._server._apply_require_tenant()
+        apply_invariants = getattr(self._server, "_apply_require_tenant", None)
+        if apply_invariants is not None:
+            apply_invariants()
         listed = getattr(self._server, "_listed_tools", None)
         if listed is not None:
             tdefs = await listed(self._request_meta(headers))
@@ -416,19 +444,11 @@ class TestClient:
     async def _visible(
         self, definitions: list[Any], kind: str, headers: dict[str, str] | None
     ) -> list[Any]:
-        """Parity with the live server's ``hide_unauthorized_tools`` filtering."""
-        if not getattr(self._server, "_hide_unauthorized_tools", False):
+        """Parity with the live server's list filtering (``_listable``)."""
+        listable = getattr(self._server, "_listable", None)
+        if listable is None:
             return definitions
-        from ._visibility import visible_tools
-
-        self._server._apply_require_tenant()
-        return await visible_tools(
-            definitions,
-            self._server._middlewares,
-            server_name=self._server.name,
-            meta=self._request_meta(headers),
-            request_type=kind,
-        )
+        return list(await listable(definitions, self._request_meta(headers), kind))
 
     def _declared_limits_for(self, definition: Any) -> list[Any]:
         """Parity with the live server's auto-inserted declared rate limits."""

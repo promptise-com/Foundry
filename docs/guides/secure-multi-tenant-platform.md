@@ -63,15 +63,10 @@ framework, not conventions you have to remember:
 
 Map each credential to a `(client_id, roles, tenant_id)`. Here we use API keys
 for brevity; in production `JWTAuth` extracts the tenant from a claim
-(`AuthMiddleware(JWTAuth(...), tenant_claim="org")`).
+(`auth=AuthMiddleware(JWTAuth(...), tenant_claim="org")`).
 
 ```python
-from promptise.mcp.server import MCPServer, AuthMiddleware
-from promptise.mcp.server import APIKeyAuth
-
-# require_tenant=True makes tenancy a server-wide INVARIANT: every tool
-# authenticates AND must carry a tenant, or the call is denied.
-server = MCPServer(name="billing-ops", require_tenant=True)
+from promptise.mcp.server import MCPServer, APIKeyAuth
 
 auth = APIKeyAuth(keys={
     # Two customer orgs deliberately share a service client_id: to prove
@@ -81,7 +76,10 @@ auth = APIKeyAuth(keys={
     # A human reviewer for Acme (different principal than the caller).
     "sk-approver": {"client_id": "dana",      "roles": ["approver"], "tenant_id": "acme"},
 })
-server.add_middleware(AuthMiddleware(auth))
+
+# auth= verifies every caller. require_tenant=True makes tenancy a server-wide
+# INVARIANT: every tool must also carry a tenant, or the call is denied.
+server = MCPServer(name="billing-ops", auth=auth, require_tenant=True)
 ```
 
 !!! tip "Why `require_tenant=True`"
@@ -100,7 +98,7 @@ can't starve another's quota even when they share a `client_id`.
 ```python
 from promptise.mcp.server import HasRole, RequestContext
 
-@server.tool(rate_limit="60/min", guards=[HasRole("billing")])
+@server.tool(rate_limit="60/min", guard=HasRole("billing"))
 async def get_invoice(invoice_id: str, ctx: RequestContext) -> dict:
     """Look up an invoice — scoped to the caller's tenant."""
     tenant = ctx.client.tenant_id
@@ -128,7 +126,7 @@ from promptise.mcp.server import ApprovalGateMiddleware, PendingApprover
 approver = PendingApprover(server, approver_role="approver")
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=300))
 
-@server.tool(guards=[HasRole("billing")], requires_approval=True)
+@server.tool(guard=HasRole("billing"), requires_approval=True)
 async def issue_refund(order_id: str, amount: float, ctx: RequestContext) -> dict:
     """Issue a refund — blocks until a human approves."""
     return await billing.refund(order_id, amount, tenant=ctx.client.tenant_id)

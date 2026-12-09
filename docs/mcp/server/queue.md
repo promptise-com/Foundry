@@ -203,21 +203,20 @@ A job belongs to the client that submitted it, and to that client's tenant. `que
 | A client with the admin role (`admin_role`, default `"admin"`) | Every job of its own tenant |
 | A client of tenant A, admin or not | Never a job of tenant B (or of no tenant) |
 
-Ownership comes from the authenticated identity (`ctx.client_id` and `ctx.client.tenant_id`, set by `AuthMiddleware`) so the queue tools must authenticate. Either build the server with `require_auth=True` (or `require_tenant=True`), or authenticate only the queue tools:
+Ownership comes from the authenticated identity (`ctx.client_id` and `ctx.client.tenant_id`, set by `AuthMiddleware`) so the queue tools must authenticate. On a server built with `auth=` they do, like every other tool:
 
 ```python
-from promptise.mcp.server import APIKeyAuth, AuthMiddleware, MCPQueue, MCPServer
+from promptise.mcp.server import APIKeyAuth, MCPQueue, MCPServer
 
-server = MCPServer(name="analytics")
-server.add_middleware(AuthMiddleware(APIKeyAuth(keys={
+server = MCPServer(name="analytics", auth=APIKeyAuth(keys={
     "sk-alice": {"client_id": "alice", "roles": ["analyst"], "tenant_id": "acme"},
     "sk-ops": {"client_id": "ops", "roles": ["admin"], "tenant_id": "acme"},
-})))
+}))
 
-queue = MCPQueue(server, auth=True)  # queue tools require a valid key
+queue = MCPQueue(server)  # queue tools require a valid key
 ```
 
-Unauthenticated callers have no identity: on a server where the queue tools don't authenticate, they all share one anonymous owner and see each other's jobs.
+Unauthenticated callers have no identity: on a server where the queue tools don't authenticate, they all share one anonymous owner and see each other's jobs. On a server without `auth=`, pass `MCPQueue(server, auth=True)` to authenticate only the queue tools. A server that authenticates with `add_middleware(AuthMiddleware(...))` logs a warning at startup when its queue tools are left unauthenticated.
 
 Use `admin_role="ops-admin"` to pick a different role, or `admin_role=None` to disable the override. Python code calling the queue directly (`await queue.status(job_id)`) is not restricted; pass `caller=QueueCaller(client_id=..., tenant_id=...)` (from `promptise.mcp.server`) to scope it.
 
@@ -301,7 +300,7 @@ During the backoff the job is `pending` with `"error": "Attempt 1 failed: ... Re
 | `result_ttl` | `float` | `3600.0` | How long completed results are kept (seconds) |
 | `cleanup_interval` | `float` | `60.0` | Seconds between cleanup sweeps |
 | `tool_prefix` | `str` | `"queue"` | Prefix for auto-registered tool names |
-| `auth` | `bool` | `False` | Require authentication on the queue tools (on top of the server's `require_auth`) |
+| `auth` | `bool` | `False` | Require authentication on the queue tools. Only needed on a server without `auth=` |
 | `admin_role` | `str \| None` | `"admin"` | Role that sees and cancels every job of its own tenant; `None` disables it |
 | `cancel_grace_period` | `float` | `0.0` | Seconds a cancelled running job gets to stop on its own before its task is cancelled |
 

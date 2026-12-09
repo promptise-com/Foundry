@@ -86,9 +86,12 @@ You want different agents to discover different tools: prefixed names, hidden ad
 A transform changes the tool list clients discover. `server.add_transform(transform)` adds one; transforms run in the order they were added, on every `tools/list` and on the `docs://manifest` resource, each on the output of the previous one (after `hide_unauthorized_tools` filtering).
 
 ```python
-from promptise.mcp.server import MCPServer, NamespaceTransform, TagFilterTransform
+from promptise.mcp.server import APIKeyAuth, MCPServer, NamespaceTransform, TagFilterTransform
 
-server = MCPServer(name="analytics")
+server = MCPServer(
+    name="analytics",
+    auth=APIKeyAuth({"sk-ops": {"client_id": "ops", "roles": ["admin"]}}),
+)
 
 @server.tool(tags=["public"])
 async def query(sql: str) -> list[dict]:
@@ -111,17 +114,17 @@ server.add_transform(NamespaceTransform(prefix="analytics"))
 | `TagFilterTransform(required_tags)` | Lists only tools with at least one of the tags. |
 | `VisibilityTransform(hidden={name: predicate})` | Leaves out a tool when `predicate(ctx)` returns true. A predicate that raises hides its tool. |
 
-Each transform receives the listing request's context. When the server has an `AuthMiddleware`, the context is authenticated from the request's headers first, so `ctx.client_id`, `ctx.client` and `ctx.state["roles"]` describe the caller (they are empty for a caller whose credentials don't verify):
+Each transform receives the listing request's context. When the server has `auth=`, the context is authenticated from the request's headers first, so `ctx.client_id`, `ctx.client` and `ctx.state["roles"]` describe the caller (they are empty for a caller whose credentials don't verify):
 
 ```python
-from promptise.mcp.server import APIKeyAuth, AuthMiddleware, VisibilityTransform
+from promptise.mcp.server import APIKeyAuth, MCPServer, VisibilityTransform
 
-server.add_middleware(AuthMiddleware(APIKeyAuth({"sk-ops": "ops", "sk-bi": "bi-team"})))
+server = MCPServer(name="analytics", auth=APIKeyAuth({"sk-ops": "ops", "sk-bi": "bi-team"}))
 server.add_transform(VisibilityTransform(hidden={"analytics_reset": lambda ctx: ctx.client_id != "ops"}))
 ```
 
 !!! warning "Transforms change discovery, not access"
-    A tool a transform leaves out can still be called by its name: a client with an old tool list, or one that guesses the name, reaches it. Put access decisions in guards (`roles=`, `guards=`), as `reset` above does with `roles=["admin"]`, and use transforms to keep each caller's list short and relevant. `MCPServer(hide_unauthorized_tools=True)` lists only the tools a caller's guards allow, without a transform.
+    A tool a transform leaves out can still be called by its name: a client with an old tool list, or one that guesses the name, reaches it. Put access decisions in guards (`roles=`, `guard=`), as `reset` above does with `roles=["admin"]`, and use transforms to keep each caller's list short and relevant. `MCPServer(hide_unauthorized_tools=True)` lists only the tools a caller's guards allow, without a transform.
 
 ### Writing a transform
 
@@ -208,7 +211,7 @@ if __name__ == "__main__":
 `mount(parent, child, *, prefix="", tags=None)` returns the number of tools mounted. It copies the child's registrations at the time you call it; later registrations on the child are not seen. Each copy keeps its `auth`, roles, guards and router middleware.
 
 !!! warning "The child's server middleware is not mounted"
-    Middleware added with `child.add_middleware(...)` (authentication, rate limits, audit) does not come along: mounted tools run through the **parent's** middleware chain. Add the middleware to the gateway. Name clashes (two tools with the same final name) raise `ValueError`.
+    Middleware added with `child.add_middleware(...)` (rate limits, audit, logging) does not come along: mounted tools run through the **parent's** middleware chain. Add the middleware to the gateway. The one exception is the child's authentication: its `AuthMiddleware` comes along with the mounted definitions and runs right after the parent's own. See [Mounted servers](auth-security.md#mounted-servers) for how parent and child authentication combine. Name clashes (two tools with the same final name) raise `ValueError`.
 
 ### Adding tags during mount
 
@@ -655,16 +658,18 @@ You want agents to introspect your server (discover all tools, their schemas, ta
 ### `register_manifest()`
 
 ```python
-from promptise.mcp.server import MCPServer, register_manifest
+from promptise.mcp.server import JWTAuth, MCPServer, register_manifest
 
-server = MCPServer(name="my-api", version="2.0.0", auto_manifest=False)
+server = MCPServer(
+    name="my-api", version="2.0.0", auth=JWTAuth(secret="dev-secret"), auto_manifest=False
+)
 
 @server.tool(tags=["math"], roles=["user"])
 async def add(a: int, b: int) -> int:
     """Add two numbers."""
     return a + b
 
-@server.tool(tags=["math"], auth=True)
+@server.tool(tags=["math"])
 async def divide(a: float, b: float) -> float:
     """Divide two numbers."""
     return a / b
@@ -675,7 +680,7 @@ register_manifest(server)
 # server is built. Call register_manifest() yourself only with auto_manifest=False.
 ```
 
-Agents read the manifest via MCP's resource protocol:
+Agents read the manifest via MCP's resource protocol. On a server with `auth=`, reading it needs a verified caller, like every other resource:
 
 ```json
 {

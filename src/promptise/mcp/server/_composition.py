@@ -59,6 +59,13 @@ def mount(
     extra_tags = tags or []
     count = 0
 
+    # The child's own server-wide rules (auth=, require_auth, require_tenant)
+    # are normally applied when it is built.  Apply them now, so a tool the
+    # child got from a router is copied with its auth flag set.
+    apply_child_invariants = getattr(child, "_apply_require_tenant", None)
+    if apply_child_invariants is not None:
+        apply_child_invariants()
+
     # The child's AuthMiddleware comes along with its definitions (as router
     # middleware, after the parent's own), so a mounted ``auth=True`` tool is
     # authenticated by the provider it was written for. Without it the tool
@@ -73,6 +80,32 @@ def mount(
             if isinstance(m, AuthMiddleware) and m not in parent._middlewares and m not in own
         ]
         return [*carried, *own]
+
+    parent_providers = [m._provider for m in parent._middlewares if isinstance(m, AuthMiddleware)]
+    child_providers = [m._provider for m in child._middlewares if isinstance(m, AuthMiddleware)]
+    if parent_providers and any(
+        all(p is not own for own in parent_providers) for p in child_providers
+    ):
+        logger.warning(
+            "Mounting '%s' into '%s': both servers have their own auth provider, and both "
+            "run on every call to the mounted definitions, reading the same request. A "
+            "caller needs a credential that both accept. To let one provider decide, give "
+            "both servers the same provider object, or mount a server that has none.",
+            child.name,
+            parent.name,
+        )
+
+    if getattr(child, "_auth_default", False) and not getattr(parent, "_auth_default", False):
+        logger.warning(
+            "Mounting '%s' (created with auth=) into '%s', which was not: each mounted "
+            "definition is still authenticated per call, but '%s' lists them to every "
+            "caller and does not refuse unauthenticated connections. Create '%s' with "
+            "MCPServer(auth=...) to keep those protections.",
+            child.name,
+            parent.name,
+            parent.name,
+            parent.name,
+        )
 
     # Mount tools
     for tdef in child._tool_registry.list_all():

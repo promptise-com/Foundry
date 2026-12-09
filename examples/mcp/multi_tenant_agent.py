@@ -56,9 +56,13 @@ ACCOUNTS = {"acme": ["Initech", "Umbrella"], "globex": ["Hooli", "Pied Piper"]}
 
 
 def build_server() -> MCPServer:
-    server = MCPServer("crm", require_tenant=True, hide_unauthorized_tools=True)
-    server.add_middleware(
-        AuthMiddleware(JWTAuth(secret=SECRET, audience=AUDIENCE, issuer=ISSUER), tenant_claim="org")
+    server = MCPServer(
+        "crm",
+        auth=AuthMiddleware(
+            JWTAuth(secret=SECRET, audience=AUDIENCE, issuer=ISSUER), tenant_claim="org"
+        ),
+        require_tenant=True,
+        hide_unauthorized_tools=True,
     )
     server.add_middleware(CacheMiddleware(ttl=60))  # after auth: keyed per caller
 
@@ -72,7 +76,7 @@ def build_server() -> MCPServer:
         """Accounts in the caller's organisation."""
         return ACCOUNTS[ctx.client.tenant_id]
 
-    @server.tool(read_only_hint=True, guards=[HasTenant("acme")])
+    @server.tool(read_only_hint=True, guard=HasTenant("acme"))
     async def forecast_renewals(ctx: RequestContext) -> list[str]:
         """Pilot feature, switched on for Acme only."""
         return ["Initech renews 2026-11-30"]

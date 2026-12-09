@@ -58,13 +58,15 @@ from promptise.mcp.server import (
     HasRole, RequireTenant, RequestContext,
 )
 
+# Same secret as your token issuer; tenant is read from the "org" JWT claim.
 # require_tenant makes "every request must resolve a tenant" a server-wide invariant
-server = MCPServer("billing-api", require_tenant=True)
+server = MCPServer(
+    "billing-api",
+    auth=AuthMiddleware(JWTAuth(secret="your-jwt-secret"), tenant_claim="org"),
+    require_tenant=True,
+)
 
-# Same secret as your token issuer; tenant is read from the "org" JWT claim
-server.add_middleware(AuthMiddleware(JWTAuth(secret="your-jwt-secret"), tenant_claim="org"))
-
-@server.tool(auth=True, guards=[HasRole("analyst"), RequireTenant()])
+@server.tool(guards=[HasRole("analyst"), RequireTenant()])
 async def list_invoices(ctx: RequestContext) -> list[dict]:
     """Return invoices for the authenticated caller's tenant only."""
     tenant = ctx.client.tenant_id          # from the signed token, not the client's word

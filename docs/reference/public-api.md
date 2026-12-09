@@ -5,7 +5,7 @@ description: "Every public class, function and constant Promptise Foundry export
 
 # Public API Index
 
-Every name in the `__all__` of `promptise` and its public subpackages in 1.6.0, with
+Every name in the `__all__` of `promptise` and its public subpackages, with
 a one-line summary and the page that explains it. Import a name from the module
 it is listed under. Names that are also exported from the top-level `promptise`
 package are listed there only. The [API Reference](../api/agent.md) pages
@@ -233,6 +233,8 @@ MCP server SDK. `from promptise.mcp.server import ...`
 
 | Name | Kind | Summary | Documented in |
 |---|---|---|---|
+| `AllOf` | class | Passes when **every** guard passes (`a & b`). | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
+| `AnyOf` | class | Passes when **at least one** guard passes (`a \| b`). | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `APIKeyAuth` | class | API key-based authentication provider. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `ApprovalDeniedError` | exception | Raised when a server-side approval gate denies (or times out on) a call. | [Approval Gates (Server-Side HITL)](../mcp/server/approval-gates.md) |
 | `ApprovalGateMiddleware` | class | Enforces human approval on tools declared with `requires_approval=True`. | [Approval Gates (Server-Side HITL)](../mcp/server/approval-gates.md) |
@@ -241,7 +243,7 @@ MCP server SDK. `from promptise.mcp.server import ...`
 | `AuditMiddleware` | class | HMAC-chained audit log middleware. | [MCP Server Observability & Monitoring](../mcp/server/observability.md) |
 | `AuditVerification` | class | Result of `verify_audit_log`. | [MCP Server Observability & Monitoring](../mcp/server/observability.md) |
 | `AuthenticationError` | exception | Raised when authentication fails. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
-| `AuthMiddleware` | class | Middleware that enforces authentication on tools with `auth=True`. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
+| `AuthMiddleware` | class | Middleware that authenticates callers; `MCPServer(auth=...)` installs it. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `AuthProvider` | class | Protocol for authentication providers. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `BackgroundTasks` | class | Collect and execute background tasks after the handler returns. | [MCP Server Resilience Patterns](../mcp/server/resilience-patterns.md) |
 | `build_manifest` | function | Build a JSON-serialisable manifest from a server's registrations. | [Advanced MCP Server Patterns](../mcp/server/advanced-patterns.md) |
@@ -273,6 +275,7 @@ MCP server SDK. `from promptise.mcp.server import ...`
 | `get_context` | function | Return the current request context. | [MCP Server Routers & Middleware](../mcp/server/routers-middleware.md) |
 | `get_request_headers` | function | Return HTTP request headers for the current async context. | [MCP Server Routers & Middleware](../mcp/server/routers-middleware.md) |
 | `Guard` | class | Protocol for tool access guards. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
+| `GuardBase` | class | Adds `&`, `\|` and `~` to a guard. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `HasAllRoles` | class | Guard that requires **all** of the given roles. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `HasAllScopes` | class | Guard that requires **all** of the given OAuth2 scopes. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `HasRole` | class | Guard that requires **any** of the given roles. | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
@@ -297,6 +300,7 @@ MCP server SDK. `from promptise.mcp.server import ...`
 | `MiddlewareChain` | class | Executes a stack of middleware around a handler. | [MCP Server Routers & Middleware](../mcp/server/routers-middleware.md) |
 | `mount` | function | Mount a child server's tools, resources, and prompts into a parent. | [Advanced MCP Server Patterns](../mcp/server/advanced-patterns.md) |
 | `NamespaceTransform` | class | Prefix all tool names with a namespace. | [Advanced MCP Server Patterns](../mcp/server/advanced-patterns.md) |
+| `Not` | class | Passes when the guard denies (`~a`). | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `OnAuthenticateHook` | callable |  | [MCP Server Authentication & Security](../mcp/server/auth-security.md) |
 | `OpenAPIProvider` | class | Generate MCP tools from an OpenAPI specification. | [Advanced MCP Server Patterns](../mcp/server/advanced-patterns.md) |
 | `OTelMiddleware` | class | OpenTelemetry tracing middleware. | [MCP Server Observability & Monitoring](../mcp/server/observability.md) |

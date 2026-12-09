@@ -32,26 +32,24 @@ Here is the complete `PendingApprover` setup. It runs with nothing but `pip inst
 ```python
 import asyncio
 from promptise.mcp.server import (
-    APIKeyAuth, AuthMiddleware, ApprovalGateMiddleware,
+    APIKeyAuth, ApprovalGateMiddleware,
     MCPServer, PendingApprover, TestClient,
 )
 
-server = MCPServer(name="billing")
-server.add_middleware(
-    AuthMiddleware(
-        APIKeyAuth(keys={
-            # The caller ALSO holds the approver role — the tempting shortcut
-            # that most stacks leave open. Promptise closes it anyway.
-            "sk-dana": {"client_id": "dana", "roles": ["approver"]},
-            "sk-omar": {"client_id": "omar", "roles": ["approver"]},
-        })
-    )
+server = MCPServer(
+    name="billing",
+    auth=APIKeyAuth(keys={
+        # The caller ALSO holds the approver role: the tempting shortcut
+        # that most stacks leave open. Promptise closes it anyway.
+        "sk-dana": {"client_id": "dana", "roles": ["approver"]},
+        "sk-omar": {"client_id": "omar", "roles": ["approver"]},
+    }),
 )
 approver = PendingApprover(server)  # auto-registers approvals_list / approvals_decide
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=30))
 
 
-@server.tool(auth=True, requires_approval=True)
+@server.tool(requires_approval=True)
 async def refund(order_id: str, amount: float) -> str:
     """Refund an order — blocks until an independent reviewer signs off."""
     return f"refunded {order_id} (${amount})"
@@ -99,7 +97,7 @@ omar approves dana's call -> {"resolved": true, "request_id": "99fe8b9b96f0baee1
 tool result             -> refunded A-1 ($5000.0)
 ```
 
-`PendingApprover(server)` did three things in one line: it registered `approvals_list` and `approvals_decide` as **role-guarded approval admin tools** (each carries `auth=True` and a `HasRole("approver")` guard), it became the handler the `ApprovalGateMiddleware` awaits, and it created the process-local store the blocked `refund` call now waits in. You never wrote an endpoint, a guard, or a store.
+`PendingApprover(server)` did three things in one line: it registered `approvals_list` and `approvals_decide` as **role-guarded approval admin tools** (each requires an authenticated caller and carries a `HasRole("approver")` guard), it became the handler the `ApprovalGateMiddleware` awaits, and it created the process-local store the blocked `refund` call now waits in. You never wrote an endpoint, a guard, or a store.
 
 Those two auto-registered tools are the entire reviewer surface, and because they're normal MCP tools your reviewers reach them through the same client they already use — no side channel, no admin web app to build.
 

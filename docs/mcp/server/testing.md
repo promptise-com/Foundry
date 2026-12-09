@@ -135,24 +135,22 @@ flag.
 
 ### Testing with authentication
 
-Pass a `meta` dict (the request headers) to simulate authenticated requests:
+Pass a `meta` dict (the request headers) to simulate authenticated requests. Write header names in lower case, as the server receives them: a bearer token goes under `"authorization"`. With `"Authorization"` the token is not found and the call fails with `Missing authentication token`. The API key header is matched in any case.
 
 ```python
 import pytest
-from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer
+from promptise.mcp.server import JWTAuth, MCPServer
 from promptise.mcp.server.testing import TestClient
 
-server = MCPServer(name="secure")
-
 jwt_auth = JWTAuth(secret="test-secret-at-least-32-bytes-long")  # HS256
-server.add_middleware(AuthMiddleware(jwt_auth))
+server = MCPServer(name="secure", auth=jwt_auth)
 
-@server.tool(auth=True)
+@server.tool()  # any authenticated caller
 async def secret_data() -> str:
     """Return sensitive data."""
     return "top-secret-info"
 
-@server.tool(roles=["admin"])  # roles= implies auth=True
+@server.tool(roles=["admin"])  # needs the admin role
 async def admin_report() -> str:
     """Admins only."""
     return "admin-report"
@@ -180,9 +178,9 @@ async def test_wrong_role():
     assert "ACCESS_DENIED" in result[0].text
 ```
 
-`AuthMiddleware` authenticates only tools that need it: `auth=True`,
-`roles=[...]`, a built-in identity guard such as `guards=[RequireAuth()]` or
-`guards=[HasScope("write")]`, or every tool on `MCPServer(require_auth=True)`.
+On a server with `auth=`, every tool is authenticated unless it is
+registered with `public=True`. `roles=[...]` and guards such as
+`guard=HasScope("write")` add to that.
 A token made by hand (for example with PyJWT) must carry an `exp` claim, or
 `JWTAuth` rejects it.
 
@@ -220,7 +218,6 @@ async def test_list_tools():
     tools = await client.list_tools()
     names = [t.name for t in tools]
     assert "add" in names
-    assert "greet" in names
 ```
 
 ### Reading resources
@@ -294,24 +291,30 @@ async def test_prompt():
 
 ### Testing access to resources and prompts
 
-Pass credentials with `meta=` (or per call with `headers=`). A denied read or prompt request raises the error the live server sends back as an MCP error:
+Pass credentials with `meta=` (or per call with `headers=`). A denied read or prompt request raises the error the live server sends back as an MCP error. Both kinds of refusal raise `AuthenticationError`; its `code` tells them apart: `"ACCESS_DENIED"` when a role or guard denied an authenticated caller, `"AUTHENTICATION_ERROR"` when the credential is missing or invalid:
 
 ```python
-from promptise.mcp.server import APIKeyAuth, AuthenticationError, AuthMiddleware
+import json
 
-server = MCPServer(name="test")
-server.add_middleware(AuthMiddleware(APIKeyAuth(keys={
+import pytest
+from promptise.mcp.server import APIKeyAuth, AuthenticationError, MCPServer, TestClient
+
+server = MCPServer(name="test", auth=APIKeyAuth(keys={
     "sk-admin": {"client_id": "alice", "roles": ["admin"]},
     "sk-user": {"client_id": "bob", "roles": ["user"]},
-})))
+}))
 
 @server.resource("hr://payroll", roles=["admin"])
 async def payroll() -> dict:
     return {"alice": 100}
 
 async def test_payroll_needs_admin():
-    with pytest.raises(AuthenticationError):
+    with pytest.raises(AuthenticationError) as denied:        # bob lacks the role
         await TestClient(server, meta={"x-api-key": "sk-user"}).read_resource("hr://payroll")
+    assert denied.value.code == "ACCESS_DENIED"
+    with pytest.raises(AuthenticationError) as anonymous:     # no credential
+        await TestClient(server).read_resource("hr://payroll")
+    assert anonymous.value.code == "AUTHENTICATION_ERROR"
     admin = TestClient(server, meta={"x-api-key": "sk-admin"})
     assert json.loads(await admin.read_resource("hr://payroll")) == {"alice": 100}
 ```

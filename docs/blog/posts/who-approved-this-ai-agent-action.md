@@ -39,26 +39,25 @@ The next section shows all three landing on the tamper-evident chain in one runn
 
 ## Reviewer attribution on the audit chain
 
-The snippet below runs with nothing but `pip install promptise` — no API key, no network. Two identities: a `clerk` who issues refunds and a `manager` who reviews them. `AuditMiddleware` sits outermost so it records every outcome; the gate and the `PendingApprover` sit behind auth so every decision carries a verified identity. One refund is approved, one is denied, and then we print the chain.
+The snippet below runs with nothing but `pip install promptise`: no API key, no network. Two identities: a `clerk` who issues refunds and a `manager` who reviews them. The server's `auth=` provider verifies every caller. `AuditMiddleware` is added with `before_auth=True`, so it sits ahead of authentication. In this in-process run it also records a call refused for a bad credential. Over HTTP such a request is answered with `401` before any middleware runs, so it appears in the HTTP access log and not in the audit log. The gate and the `PendingApprover` sit behind auth, so every decision carries a verified identity. One refund is approved, one is denied, and then we print the chain.
 
 ```python
 import asyncio, json
 from promptise.mcp.server import (
-    MCPServer, TestClient, AuthMiddleware, JWTAuth,
+    MCPServer, TestClient, JWTAuth,
     AuditMiddleware, ApprovalGateMiddleware, PendingApprover,
 )
 
 auth = JWTAuth(secret="dev-secret")
-server = MCPServer(name="billing")
+server = MCPServer(name="billing", auth=auth)             # identity before the middleware below
 
-audit = AuditMiddleware(hmac_secret="rotate-me-in-prod")   # outermost: record everything
-server.add_middleware(audit)
-server.add_middleware(AuthMiddleware(auth))                # identity before the gate
+audit = AuditMiddleware(hmac_secret="rotate-me-in-prod")   # ahead of auth: sees refused calls that reach MCP
+server.add_middleware(audit, before_auth=True)
 approver = PendingApprover(server, approver_role="approver")
 server.add_middleware(ApprovalGateMiddleware(approver, timeout=10))
 
 
-@server.tool(auth=True, roles=["clerk"], requires_approval=True)
+@server.tool(roles=["clerk"], requires_approval=True)
 async def refund(order_id: str, amount: float) -> dict:
     """Refund an order — a human must sign off before the money moves."""
     return {"order_id": order_id, "amount": amount, "status": "refunded"}
@@ -175,4 +174,4 @@ No — it rides on it. The HMAC chain's job is integrity (proving no entry was a
 
 ## Next steps
 
-Declare `requires_approval=True` on your riskiest tool, put `AuditMiddleware` outermost, and run the snippet above — then verify the chain shows a reviewer subject distinct from the caller and a denial recorded as `APPROVAL_DENIED`. The full option surface (`PendingApprover`, `ElicitationApprover`, webhook handlers, `on_timeout`, tenant-aware review) is in the [Approval Gates guide](../../mcp/server/approval-gates.md), and the way approval outcomes fold into a complete production pipeline — auth, tamper-evident audit, metrics — is in the [Production Features overview](../../mcp/server/production-features.md). When the question is "who approved that AI refund," the answer should be a query, not a story.
+Declare `requires_approval=True` on your riskiest tool, add `AuditMiddleware`, and run the snippet above. Then verify the chain shows a reviewer subject distinct from the caller and a denial recorded as `APPROVAL_DENIED`. The full option surface (`PendingApprover`, `ElicitationApprover`, webhook handlers, `on_timeout`, tenant-aware review) is in the [Approval Gates guide](../../mcp/server/approval-gates.md), and the way approval outcomes fold into a complete production pipeline (auth, tamper-evident audit, metrics) is in the [Production Features overview](../../mcp/server/production-features.md). When the question is "who approved that AI refund," the answer should be a query, not a story.

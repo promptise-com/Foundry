@@ -106,9 +106,7 @@ You can also present the credential by hand to any HTTP API: `identity.auth_head
 An outbound credential only means something if the resource checks it. On the server side, the Promptise MCP Server SDK verifies the agent's Entra token against Microsoft's published JWKS keys — no shared secret, and Entra key rotation needs no reconfiguration. The [end-to-end identity guide](../../identity/guide.md) walks the full billing-bot scenario, but the core of the inbound half is small:
 
 ```python
-from promptise.mcp.server import MCPServer, AuthMiddleware, JwksAuth, RequireClientId
-
-server = MCPServer(name="billing")
+from promptise.mcp.server import MCPServer, JwksAuth, RequireClientId
 
 # audience is required — it stops an agent replaying a token
 # that Entra minted for a different resource.
@@ -116,10 +114,10 @@ auth = JwksAuth.from_discovery(
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing",
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="billing", auth=auth)
 
 
-@server.tool(auth=True, guards=[RequireClientId("billing-bot", "reporting-bot")])
+@server.tool(guard=RequireClientId("billing-bot", "reporting-bot"))
 async def issue_refund(ctx, invoice_id: str, amount: float) -> str:
     # ctx.client.subject -> the verified Entra id of the calling agent
     return f"Refunded {amount} on {invoice_id}"

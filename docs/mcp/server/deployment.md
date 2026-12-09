@@ -89,9 +89,14 @@ Exposes `/sse` for the event stream and `/messages/` for client-to-server messag
 
 ### Identity is per request, not per session
 
-Both network transports keep an MCP *session* open across many HTTP requests. Everything the framework derives from HTTP headers (`ctx.meta`, the credential `AuthMiddleware` verifies, `ctx.client` (client id, tenant, roles, IP address), and `ctx.request_id` from `X-Request-ID`) is read from the HTTP request that carries **that** `tools/call`, never from the request that opened the session. A caller that sends a different credential on a later call is that credential's principal for that call; a call without one is unauthenticated, even inside a session that was opened with a valid token.
+Both network transports keep an MCP *session* open across many HTTP requests. Everything the framework derives from HTTP headers (`ctx.meta`, the credential `AuthMiddleware` verifies, `ctx.client` (client id, tenant, roles, IP address), and `ctx.request_id` from `X-Request-ID`) is read from the HTTP request that carries **that** `tools/call`, never from the request that opened the session.
 
-With the transport auth gate on (`MCPServer(require_auth=True)`), the session is additionally bound to the credential that created it: a request that presents a *different* valid credential for a known `mcp-session-id` is answered `404 Session not found`, exactly as if the session did not exist. A client that rotates its token therefore opens a new session (re-initialises): it cannot ride the old one, and neither can anyone who picked the session id out of a proxy log.
+What a later request with another credential gets depends on how the server was created:
+
+- **`MCPServer(auth=...)`, or `require_auth=True`:** the session is bound to the exact credential that opened it. A request for a known `mcp-session-id` with another valid credential, with no credential, or with a refreshed token for the same subject is answered `404 Session not found`, exactly as if the session did not exist. A session opened without a credential (possible only when the server has a `public=True` definition) cannot present one later. In each case the client sends `initialize` again. A client whose token is renewed therefore opens a new session: it cannot ride the old one, and neither can anyone who picked the session id out of a proxy log.
+- **A server without `auth=` and without `require_auth=True`:** the session is not bound. A caller that sends a different credential on a later call is that credential's principal for that call, and a call without one is unauthenticated, even inside a session that was opened with a valid token.
+
+See [Sessions are bound to their credential](auth-security.md#sessions-are-bound-to-their-credential).
 
 ---
 
@@ -168,7 +173,7 @@ The policy is logged at startup by the `promptise.server` logger so a deployment
 |------|-------|---------|
 | Validation on (loopback, or `allowed_hosts` given) | `INFO` | `Host/Origin validation on: hosts=[...] origins=[...]` |
 | Non-loopback bind without `allowed_hosts` | `WARNING` | `Host/Origin validation off for non-loopback bind 0.0.0.0: ...` |
-| Non-loopback bind without `AuthMiddleware` | `WARNING` | `MCP server 'name' is bound to 0.0.0.0:8080, which is reachable from other machines, and has no AuthMiddleware: ...` |
+| Non-loopback bind without authentication | `WARNING` | `MCP server 'name' is bound to 0.0.0.0:8080, which is reachable from other machines, and has no authentication: ...` |
 
 The warnings show under Python's default logging configuration; the `INFO` line needs `logging.basicConfig(level=logging.INFO)` (or your own handler at `INFO`) to appear.
 
@@ -245,46 +250,48 @@ You want to reject unauthenticated HTTP requests **before** they reach MCP proto
 ### Transport-level auth gate
 
 ```python
-from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer
+from promptise.mcp.server import JWTAuth, MCPServer
 
-server = MCPServer(name="secure-api", require_auth=True)   # every tool authenticates,
-                                                           # and the gate is armed
 jwt = JWTAuth(secret="your-secret-key")
-server.add_middleware(AuthMiddleware(jwt))
+server = MCPServer(name="secure-api", auth=jwt)   # every tool authenticates,
+                                                  # and the gate is armed
 
 server.run(transport="http", host="127.0.0.1", port=8080)
 ```
 
-With `require_auth=True` and an `AuthMiddleware` installed, the server checks every HTTP request for:
+With `auth=` and no `public=True` definition, the server checks every HTTP request for:
 
 1. **Bearer token**: `Authorization: Bearer <jwt-token>`: verified with the configured auth provider
 2. **API key**: `x-api-key: <key>` (or the header given to `APIKeyAuth(header=...)`): verified with the API key provider
 
 The gate calls the provider's `averify_token()` when it has one (all built-in providers do), else its `verify_token()`, so an async key store or revocation hook runs on every request, and a revoked key or token gets `401` on its next request. A verifier that raises rejects the request.
 
-A provider with neither, such as a custom provider with only `authenticate()`, gets no gate: the server logs a warning at startup, any client can open a session and list the tools, and `AuthMiddleware` refuses each call with `AUTHENTICATION_ERROR` before the tool runs. Give the provider an `averify_token(credential) -> bool` to refuse a bad credential with `401` as the built-in providers do (see [Custom auth provider](auth-security.md#custom-auth-provider)).
+A provider with neither, such as a custom provider with only `authenticate()`, gets no gate: the server logs a warning at startup, any client can open a session (it is shown only `public=True` definitions), and `AuthMiddleware` refuses each call with `AUTHENTICATION_ERROR` before the tool runs. Give the provider an `averify_token(credential) -> bool` to refuse a bad credential with `401` as the built-in providers do (see [Custom auth provider](auth-security.md#custom-auth-provider)).
 
-Unauthenticated requests receive a `401` JSON response:
+A request without a credential receives a `401` JSON response:
 
 ```json
 {
   "error": "Authentication required",
-  "message": "Pass a Bearer token via the Authorization header or an API key via the x-api-key header."
+  "message": "This server requires authentication. Pass a Bearer token via the Authorization header or an API key via the x-api-key header."
 }
 ```
 
-The gate also binds each MCP session to the credential that opened it. A request that presents a different valid credential for an existing `mcp-session-id` is answered `404 Session not found`; a client whose token changes opens a new session. Inside a session, the credential on each request is still what `AuthMiddleware` verifies and what `ctx.client` describes: see [Identity is per request, not per session](#identity-is-per-request-not-per-session).
+A request with a credential that fails verification receives a `401` with `"error": "Invalid authentication token"`, or `"Invalid API key"` for an API key. The `401` responses carry no `WWW-Authenticate` header. The framework writes no log line and no audit entry for them: they appear only in the HTTP access log.
+
+A `public=True` tool, resource or prompt has to be reachable without a credential. A server that has one accepts every connection, also one with a bad credential, and refuses each call to a protected definition with an `AUTHENTICATION_ERROR` result instead of a `401`. A session opened with a valid credential is still bound to it. Sessions opened without a credential are capped: after 2000 within 30 minutes, further unauthenticated `initialize` requests get `503` (`Too many unauthenticated sessions`), and requests with a valid credential are not affected. All of this is decided per request, so it also holds for a public definition registered while the server runs. Add `require_auth=True` to refuse public definitions at registration, so the gate always applies. See [Public definitions](auth-security.md#public-definitions) for the full cost.
+
+Each MCP session is bound to the exact credential that opened it. A request for an existing `mcp-session-id` with a different valid credential, with none, or with a refreshed token is answered `404 Session not found`; a client whose token changes sends `initialize` again. Inside a session, the credential on each request is still what `AuthMiddleware` verifies and what `ctx.client` describes: see [Identity is per request, not per session](#identity-is-per-request-not-per-session).
 
 ### Built-in token endpoint
 
 For development and testing, you can enable a built-in token endpoint that issues JWTs with the OAuth2 `client_credentials` flow:
 
 ```python
-from promptise.mcp.server import AuthMiddleware, JWTAuth, MCPServer
+from promptise.mcp.server import JWTAuth, MCPServer
 
-server = MCPServer(name="secure-api", require_auth=True)
 jwt = JWTAuth(secret="dev-secret")
-server.add_middleware(AuthMiddleware(jwt))
+server = MCPServer(name="secure-api", auth=jwt)
 
 server.enable_token_endpoint(
     jwt,
@@ -615,11 +622,11 @@ See [Advanced Patterns: Hot Reload](advanced-patterns.md#hot-reload) for details
 Before deploying to production:
 
 - [ ] **Transport**: Use `http` (Streamable HTTP) for remote access, `stdio` for local
-- [ ] **Authentication**: Enable `require_auth=True` with JWT or API key validation
+- [ ] **Authentication**: Build the server with `MCPServer(auth=...)` (JWT or API key); add `require_auth=True` to allow no public definitions
 - [ ] **Host/Origin validation**: Pass `allowed_hosts` (and `allowed_origins` for browser clients) on a public bind, or validate them at the gateway: loopback binds are protected by default
 - [ ] **CORS**: Restrict `allow_origins` to your actual frontend domains
 - [ ] **TLS**: Terminate TLS at the reverse proxy (Nginx, Caddy, cloud LB)
-- [ ] **Bind**: `run()` binds `127.0.0.1` by default: pass `host="0.0.0.0"` (with `allowed_hosts` and `AuthMiddleware`) only where the server must be reachable from other machines; check the startup log for the `WARNING` lines listed under [Host and Origin Validation](#host-and-origin-validation)
+- [ ] **Bind**: `run()` binds `127.0.0.1` by default: pass `host="0.0.0.0"` (with `allowed_hosts` and `auth=`) only where the server must be reachable from other machines; check the startup log for the `WARNING` lines listed under [Host and Origin Validation](#host-and-origin-validation)
 - [ ] **Health checks**: Register `HealthCheck` with required dependency checks; point liveness at `/health` and readiness at `/health/ready`
 - [ ] **Replicas**: Sticky sessions on `mcp-session-id`, or `asgi_app(stateless=True)`
 - [ ] **Observability**: Add `MetricsMiddleware` or `OTelMiddleware` for monitoring

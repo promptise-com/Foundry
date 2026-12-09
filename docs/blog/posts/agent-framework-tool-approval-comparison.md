@@ -51,7 +51,6 @@ import json
 
 from promptise.mcp.server import (
     ApprovalGateMiddleware,
-    AuthMiddleware,
     JWTAuth,
     MCPServer,
     TestClient,
@@ -64,8 +63,7 @@ auth = JWTAuth(secret="dev-secret")
 # fires for every client that ever reaches wire_transfer — your agent, a
 # headless cron job, Claude Desktop, a teammate's script. No client is trusted
 # to pause on its own.
-server = MCPServer(name="treasury")
-server.add_middleware(AuthMiddleware(auth))  # identity first
+server = MCPServer(name="treasury", auth=auth)  # identity first
 
 
 async def review(request):
@@ -89,7 +87,7 @@ async def review(request):
 server.add_middleware(ApprovalGateMiddleware(review, timeout=5))
 
 
-@server.tool(auth=True, roles=["operator"], requires_approval=True)
+@server.tool(roles=["operator"], requires_approval=True)
 async def wire_transfer(to_account: str, amount: float) -> dict:
     """Move money — no client may run this without an approval decision."""
     return {"to": to_account, "amount": amount, "status": "sent"}

@@ -132,10 +132,8 @@ Minting a scoped token is only half the guarantee. The other half is that each r
 
 ```python
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JwksAuth, RequireClientId, AuditMiddleware,
+    MCPServer, JwksAuth, RequireClientId, AuditMiddleware,
 )
-
-server = MCPServer(name="billing")
 
 # Verify tokens this IdP issued for THIS resource. `audience` is mandatory —
 # it is what stops a token minted for api://crm being replayed here.
@@ -143,14 +141,14 @@ auth = JwksAuth.from_discovery(
     issuer="https://login.microsoftonline.com/<tenant>/v2.0",
     audience="api://billing",
 )
-server.add_middleware(AuthMiddleware(auth))
+server = MCPServer(name="billing", auth=auth)
 
 # Tamper-evident audit: each entry records the VERIFIED agent identity
 # (subject / issuer / audience / roles) inside an HMAC chain.
 server.add_middleware(AuditMiddleware(log_path="billing-audit.jsonl", signed=True))
 
 
-@server.tool(auth=True, guards=[RequireClientId("billing-bot")])
+@server.tool(guard=RequireClientId("billing-bot"))
 async def issue_refund(ctx, invoice_id: str, amount: float) -> str:
     # ctx.client.subject -> the IdP id of the calling agent, cryptographically verified
     return f"Refunded {amount} on {invoice_id}"

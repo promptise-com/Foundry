@@ -211,19 +211,18 @@ Your data team wants agents to query the analytics database directly. But not al
 ```python
 import os
 
-from promptise.mcp.server import MCPServer, JWTAuth, HasRole, AuthMiddleware
+from promptise.mcp.server import MCPServer, JWTAuth, HasRole
 
-server = MCPServer(name="analytics-db")
-server.add_middleware(AuthMiddleware(JWTAuth(secret=os.environ["JWT_SECRET"])))
+server = MCPServer(name="analytics-db", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
 
-@server.tool(auth=True, guards=[HasRole("analyst")])
+@server.tool(guard=HasRole("analyst"))
 async def query_analytics(sql: str, limit: int = 100) -> list[dict]:
     """Run a read-only SQL query against the analytics database."""
     if any(kw in sql.upper() for kw in ["DROP", "DELETE", "UPDATE", "INSERT"]):
         raise ValueError("Only SELECT queries are allowed")
     return await db.fetch(f"{sql} LIMIT {limit}")
 
-@server.tool(auth=True, guards=[HasRole("admin")])
+@server.tool(guard=HasRole("admin"))
 async def run_migration(migration_name: str) -> str:
     """Apply a named database migration."""
     return await migrations.apply(migration_name)
@@ -241,15 +240,21 @@ import os
 
 import stripe
 from promptise.mcp.server import (
-    MCPServer, JWTAuth, AuthMiddleware, AuditMiddleware,
+    MCPServer, JWTAuth, AuditMiddleware,
     RateLimitMiddleware, TimeoutMiddleware,
 )
 
 # Keys come from the environment (or your secrets manager), never from the source
-server = MCPServer(name="payments", require_auth=True)  # every tool needs a verified caller
-# Middleware runs in the order added: audit first, so refused calls are recorded too
-server.add_middleware(AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"]))  # HMAC-chained entries
-server.add_middleware(AuthMiddleware(JWTAuth(secret=os.environ["JWT_SECRET"])))
+# auth= authenticates first: every tool needs a verified caller
+server = MCPServer(name="payments", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
+# before_auth=True puts the audit log ahead of authentication. It then also records a
+# refused call that reaches MCP (stdio, or a server with a public=True tool). Over HTTP
+# this server answers a missing or bad token with 401 before any middleware runs:
+# those requests are in the HTTP access log, not in the audit log.
+server.add_middleware(
+    AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"]),  # HMAC-chained entries
+    before_auth=True,
+)
 server.add_middleware(RateLimitMiddleware(rate_per_minute=10))  # per client: auth runs first
 server.add_middleware(TimeoutMiddleware(default_timeout=30.0))
 
@@ -322,9 +327,9 @@ provider.register(server)
 | What you want to do | How to do it |
 |---------------------|--------------|
 | Define a tool | `@server.tool()` |
-| Add JWT auth | `server.add_middleware(AuthMiddleware(JWTAuth(secret=os.environ["JWT_SECRET"])))`, then `@server.tool(auth=True)` (or `MCPServer(require_auth=True)`) |
+| Add JWT auth | `MCPServer(name="api", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))`: every tool then needs a verified caller, and `@server.tool(public=True)` opens one |
 | Role-based access per tool | `@server.tool(roles=["admin"])` |
-| Rate limit | `server.add_middleware(RateLimitMiddleware(rate_per_minute=60))`, after `AuthMiddleware` for per-client buckets |
+| Rate limit | `server.add_middleware(RateLimitMiddleware(rate_per_minute=60))`; with `auth=` on the server each client gets its own bucket |
 | Circuit breaker | `server.add_middleware(CircuitBreakerMiddleware(...))` |
 | Audit logging | `server.add_middleware(AuditMiddleware(log_path="audit.jsonl", hmac_secret=os.environ["AUDIT_SECRET"]))`; check the file with `promptise audit verify audit.jsonl` |
 | Group tools by namespace | `MCPRouter(prefix="billing")` |

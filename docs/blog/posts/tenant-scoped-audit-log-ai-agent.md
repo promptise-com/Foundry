@@ -33,28 +33,25 @@ Here is the mechanism end to end, and it is worth running because the whole argu
 import asyncio
 
 from promptise.mcp.server import (
-    MCPServer, TestClient, AuthMiddleware, APIKeyAuth, AuditMiddleware,
+    MCPServer, TestClient, APIKeyAuth, AuditMiddleware,
 )
 
-server = MCPServer("crm")
+# Two tenants, ONE shared client_id. Only the tenant differs.
+server = MCPServer(
+    "crm",
+    auth=APIKeyAuth(keys={
+        "sk-acme":   {"client_id": "report-agent", "roles": ["analyst"], "tenant_id": "acme"},
+        "sk-globex": {"client_id": "report-agent", "roles": ["analyst"], "tenant_id": "globex"},
+    }),
+)
 
 # Tamper-evident audit log. A fixed hmac_secret makes the chain verifiable
 # across restarts (in production, load it from PROMPTISE_AUDIT_SECRET).
 audit = AuditMiddleware(hmac_secret="rotate-me-in-prod")
 server.add_middleware(audit)
 
-# Two tenants, ONE shared client_id. Only the tenant differs.
-server.add_middleware(
-    AuthMiddleware(
-        APIKeyAuth(keys={
-            "sk-acme":   {"client_id": "report-agent", "roles": ["analyst"], "tenant_id": "acme"},
-            "sk-globex": {"client_id": "report-agent", "roles": ["analyst"], "tenant_id": "globex"},
-        })
-    )
-)
 
-
-@server.tool(auth=True)
+@server.tool()
 async def close_ticket(ticket_id: str) -> dict:
     """A write action worth attributing to exactly one tenant."""
     return {"ticket_id": ticket_id, "state": "closed"}
@@ -132,18 +129,18 @@ import os
 
 from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth, AuditMiddleware
 
-server = MCPServer("crm")
+server = MCPServer(
+    "crm",
+    auth=AuthMiddleware(
+        JWTAuth(secret="...", audience="api://crm"),
+        tenant_claim="org_id",                        # whatever claim your IdP emits
+    ),
+)
 
 server.add_middleware(
     AuditMiddleware(
         log_path="audit.jsonl",                       # one JSON line per tool call
         hmac_secret=os.environ["PROMPTISE_AUDIT_SECRET"],  # stable, verifiable across restarts
-    )
-)
-server.add_middleware(
-    AuthMiddleware(
-        JWTAuth(secret="...", audience="api://crm"),
-        tenant_claim="org_id",                        # whatever claim your IdP emits
     )
 )
 ```

@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.13.0 — 2026-12-09
+
+Secure-by-default MCP servers: `MCPServer(auth=...)` protects every tool, resource and prompt in one line, `public=True` opens a single definition, and guards combine with `&`, `|` and `~`. Servers written in the older style keep working.
+
+### Upgrading from 1.12
+
+Nothing changes for a server you leave as it is, except these stricter checks:
+
+- **A custom guard must return exactly `True` to allow a call**, and an approval decision must be exactly `True` to approve. A truthy value such as `1` or `"yes"` now refuses.
+- **An auth provider that returns an empty value (`0`, `[]`, `{}`) refuses the call.** Raise `AuthenticationError` to refuse, return the client id to accept.
+- **Callers that shared the id `"unknown"` get their own id**: a JWT without `sub` uses `client_id`, `azp` or `appid`, else `claims-...`; an API key entry without `client_id` gets `key-...`. Audit queries, rate limits and caches keyed on `"unknown"` see the new ids.
+- **`auth=` on a tool, resource, prompt or `MCPRouter` must be `True` or `False`**, `roles=` takes a list (not a single string), and a guard must be an instance (`HasRole("a")`, not `HasRole`). Each mistake raises `TypeError` at registration.
+- **One `AuthMiddleware` object per server.** Create one per server; they can share a provider.
+- **A mounted server's tools see only the child's verified caller**, not roles or tenant merged in from the parent's provider.
+- **Python `and`, `or` and `not` on a guard raise `TypeError`.** Use `&`, `|` and `~`.
+
+To move to the new style, see "Migrating from `add_middleware(AuthMiddleware(...))`" on the Auth & Security page.
+
+### Added
+
+- **`MCPServer(auth=provider)` protects the whole server in one line.** It installs the `AuthMiddleware` ahead of the middleware you add, and every tool, resource and prompt then needs a verified caller, including those from routers, mounts and OpenAPI imports. A caller without valid credentials sees only the public definitions in the list calls, and gets `AUTHENTICATION_ERROR` for a protected name and for a name that does not exist. Over HTTP, while nothing on the server is public, a request without a valid credential is answered with `401`. A session is bound to the credential that opened it: a request on that session with another credential, with none, or with a refreshed token gets `404`, and the client sends `initialize` again. `auth=` also takes a configured `AuthMiddleware`. The older style, `server.add_middleware(AuthMiddleware(...))` with `auth=True` on each tool, stays supported and is not deprecated. The Auth & Security page has a migration section with every difference between the two.
+- **`public=True` opens one tool, resource or prompt on an `auth=` server.** It serves every request. A caller who sends a valid credential is identified as usual; callers without one are anonymous and share one rate-limit bucket and one cache entry. One public definition also makes the server accept connections without a credential: protected calls are then refused one by one instead of with `401`, and sessions opened without a credential are capped at 2000 in 30 minutes, after which unauthenticated `initialize` requests get `503`. `public=True` cannot be combined with `roles=`, `auth=True`, an identity guard or `requires_approval=True`, and it is refused on a server with `require_auth=True` or `require_tenant=True`. For probes, use the `/health` and `/health/ready` routes, which never need a credential.
+- **Guards combine with `&`, `|` and `~`**, as in `guard=HasRole("admin") | HasScope("users:write")`. `guard=` takes one expression on a tool, resource, prompt or `MCPRouter`, and `guards=` takes one guard or a list. `AllOf`, `AnyOf` and `Not` are the same as classes, and `GuardBase` gives your own guard the operators. An expression that contains an identity guard requires authentication, so `~HasRole("suspended")` never passes for an anonymous caller.
+- **`MCPRouter(roles=[...])` and `MCPRouter(guard=...)`** apply to every tool, resource and prompt in the router and its sub-routers, in addition to each definition's own rules. A `public=True` definition in a router that requires a caller is refused when the router is included.
+- **`add_middleware(mw, before_auth=True)`** puts an observing middleware, such as an audit log or a request log, ahead of authentication on an `auth=` server. It sees a call that authentication refuses when that call reaches MCP: over stdio, or over HTTP on a server with a public definition. It does not see a request that the HTTP transport answers with `401`, or a call to a name that does not exist. `CacheMiddleware`, `ApprovalGateMiddleware` and `AuthMiddleware` are refused there.
+- **MCPcast writes the new style.** A generated `api-key` server is built with `MCPServer(auth=APIKeyAuth(...), require_tenant=True)`, and its tenant-scoped approval tools use `guard=HasRole("approver")`. Behaviour is unchanged; regenerate to pick it up.
+
+### Changed
+
+These apply to every server, with or without `auth=`.
+
+- **A guard allows a call only when `check()` returns exactly `True`.** A truthy value, such as `1`, a non-empty string or a coroutine that was not awaited, used to pass.
+- **An approval is granted only when the decision is exactly `True`.** `ApprovalGateMiddleware` used to run the tool for any truthy `approved` value, such as the string `"false"`. `HumanNode` reads the `approved` field of an `ApprovalDecision` the same way.
+- **An auth provider that returns an empty value does not authenticate the call.** `0`, `[]` and `{}` are refused with `Authentication failed`, as `None`, a bool and `""` already were.
+- **A token without `sub` and an API key entry without `client_id` get their own caller id.** They used to share the id `"unknown"`, and with it one cache entry and one rate-limit bucket. A JWT without `sub` now uses its `client_id`, `azp` or `appid` claim, or else an id derived from its claims (`claims-...`). A key entry without `client_id` gets an id derived from the key (`key-...`).
+- **`auth=` on a tool, resource, prompt or `MCPRouter` takes `True` or `False`.** Any other value, such as a provider, a string or a number, raises `TypeError`. The provider belongs on the server.
+- **On a mounted server, each auth provider decides its own caller.** When parent and child each had a provider, a tool of the child saw the parent's roles and tenant merged into its caller. `ctx.client` in a child's tool now holds only what the child's provider verified. `mount()` logs a warning when the two providers differ, and when a child created with `auth=` is mounted into a parent without it.
+- **A mounted server's authentication runs before any cache.** It now runs right after the parent's authentication. A parent `CacheMiddleware` could answer a call to a mounted tool before the child's provider had checked the caller.
+- **One `AuthMiddleware` object serves one server.** Adding the same object to a second server raises `ValueError`. Create one per server; they can share a provider.
+- **Mistakes in `roles=` and guards are reported when the definition is registered.** `roles="admin"` (a string) raises `TypeError`; it used to be read as the roles `a`, `d`, `m`, `i`, `n`. So does a guard class passed without calling it (`guards=[HasRole]`).
+- **Python's `and`, `or` and `not` on a guard raise `TypeError`.** `HasRole("a") and HasRole("b")` evaluated to the second guard alone, so one check was dropped without an error. Combine guards with `&`, `|` and `~`. This covers the built-in guards and every guard that inherits `GuardBase`.
+- **A tool call authenticates once.** After a `tools/list` by another caller, the next `tools/call` ran the list handler again inside the call, and with it the auth provider and the `on_authenticate` hook.
+- **A job queue that cannot tell its callers apart logs a warning.** On a server with `add_middleware(AuthMiddleware(...))`, `MCPQueue(server)` without `auth=True` leaves the queue tools unauthenticated, so every caller can list, read and cancel every job. The server now says so at startup.
+- **Startup warnings.** A server whose definitions require authentication but that has no auth provider logs a warning, because every call to them is refused. The warning for a server bound to a public address without authentication names `MCPServer(auth=...)` as the fix.
+
+### Deprecated
+
+- **`auth=True` on a tool, resource or prompt of a server created with `MCPServer(auth=...)`.** The flag is redundant there and emits a `DeprecationWarning`. On a server without `auth=` it is still how a definition is protected, and it is not deprecated. `MCPRouter(auth=True)` and `MCPQueue(server, auth=True)` emit no warning.
+
+### Fixed
+
+- **`promptise run` read an approval answer of `"approved": "false"` as an approval**: `ApprovalBridge` coerced the value with `bool()`, so any non-empty string approved. The bundled terminal UI always sends JSON booleans, so only a custom client on the internal run channel could send one. Only JSON `true` approves now, in `handle_command()` and in `decide()`, as in `WebhookApprovalHandler`. Thanks to Vancir for the report.
+- **`MCPRouter(auth=False)` opened tools registered with `auth=True`**: the router's flag replaced the tool's own, so such a tool, resource or prompt answered a caller with no credentials, and a router's `auth=True` did not reach the tools of a nested router. A router's `auth` now only adds: `auth=True` covers the router and its sub-routers, and `auth=False` never removes a definition's `auth=True`.
+
 ## 1.12.1 — 2026-12-06
 
 Security fixes for `OpenAPIProvider`: a spec can no longer send a generated tool's request to an internal host.

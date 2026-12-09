@@ -27,7 +27,6 @@ from typing import Any
 from promptise.mcp.client import MCPClient
 from promptise.mcp.server import (
     APIKeyAuth,
-    AuthMiddleware,
     CancellationToken,
     MCPQueue,
     MCPServer,
@@ -44,8 +43,7 @@ KEYS = {
 
 
 def build_server() -> MCPServer:
-    server = MCPServer("analytics", require_auth=True)
-    server.add_middleware(AuthMiddleware(APIKeyAuth(keys=KEYS)))
+    server = MCPServer("analytics", auth=APIKeyAuth(keys=KEYS))
     queue = MCPQueue(server, max_workers=2)
 
     @queue.job(name="generate_report", timeout=60)

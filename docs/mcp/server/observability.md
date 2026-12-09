@@ -249,7 +249,7 @@ On error, the end line has `"status": "error"` and `"error"` with the exception 
 {"event": "tool_call_end", "tool": "search_employees", "request_id": "b4c3d2e1f0a9", "duration_ms": 12.1, "status": "error", "error": "database unreachable"}
 ```
 
-`client_id` is present only for authenticated callers (put the middleware after `AuthMiddleware` to see it). The lines carry no timestamp of their own: configure your log handler's formatter to add one. The message is the JSON text, so emit it as-is (for example with `logging.Formatter("%(message)s")`) for a log aggregator. With `include_args=True` the start line also has `args`, the call's validated arguments as JSON (a Pydantic model argument is a JSON object) after the framework's redaction (the same as the agent's trace redaction): the value of a credential key (`password`, `api_key`, `token`...) becomes `[REDACTED]`, and credentials and common PII in strings (API keys, JWTs, card numbers, email addresses) are replaced with placeholders. Pattern matching can't recognise every kind of personal data (names, addresses), so leave it off for tools that take such data. A call whose arguments fail validation logs the arguments as the caller sent them, redacted the same way and then cut as the [audit log](#auditmiddleware) cuts them: strings over 1,000 characters, lists and dicts over 100 items, nesting past 8 levels, and the strings past 8,000 characters in all are cut and marked.
+`client_id` is present only for authenticated callers. On a server without `auth=`, put the middleware after `AuthMiddleware` to see it. The lines carry no timestamp of their own: configure your log handler's formatter to add one. The message is the JSON text, so emit it as-is (for example with `logging.Formatter("%(message)s")`) for a log aggregator. With `include_args=True` the start line also has `args`, the call's validated arguments as JSON (a Pydantic model argument is a JSON object) after the framework's redaction (the same as the agent's trace redaction): the value of a credential key (`password`, `api_key`, `token`...) becomes `[REDACTED]`, and credentials and common PII in strings (API keys, JWTs, card numbers, email addresses) are replaced with placeholders. Pattern matching can't recognise every kind of personal data (names, addresses), so leave it off for tools that take such data. A call whose arguments fail validation logs the arguments as the caller sent them, redacted the same way and then cut as the [audit log](#auditmiddleware) cuts them: strings over 1,000 characters, lists and dicts over 100 items, nesting past 8 levels, and the strings past 8,000 characters in all are cut and marked.
 
 ```json
 {"event": "tool_call_start", "tool": "sign_in", "request_id": "c1d2e3f4a5b6", "args": {"user": "ada", "password": "[REDACTED]"}}
@@ -335,8 +335,10 @@ A failed call has `"status": "error"`, an `error` field (`"ClassName: message"`)
 
 Count failed logins and permission denials with `error_code`, not with the class name: guard denials are raised as `AuthenticationError` with `code="ACCESS_DENIED"`, so `error.startswith("AuthenticationError")` matches both. An exception that is not an `MCPError` (a bug in the tool, or one an [exception handler](resilience-patterns.md#exception-handlers) maps later) has no `error_code`; its class is in `error`. Entries written before 1.3.5 have no `error_code` and still verify: the HMAC covers whatever fields an entry has.
 
-!!! note "Rejected tokens with `require_auth=True` are not in the audit log"
-    With `MCPServer(require_auth=True)` on an HTTP transport, the HTTP gate checks the `Authorization` / `x-api-key` header before the request reaches the MCP layer, and answers a missing or invalid credential with `401`. `AuditMiddleware` runs inside the MCP layer, so it never sees those requests: they are only in your HTTP server's access log (uvicorn's, or your reverse proxy's). This is by design: an unauthenticated request never gets as far as a tool call. Keep the access log if you need to count failed logins. Credentials that reach `AuthMiddleware` (without `require_auth`, or on stdio) and fail there are audited with `error_code: "AUTHENTICATION_ERROR"` when `AuditMiddleware` is added before `AuthMiddleware`.
+!!! note "Rejected tokens are not in the audit log"
+    With `MCPServer(auth=...)` and no public definition (or with `require_auth=True`) on an HTTP transport, the HTTP gate checks the `Authorization` / `x-api-key` header before the request reaches the MCP layer, and answers a missing or invalid credential with `401`. `AuditMiddleware` runs inside the MCP layer, so it never sees those requests, with or without `before_auth=True`. The framework writes no log line for them either: they are only in your HTTP server's access log (uvicorn's, or your reverse proxy's). Keep the access log if you need to count failed logins.
+
+    A credential that fails in `AuthMiddleware` instead (on stdio, or over HTTP on a server with a `public=True` definition) is not audited by default, because `auth=` authenticates before the middleware you add. To record those, add the audit middleware with `server.add_middleware(AuditMiddleware(...), before_auth=True)`: the failure is then audited with `error_code: "AUTHENTICATION_ERROR"`. A call to a name that does not exist is never audited. On a server without `auth=`, add `AuditMiddleware` before `AuthMiddleware` for the same result.
 
 ### HMAC chain integrity
 
@@ -494,13 +496,14 @@ A production server typically layers multiple observability tools:
 import os
 
 from promptise.mcp.server import (
-    MCPServer, AuthMiddleware, JWTAuth,
+    MCPServer, JWTAuth,
     MetricsCollector, MetricsMiddleware,
     OTelMiddleware, PrometheusMiddleware,
     StructuredLoggingMiddleware, AuditMiddleware,
 )
 
-server = MCPServer(name="production-api")
+# Auth runs before all other middleware
+server = MCPServer(name="production-api", auth=JWTAuth(secret=os.environ["JWT_SECRET"]))
 metrics = MetricsCollector()
 
 # Observability stack (order matters)
@@ -514,7 +517,6 @@ server.add_middleware(OTelMiddleware(                   # Distributed tracing
 ))
 server.add_middleware(PrometheusMiddleware())           # Prometheus metrics
 server.add_middleware(MetricsMiddleware(metrics))       # Built-in metrics
-server.add_middleware(AuthMiddleware(JWTAuth(secret=os.environ["JWT_SECRET"])))  # Auth (before tools)
 
 metrics.register_resource(server)
 ```

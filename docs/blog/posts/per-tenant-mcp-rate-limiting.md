@@ -121,11 +121,11 @@ The `per_tool=True` flag you saw above adds the tool name as another key segment
 You can also declare a limit on the tool itself and let the server enforce it. A `rate_limit` on the decorator is compiled into the middleware chain at build time — no manual wiring, and the buckets are tenant-qualified the same way:
 
 ```python
-from promptise.mcp.server import MCPServer
+from promptise.mcp.server import MCPServer, JWTAuth
 
-server = MCPServer(name="reports-api")
+server = MCPServer(name="reports-api", auth=JWTAuth(secret="..."))
 
-@server.tool(auth=True, rate_limit="100/min")
+@server.tool(rate_limit="100/min")
 async def export(dataset: str) -> dict:
     """Bulk export — capped at 100 calls/min per tenant-client."""
     return {"dataset": dataset, "status": "queued"}

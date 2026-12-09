@@ -49,6 +49,7 @@ async def _noop() -> dict:
 
 
 # The full toolbelt the server implements, each tool tagged by audience.
+# "public" here is a tag for TagFilterTransform, not the public=True option.
 catalog = [
     ToolDef(name="search_orders", description="Search a customer's orders.",
             handler=_noop, input_schema={"type": "object"}, tags=["public"]),
@@ -144,8 +145,8 @@ So the framing is not "competitors can't filter tools." It is: a per-request, ca
 
 In the runnable script the transforms operate on a `ToolDef` list directly, which is what makes it self-contained. In a live server the same three ingredients attach to real tools:
 
-- **Tag every tool by audience.** `@server.tool(tags=["public"])` or `tags=["admin"]` on the decorator gives `TagFilterTransform` something to gate on. Choose tags that map to how you actually segment callers — `public` / `internal` / `admin`, or per-team buckets like `billing` and `support`.
-- **Guard the privileged tools.** `@server.tool(auth=True, roles=["admin"])` or `guards=[HasScope("refunds:write")]` puts the enforcement decision on the tool itself, so it travels with the tool even if it is later mounted into a gateway or composed into a larger surface.
+- **Tag every tool by audience.** `@server.tool(tags=["public"])` or `tags=["admin"]` on the decorator gives `TagFilterTransform` something to gate on. The `public` tag is only a label for the transform. It is not the `public=True` option, which opens a tool to callers without credentials on a server created with `auth=`. Choose tags that map to how you actually segment callers: `public` / `internal` / `admin`, or per-team buckets like `billing` and `support`.
+- **Guard the privileged tools.** `@server.tool(roles=["admin"])` or `guard=HasScope("refunds:write")` puts the enforcement decision on the tool itself, so it travels with the tool even if it is later mounted into a gateway or composed into a larger surface.
 - **Compute the per-caller view at discovery time.** Run your `TagFilterTransform` and `VisibilityTransform` chain against the current request's roles or scopes to produce the list that caller should see, exactly as `surface_for` does. `VisibilityTransform` and `TagFilterTransform` are documented together with the full transform API in the [Advanced Patterns](../../mcp/server/advanced-patterns.md) guide.
 
 Kept in that order, the design stays honest: tags and predicates decide relevance and disclosure; guards decide authorization. One caller's over-broad prompt can never reach a tool it was not shown *and* is not permitted to call.

@@ -7,13 +7,12 @@ claims, IP address, and user-agent.
 
 Example::
 
-    from promptise.mcp.server import MCPServer, AuthMiddleware, JWTAuth
+    from promptise.mcp.server import MCPServer, JWTAuth
 
     auth = JWTAuth(secret="my-secret")
-    server = MCPServer(name="secure-api")
-    server.add_middleware(AuthMiddleware(auth))
+    server = MCPServer(name="secure-api", auth=auth)
 
-    @server.tool(auth=True)
+    @server.tool()
     async def secret_data(ctx: RequestContext) -> str:
         print(ctx.client.client_id)   # "agent-007"
         print(ctx.client.roles)       # {"admin"}
@@ -61,7 +60,8 @@ class AuthProvider(Protocol):
     Refuse a request by raising :class:`AuthenticationError`; a return of
     ``None``, a bool or an empty string is refused too.  Either way the
     call ends with ``AUTHENTICATION_ERROR`` before the tool runs.  With
-    ``MCPServer(require_auth=True)`` the HTTP auth gate also refuses a bad
+    ``MCPServer(auth=...)`` and no public definition (or with
+    ``require_auth=True``) the HTTP auth gate also refuses a bad
     credential with ``401`` before any MCP request, but only for a provider
     that has ``async def averify_token(credential) -> bool`` (or a sync
     ``verify_token``), as the built-in providers do.
@@ -425,7 +425,7 @@ class JWTAuth(_RevocableJWT):
             if cached_payload is not None:
                 await self._deny.check(cached_payload)
                 ctx.state["_jwt_payload"] = cached_payload
-                return cached_payload.get("sub", cached_payload.get("client_id", "unknown"))
+                return _subject(cached_payload)
 
         payload = self._verify_token(token)
         await self._deny.check(payload)
@@ -436,7 +436,7 @@ class JWTAuth(_RevocableJWT):
 
         # Store full payload for downstream use (e.g. role extraction)
         ctx.state["_jwt_payload"] = payload
-        return payload.get("sub", payload.get("client_id", "unknown"))
+        return _subject(payload)
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         """Verify and decode a HS256 JWT token."""
@@ -523,7 +523,7 @@ class JWTAuth(_RevocableJWT):
     async def averify_token(self, token: str) -> bool:
         """:meth:`verify_token` that also runs an async ``is_revoked`` hook.
 
-        The HTTP auth gate (``MCPServer(require_auth=True)``) uses this.
+        The HTTP auth gate uses this.
         """
         try:
             await self._deny.check(self._verify_token(token))
@@ -652,7 +652,7 @@ class AsymmetricJWTAuth(_RevocableJWT):
             if cached_payload is not None:
                 await self._deny.check(cached_payload)
                 ctx.state["_jwt_payload"] = cached_payload
-                return cached_payload.get("sub", cached_payload.get("client_id", "unknown"))
+                return _subject(cached_payload)
 
         payload = self._verify_token(token)
         await self._deny.check(payload)
@@ -661,7 +661,7 @@ class AsymmetricJWTAuth(_RevocableJWT):
             self._cache.put(token, payload)
 
         ctx.state["_jwt_payload"] = payload
-        return payload.get("sub", payload.get("client_id", "unknown"))
+        return _subject(payload)
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         """Verify and decode a JWT using PyJWT."""
@@ -1029,7 +1029,7 @@ class JwksAuth(_RevocableJWT):
         payload = self._verify_token(token)
         await self._deny.check(payload)
         ctx.state["_jwt_payload"] = payload
-        return payload.get("sub", payload.get("client_id", "unknown"))
+        return _subject(payload)
 
     def _verify_token(self, token: str) -> dict[str, Any]:
         """Verify a JWT against the JWKS and return its claims."""
@@ -1112,6 +1112,25 @@ APIKeySource = Callable[
 APIKeyLookup = Callable[[str], Union[APIKeyConfig, None, Awaitable[Union[APIKeyConfig, None]]]]
 
 
+def _subject(payload: Mapping[str, Any]) -> str:
+    """The caller a verified token names.
+
+    Its ``sub``, else ``client_id``, ``azp`` or ``appid``.  A token with
+    none of them gets an id derived from its own claims (without the
+    per-token ones), never one shared id: callers that share an id share
+    caches, rate limits and queued jobs.
+    """
+    for claim in ("sub", "client_id", "azp", "appid"):
+        value = payload.get(claim)
+        if isinstance(value, str) and value.strip():
+            return value
+        if isinstance(value, int) and not isinstance(value, bool):
+            return str(value)
+    stable = {k: v for k, v in payload.items() if k not in ("iat", "exp", "nbf", "jti")}
+    digest = hashlib.sha256(json.dumps(stable, sort_keys=True, default=str).encode("utf-8"))
+    return "claims-" + digest.hexdigest()[:16]
+
+
 def _normalise_key_config(value: Any) -> dict[str, Any] | None:
     """An API key's config in the rich form, or ``None`` when it is not one."""
     if isinstance(value, str):
@@ -1119,7 +1138,8 @@ def _normalise_key_config(value: Any) -> dict[str, Any] | None:
     if isinstance(value, Mapping):
         tenant = value.get("tenant_id")
         return {
-            "client_id": value.get("client_id", "unknown"),
+            # None: the key's own fingerprint is used (see APIKeyAuth.authenticate)
+            "client_id": value.get("client_id") or None,
             "roles": list(value.get("roles", [])),
             "tenant_id": tenant if isinstance(tenant, str) and tenant.strip() else None,
         }
@@ -1172,9 +1192,8 @@ class APIKeyAuth:
             returning one.
         header: HTTP header name used to transmit the key, matched
             case-insensitively (HTTP header names are; ``"X-API-Key"``
-            and ``"x-api-key"`` are the same).  With
-            ``MCPServer(require_auth=True)`` the HTTP auth gate reads the
-            same header.
+            and ``"x-api-key"`` are the same).  The HTTP auth gate reads
+            the same header.
         lookup: Callable ``(api_key) -> config | None`` used instead of
             ``keys``.  It compares keys itself, so store hashes and compare
             in constant time.  If it (or a ``keys`` callable) raises, the
@@ -1360,6 +1379,9 @@ class APIKeyAuth:
         # ClientContext.tenant_id (there is no JWT claim to read from)
         if entry.get("tenant_id"):
             ctx.state["_api_key_tenant"] = entry["tenant_id"]
+        if entry["client_id"] is None:
+            # A key with no client_id is its own caller, never a shared one.
+            return "key-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
         return str(entry["client_id"])
 
     def verify_token(self, key: str) -> bool:
@@ -1376,7 +1398,7 @@ class APIKeyAuth:
     async def averify_token(self, key: str) -> bool:
         """:meth:`verify_token` that also runs an async key store.
 
-        The HTTP auth gate (``MCPServer(require_auth=True)``) uses this.
+        The HTTP auth gate uses this.
         """
         try:
             return await self._resolve(key) is not None
@@ -1493,8 +1515,42 @@ def _build_client_context_from_api_key(
 # =====================================================================
 
 
+def chain_with_router_auth(
+    middlewares: Sequence[Any], router_middleware: Sequence[Any]
+) -> list[Any]:
+    """The middleware chain of one definition: the server's, then its router's.
+
+    An ``AuthMiddleware`` that came with the definition (a mounted server's,
+    or a router's own) is moved up: directly behind the server's own
+    authentication, or else in front of the first cache.  A cache in the
+    server's chain can then never answer before that authentication ran.
+    """
+    from ._cache import CacheMiddleware
+
+    carried = [m for m in router_middleware if isinstance(m, AuthMiddleware)]
+    if not carried:
+        return [*middlewares, *router_middleware]
+    rest = [m for m in router_middleware if not isinstance(m, AuthMiddleware)]
+    chain = list(middlewares)
+    auth_at = [i for i, m in enumerate(chain) if isinstance(m, AuthMiddleware)]
+    cache_at = [i for i, m in enumerate(chain) if isinstance(m, CacheMiddleware)]
+    if auth_at:
+        index = auth_at[-1] + 1
+    elif cache_at:
+        index = cache_at[0]
+    else:
+        index = len(chain)
+    return [*chain[:index], *carried, *chain[index:], *rest]
+
+
 class AuthMiddleware:
-    """Middleware that enforces authentication on tools with ``auth=True``.
+    """Middleware that authenticates callers.
+
+    Installed by ``MCPServer(auth=...)``, it authenticates every call
+    except those to ``public=True`` definitions.  Added by hand with
+    ``server.add_middleware(AuthMiddleware(provider))``, it authenticates
+    calls to definitions that need a caller (``auth=True``, ``roles=`` or
+    an identity guard).
 
     After successful authentication, populates ``ctx.client`` with a
     fully structured :class:`ClientContext` containing roles, scopes,
@@ -1535,25 +1591,75 @@ class AuthMiddleware:
         self._on_authenticate = on_authenticate
         self._tenant_claim = tenant_claim
 
+    #: Set by ``MCPServer(auth=...)``: authenticate every request except one
+    #: for a definition registered with ``public=True``.  A class attribute,
+    #: so a subclass with its own ``__init__`` still has it.
+    _protect_all: bool = False
+    #: The server this middleware was installed on (one server only).
+    _installed_on: Any = None
+
     async def __call__(self, ctx: RequestContext, call_next: Callable[..., Any]) -> Any:
         tool_def = ctx.state.get("tool_def")
-        if tool_def and tool_def.auth:
+        if self._protect_all:
+            # Fail closed: a request with no definition, or one whose auth
+            # flag was never set, is authenticated too.
+            if tool_def is None or getattr(tool_def, "public", False) is not True or tool_def.auth:
+                await self.authenticate(ctx)
+            else:
+                await self._identify_if_possible(ctx)
+        elif tool_def and tool_def.auth:
             await self.authenticate(ctx)
         return await call_next(ctx)
+
+    async def _identify_if_possible(self, ctx: RequestContext) -> None:
+        """For a ``public=True`` definition: identify the caller when the
+        request carries a credential that verifies, and serve it as an
+        anonymous call otherwise.
+
+        Access never depends on the outcome.  A verified caller gets their
+        own rate-limit bucket, cache entry and audit identity; a request
+        with no credential, or with one that does not verify, leaves the
+        context exactly as an anonymous call has it.
+        """
+        before_state = dict(ctx.state)
+        before_client, before_client_id = ctx.client, ctx.client_id
+        try:
+            await self.authenticate(ctx)
+        except Exception:
+            # Fail to anonymous, never to a half-identified caller: undo
+            # everything the provider or the hook may have written.
+            logger.debug("Public definition served without a verified caller", exc_info=True)
+            ctx.state.clear()
+            ctx.state.update(before_state)
+            for key in ("roles", "_jwt_payload", "jwt_payload", "_api_key_tenant"):
+                ctx.state.pop(key, None)
+            ctx.client_id = before_client_id
+            ctx.client = before_client
 
     async def authenticate(self, ctx: RequestContext) -> None:
         """Verify the request's credentials and populate ``ctx.client``.
 
         Runs the provider and the ``on_authenticate`` hook.  Used for every
-        tool call to an ``auth=True`` tool, and for ``tools/list`` when the
+        call that needs a verified caller, and for ``tools/list`` when the
         server hides tools the caller may not call.
 
         Raises:
             AuthenticationError: Missing or invalid credentials, or the
-                provider returned no client id (``None``, a bool, ``""``).
+                provider returned no client id (``None``, a bool, ``""`` or
+                any other empty value such as ``0`` or ``[]``).
         """
+        # This provider alone decides who the caller is.  Drop what another
+        # provider on the same request left behind (a mounted server's
+        # parent), so its roles, claims and tenant never mix into this one.
+        for key in ("roles", "_jwt_payload", "jwt_payload", "_api_key_tenant"):
+            ctx.state.pop(key, None)
         client_id = await self._provider.authenticate(ctx)
-        if client_id is None or isinstance(client_id, bool) or not str(client_id).strip():
+        if (
+            client_id is None
+            or isinstance(client_id, bool)
+            or not client_id
+            or not str(client_id).strip()
+        ):
             # Fail closed: a provider that refuses by returning None, False or
             # "" (instead of raising) let the call through unauthenticated.
             logger.warning(
