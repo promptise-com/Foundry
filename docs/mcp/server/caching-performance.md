@@ -301,11 +301,12 @@ It applies to tool calls, resource reads and prompt requests.
     `key_func=` to choose the key yourself when one shared bucket is what
     you want.
 
-!!! warning "A `public=True` tool has one bucket for everyone"
-    No caller is identified for a public tool, even when a valid credential
-    is sent. All its callers share one bucket, so anyone who can reach the
-    server can use up the limit and lock out everyone else, authenticated
-    callers included. The server logs a warning at startup naming such
+!!! warning "A `public=True` tool has one bucket for all anonymous callers"
+    A public tool identifies a caller who sends a valid credential, and that
+    caller has their own bucket. Callers without a valid credential are not
+    identified and share one bucket, so anyone who can reach the server can
+    use up the limit for every other anonymous caller. The server logs a
+    warning at startup naming such
     tools. Leave the tool protected, or pass a `key_func=` that returns a key
     from something you trust, for example a header your reverse proxy sets:
 

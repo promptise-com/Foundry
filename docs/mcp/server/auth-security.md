@@ -88,8 +88,8 @@ async def server_info() -> dict:
     A single public tool, resource or prompt changes the whole server:
 
     - **No HTTP `401`.** The server has to accept every connection so the public definition can be reached. A request with no credential, or with a bad one, gets `200`. Each call to a protected definition is then refused with an `AUTHENTICATION_ERROR` result instead. Monitoring that counts `401` responses no longer sees failed logins.
-    - **Its callers are not identified.** Authentication is skipped for a public definition, even when a valid credential is sent. Inside a public tool `ctx.client_id` is `None`, `ctx.client.client_id` is `"anonymous"`, and there are no roles, no tenant and no client address.
-    - **One shared rate-limit bucket and one shared cache entry.** `RateLimitMiddleware` and `CacheMiddleware` cannot tell its callers apart, so anyone who can reach the server can use up the limit for everyone, authenticated callers included. Pass `key_func=` to `RateLimitMiddleware` to choose the key yourself, or leave the tool protected.
+    - **Its callers may be anonymous.** A public definition serves every request. A caller who sends a credential that verifies is identified as on a protected call: `ctx.client_id`, roles, tenant and the audit entry are set. A request with no credential, or with one that does not verify (wrong, expired or revoked), is served too, as an anonymous call: `ctx.client_id` is `None`, `ctx.client.client_id` is `"anonymous"`, and there are no roles, no tenant and no client address. Never decide access inside a public tool from `ctx.client`.
+    - **Anonymous callers share one rate-limit bucket and one cache entry.** `RateLimitMiddleware` and `CacheMiddleware` cannot tell callers without a valid credential apart, so they can use up the limit for each other. Verified callers each keep their own bucket and cache entry. Pass `key_func=` to `RateLimitMiddleware` to choose the key yourself, or leave the tool protected.
     - **A cap on anonymous sessions.** After 2000 sessions opened without a credential within 30 minutes, further unauthenticated `initialize` requests get `503` with `Too many unauthenticated sessions`. Requests with a valid credential are not affected.
 
     Keep a tool protected when it needs to know who is calling. Use `/health` for probes. Add `require_auth=True` to the server when nothing may be public.
@@ -98,7 +98,7 @@ The rules for public definitions:
 
 - **What an unverified caller sees.** It lists only the public definitions. A call to a protected name and a call to a name that does not exist both return the same `AUTHENTICATION_ERROR`, so names cannot be probed. A verified caller gets `TOOL_NOT_FOUND` (or the resource or prompt equivalent) for an unknown name.
 - **What it cannot be combined with.** `roles=`, `auth=True`, an identity guard (`HasRole`, `HasScope`, `RequireTenant`, ...) and `requires_approval=True` each raise `ValueError` when the definition is registered. So does a public definition on a server with `require_auth=True` or `require_tenant=True`, and one inside a router that requires a caller.
-- **A custom guard is allowed.** A guard of your own that does not check identity can sit on a public tool. It then runs for unverified callers, who all appear as `"anonymous"` in `ctx.client`.
+- **A custom guard is allowed.** A guard of your own that does not check identity can sit on a public tool. It then runs for unverified callers too, who all appear as `"anonymous"` in `ctx.client`.
 - **Public definitions can be added to a running server.** Whether a request without a credential is refused is decided per request.
 - **Without `auth=` it does nothing.** On a server created without `auth=`, `public=True` has no effect and logs a warning.
 
@@ -722,7 +722,7 @@ After successful authentication, `ctx.client` is a `ClientContext` dataclass wit
 
 | Field | Type | Source |
 |---|---|---|
-| `client_id` | `str` | JWT `sub` (else the `client_id`, `azp` or `appid` claim) or API key mapping; `"anonymous"` before authentication and inside a `public=True` tool |
+| `client_id` | `str` | JWT `sub` (else the `client_id`, `azp` or `appid` claim) or API key mapping; `"anonymous"` before authentication, and inside a `public=True` tool for a caller without a valid credential |
 | `tenant_id` | `str \| None` | JWT claim named by `tenant_claim`, or the API key's `tenant_id` |
 | `roles` | `set[str]` | JWT `roles` claim + provider roles |
 | `scopes` | `set[str]` | JWT `scope` claim (space-separated per RFC 8693) |
@@ -871,7 +871,7 @@ async def refund(order_id: str) -> str:
 ```
 
 !!! warning "Use `&` and `|`, never `and` and `or`"
-    Python's `and` and `or` do not combine guards. `HasRole("admin") and HasRole("finance")` evaluates to the second guard alone, so the `admin` check is dropped without an error. `HasRole("admin") or HasRole("finance")` keeps only the first. Write `HasRole("admin") & HasRole("finance")` and `HasRole("admin") | HasRole("finance")`.
+    Python's `and`, `or` and `not` do not combine guards, and using them raises `TypeError` ("A guard has no truth value"). Write `HasRole("admin") & HasRole("finance")`, `HasRole("admin") | HasRole("finance")` and `~HasRole("suspended")`. The error covers the built-in guards and every guard that inherits `GuardBase`. A guard of your own without `GuardBase` gets no error: `a and b` then evaluates to `b` alone, so combine such guards with `AllOf`, `AnyOf` and `Not`.
 
 - Evaluation stops as soon as the result is known, so put the cheap guard first.
 - `~guard` passes only when the guard returns exactly `False`.

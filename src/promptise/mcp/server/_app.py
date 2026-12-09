@@ -318,6 +318,7 @@ class MCPServer:
         self._middlewares: list[Any] = []
         # Shared-rate-limit-bucket warnings already logged (once each)
         self._rate_limit_warned: set[str] = set()
+        self._queue_warned = False
 
         # Auth provider (auto-tracked from AuthMiddleware for transport gating)
         self._auth_provider: Any = None
@@ -1507,9 +1508,11 @@ class MCPServer:
         ll = _LowLevelServer(self.name, version=self.version, instructions=self.instructions)
         self._install_request_state_boundary(ll)
         self._register_tool_handlers(ll)
+        _sdk.skip_tool_cache(ll)
         self._register_resource_handlers(ll)
         self._register_prompt_handlers(ll)
         self._warn_unwired_auth()
+        self._warn_unowned_queue_jobs()
         return ll
 
     def _install_request_state_boundary(self, ll: Any) -> None:
@@ -1552,6 +1555,36 @@ class MCPServer:
             prompt_count=len(list(self._prompt_registry.list_all())),
             middleware_count=len(self._middlewares),
         )
+
+    def _warn_unowned_queue_jobs(self) -> None:
+        """Log a warning when a job queue cannot tell its callers apart.
+
+        Jobs are owned by the authenticated caller.  On a server that
+        authenticates with ``add_middleware(AuthMiddleware(...))``, the queue
+        tools are only authenticated with ``MCPQueue(server, auth=True)``;
+        without it every caller sees and cancels every job.
+        """
+        from ._auth import AuthMiddleware
+
+        if self._auth_default or self._queue_warned:
+            return
+        if not any(isinstance(m, AuthMiddleware) for m in self._middlewares):
+            return
+        open_tools = sorted(
+            t.name
+            for t in self._tool_registry.list_all()
+            if "queue" in (t.tags or []) and not t.auth
+        )
+        if open_tools:
+            self._queue_warned = True
+            logger.warning(
+                "MCPServer '%s': the job queue tools %s are not authenticated, so jobs "
+                "have no owner and every caller can list, read and cancel every job. "
+                "Pass MCPQueue(server, auth=True), or create the server with "
+                "MCPServer(auth=...).",
+                self.name,
+                open_tools,
+            )
 
     def _warn_shared_rate_limit_buckets(self) -> None:
         """Warn (once per message) when per-client rate limits share one bucket.

@@ -275,9 +275,10 @@ def shared_bucket_warnings(tool_defs: list[Any], middlewares: list[Any]) -> list
         )
     if public:
         warnings.append(
-            f"RateLimitMiddleware cannot tell callers of tools {_names(public)} apart: "
-            "they are public=True, so no caller is identified and every caller "
-            "shares one 'global' bucket. Pass key_func= to RateLimitMiddleware to "
+            f"RateLimitMiddleware cannot tell anonymous callers of tools {_names(public)} "
+            "apart: they are public=True, so a caller without a valid credential is not "
+            "identified and all of them share one 'global' bucket (a caller who sends a "
+            "valid credential has their own). Pass key_func= to RateLimitMiddleware to "
             "choose the key yourself from the request, or drop public=True to "
             "rate-limit each client separately."
         )

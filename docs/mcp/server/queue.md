@@ -216,7 +216,7 @@ server = MCPServer(name="analytics", auth=APIKeyAuth(keys={
 queue = MCPQueue(server)  # queue tools require a valid key
 ```
 
-Unauthenticated callers have no identity: on a server where the queue tools don't authenticate, they all share one anonymous owner and see each other's jobs. On a server without `auth=`, pass `MCPQueue(server, auth=True)` to authenticate only the queue tools.
+Unauthenticated callers have no identity: on a server where the queue tools don't authenticate, they all share one anonymous owner and see each other's jobs. On a server without `auth=`, pass `MCPQueue(server, auth=True)` to authenticate only the queue tools. A server that authenticates with `add_middleware(AuthMiddleware(...))` logs a warning at startup when its queue tools are left unauthenticated.
 
 Use `admin_role="ops-admin"` to pick a different role, or `admin_role=None` to disable the override. Python code calling the queue directly (`await queue.status(job_id)`) is not restricted; pass `caller=QueueCaller(client_id=..., tenant_id=...)` (from `promptise.mcp.server`) to scope it.
 

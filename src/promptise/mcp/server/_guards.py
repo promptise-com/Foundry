@@ -83,6 +83,15 @@ class GuardBase:
     def __invert__(self) -> Not:
         return Not(self)
 
+    def __bool__(self) -> bool:
+        # ``a and b`` evaluates to ``b`` alone and ``a or b`` to ``a`` alone,
+        # so one guard would vanish without a word.  ``not a`` would be False.
+        raise TypeError(
+            f"A guard has no truth value: {type(self).__name__} was used with "
+            "'and', 'or', 'not' or in an 'if'. Combine guards with '&', '|' and '~', "
+            "and compare with 'is None' to test whether one was given."
+        )
+
     def __repr__(self) -> str:
         # Roles and scopes are shown; allowed client ids and tenants are not.
         required = getattr(self, "_required", None)

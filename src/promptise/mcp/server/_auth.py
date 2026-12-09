@@ -1605,9 +1605,36 @@ class AuthMiddleware:
             # flag was never set, is authenticated too.
             if tool_def is None or getattr(tool_def, "public", False) is not True or tool_def.auth:
                 await self.authenticate(ctx)
+            else:
+                await self._identify_if_possible(ctx)
         elif tool_def and tool_def.auth:
             await self.authenticate(ctx)
         return await call_next(ctx)
+
+    async def _identify_if_possible(self, ctx: RequestContext) -> None:
+        """For a ``public=True`` definition: identify the caller when the
+        request carries a credential that verifies, and serve it as an
+        anonymous call otherwise.
+
+        Access never depends on the outcome.  A verified caller gets their
+        own rate-limit bucket, cache entry and audit identity; a request
+        with no credential, or with one that does not verify, leaves the
+        context exactly as an anonymous call has it.
+        """
+        before_state = dict(ctx.state)
+        before_client, before_client_id = ctx.client, ctx.client_id
+        try:
+            await self.authenticate(ctx)
+        except Exception:
+            # Fail to anonymous, never to a half-identified caller: undo
+            # everything the provider or the hook may have written.
+            logger.debug("Public definition served without a verified caller", exc_info=True)
+            ctx.state.clear()
+            ctx.state.update(before_state)
+            for key in ("roles", "_jwt_payload", "jwt_payload", "_api_key_tenant"):
+                ctx.state.pop(key, None)
+            ctx.client_id = before_client_id
+            ctx.client = before_client
 
     async def authenticate(self, ctx: RequestContext) -> None:
         """Verify the request's credentials and populate ``ctx.client``.

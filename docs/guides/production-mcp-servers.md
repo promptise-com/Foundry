@@ -115,7 +115,7 @@ async def task_summary(project: str, status: str = "all") -> str:
 
 ## Step 4: Authentication and Client Context
 
-Add JWT authentication with `auth=` on the server. Every tool then needs a verified caller unless it says `public=True`. Every protected tool receives a structured `ClientContext` with the caller's identity, roles, scopes, and JWT claims. A `public=True` tool does not: no caller is identified for it, even when a valid token is sent.
+Add JWT authentication with `auth=` on the server. Every tool then needs a verified caller unless it says `public=True`. Every protected tool receives a structured `ClientContext` with the caller's identity, roles, scopes, and JWT claims. A `public=True` tool receives it only for a caller who sends a valid token; everyone else is served as `"anonymous"`.
 
 ```python
 from promptise.mcp.server import MCPServer, JWTAuth, RequestContext

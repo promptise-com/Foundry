@@ -128,6 +128,24 @@ def _call_tool_options() -> dict[str, Any]:
 CALL_TOOL_OPTIONS: dict[str, Any] = _call_tool_options()
 
 
+def skip_tool_cache(ll: Any) -> None:
+    """Stop the 1.x SDK from re-running ``tools/list`` inside ``tools/call``.
+
+    The SDK looks a called tool up in a server-wide cache that it fills from
+    the list handler, to validate arguments and structured output.  Promptise
+    validates inside its own pipeline and lists per caller, so that lookup
+    only re-ran the list handler, and with it authentication and the
+    ``on_authenticate`` hook, a second time for one call.
+    """
+    if MCP_V2 or not hasattr(ll, "_get_cached_tool_definition"):
+        return
+
+    async def _no_cached_definition(tool_name: str) -> None:
+        return None
+
+    ll._get_cached_tool_definition = _no_cached_definition
+
+
 def request_context(ll: Any) -> Any:
     """The SDK's context of the request being handled.
 
