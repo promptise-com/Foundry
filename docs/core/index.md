@@ -40,45 +40,31 @@ asyncio.run(main())
 
 Every capability is a single parameter on `build_agent()`. Start with just `model` + `servers`, then add capabilities as needed.
 
-```
-build_agent()
-│
-├─ Core
-│   model ─────────────── "openai:gpt-5-mini", Model(...), FallbackChain([...]) or a chat model
-│   servers ───────────── MCP tool servers (StdioServerSpec, HTTPServerSpec)
-│   extra_tools ───────── Your own Python functions as tools (@tool)
-│   instructions ──────── System prompt (a string or a Prompt)
-│   identity ──────────── AgentIdentity: who the agent is
-│
-├─ Reasoning ──────────── How does the agent think?
-│   agent_pattern ─────── "react", "verify", "managed", "code-action", "peoatr", "research", "autonomous", "deliberate", "debate", or a PromptGraph
-│   node_pool ─────────── Reasoning nodes the agent picks from (autonomous graph)
-│   max_agent_iterations, context_compaction, context_engine, tool_summary
-│
-├─ Memory & State ─────── What does the agent remember?
-│   memory ────────────── InMemoryProvider, ChromaProvider, Mem0Provider
-│   conversation_store ── InMemory/SQLite/Postgres/RedisConversationStore
-│   cache ─────────────── SemanticCache (in-memory or Redis)
-│   flow ──────────────── ConversationFlow (the system prompt changes per phase)
-│
-├─ Security & Safety ──── What protects the agent and its users?
-│   guardrails ────────── PromptiseSecurityScanner (injection, PII, credentials, ...)
-│   approval ──────────── ApprovalPolicy (human-in-the-loop for tool calls)
-│   sandbox ───────────── True, a dict or a SandboxConfig (Docker isolation for code)
-│
-├─ Performance ────────── How fast and cost-effective?
-│   optimize_tools ────── "minimal", "standard", "semantic" or a ToolOptimizationConfig
-│   adaptive ──────────── True or an AdaptiveStrategyConfig (learn from failed tool calls)
-│
-├─ Delegation ─────────── cross_agents, include_broadcast, max_delegation_depth
-│
-└─ Execution ──────────── How do you watch it run?
-    observe ───────────── True or an ObservabilityConfig (4 levels, 8 transporters)
-    events ────────────── EventNotifier (webhooks and other sinks)
-    on_tool_progress ──── Callback for MCP tool progress
+| Group | Parameter | What it takes |
+|---|---|---|
+| **Core** | `model` | `"openai:gpt-5-mini"`, `Model(...)`, `FallbackChain([...])` or a chat model |
+| | `servers` | MCP tool servers (`StdioServerSpec`, `HTTPServerSpec`) |
+| | `extra_tools` | Your own Python functions as tools (`@tool`) |
+| | `instructions` | System prompt (a string or a `Prompt`) |
+| | `identity` | `AgentIdentity`: who the agent is |
+| **Reasoning**<br>How does the agent think? | `agent_pattern` | `"react"`, `"verify"`, `"managed"`, `"code-action"`, `"peoatr"`, `"research"`, `"autonomous"`, `"deliberate"`, `"debate"`, or a `PromptGraph` |
+| | `node_pool` | Reasoning nodes the agent picks from (autonomous graph) |
+| | `max_agent_iterations`, `context_compaction`, `context_engine`, `tool_summary` | Run length limit, tool loop compaction, context budgeting, tool list in the prompt |
+| **Memory & State**<br>What does the agent remember? | `memory` | `InMemoryProvider`, `ChromaProvider`, `Mem0Provider` |
+| | `conversation_store` | `InMemoryConversationStore`, or the SQLite, Postgres and Redis stores |
+| | `cache` | `SemanticCache` (in-memory or Redis) |
+| | `flow` | `ConversationFlow` (the system prompt changes per phase) |
+| **Security & Safety**<br>What protects the agent and its users? | `guardrails` | `PromptiseSecurityScanner` (injection, PII, credentials, ...) |
+| | `approval` | `ApprovalPolicy` (human-in-the-loop for tool calls) |
+| | `sandbox` | `True`, a dict or a `SandboxConfig` (Docker isolation for code) |
+| **Performance**<br>How fast and cost-effective? | `optimize_tools` | `"minimal"`, `"standard"`, `"semantic"` or a `ToolOptimizationConfig` |
+| | `adaptive` | `True` or an `AdaptiveStrategyConfig` (learn from failed tool calls) |
+| **Delegation** | `cross_agents`, `include_broadcast`, `max_delegation_depth` | Peer agents exposed as `ask_agent_<name>` tools, an optional broadcast tool, the nesting limit |
+| **Execution**<br>How do you watch it run? | `observe` | `True` or an `ObservabilityConfig` (4 levels, 8 transporters) |
+| | `events` | `EventNotifier` (webhooks and other sinks) |
+| | `on_tool_progress` | Callback for MCP tool progress |
 
-Per call: ainvoke(..., caller=CallerContext(...)), chat(...), astream_with_tools(...)
-```
+Per call: `ainvoke(..., caller=CallerContext(...))`, `chat(...)`, `astream_with_tools(...)`.
 
 ## Which Feature Do I Need?
 

@@ -1,0 +1,20 @@
+{#- Top-level nav as text tabs. Tabs that do not fit move into "More" (extra.js). -#}
+{% macro first_url(item) -%}
+  {%- if item.children -%}{{ first_url(item.children | first) }}{%- else -%}{{ item.url | url }}{%- endif -%}
+{%- endmacro %}
+<nav class="pf-tabs" aria-label="{{ lang.t('tabs') }}" data-md-component="tabs" data-pf-tabs>
+  <ul class="pf-tabs__list">
+    {% for nav_item in nav.items %}
+      <li class="pf-tabs__item{% if nav_item.active %} pf-tabs__item--active{% endif %}">
+        <a href="{{ first_url(nav_item) }}" class="pf-tabs__link"{% if nav_item.active %} aria-current="true"{% endif %}>{{ nav_item.title }}</a>
+      </li>
+    {% endfor %}
+  </ul>
+  <div class="pf-more" hidden>
+    <button type="button" class="pf-more__button" aria-haspopup="true" aria-expanded="false">
+      More
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+    </button>
+    <ul class="pf-more__menu" hidden></ul>
+  </div>
+</nav>

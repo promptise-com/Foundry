@@ -15,25 +15,14 @@ Promptise Foundry is the production framework for building agentic AI systems. I
 
 Promptise is built on four independent, composable pillars. Use one or all four. Each adds capabilities without requiring changes to the layers below.
 
-```
-┌─────────────────────────────────────────────────┐
-│  Agent Runtime                                   │
-│  Deploy autonomous agents with triggers,         │
-│  governance, crash recovery, and orchestration    │
-├─────────────────────────────────────────────────┤
-│  Prompt & Context Engineering                    │
-│  Typed blocks, conversation flows, strategies,   │
-│  composable context providers, testing           │
-├─────────────────────────────────────────────────┤
-│  Agent                                           │
-│  build_agent() — one function, production-ready  │
-│  Memory, guardrails, cache, events, streaming    │
-├─────────────────────────────────────────────────┤
-│  MCP Server SDK                                  │
-│  Build tool APIs that AI understands             │
-│  Auth, middleware, resilience, observability      │
-└─────────────────────────────────────────────────┘
-```
+<div class="pf-stack" markdown>
+
+- **Agent Runtime** Deploy autonomous agents with triggers, governance, crash recovery, and orchestration.
+- **Prompt & Context Engineering** Typed blocks, conversation flows, strategies, composable context providers, testing.
+- **Agent** `build_agent()` is one function and production-ready. Memory, guardrails, cache, events, streaming.
+- **MCP Server SDK** Build tool APIs that AI understands. Auth, middleware, resilience, observability.
+
+</div>
 
 ### Pillar 1: Agent
 

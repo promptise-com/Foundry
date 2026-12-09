@@ -41,34 +41,19 @@ agent = await build_agent(
 
 ## How It Works
 
-```
-User sends message
-    ↓
-Agent reasons and decides to call send_email(to="alice@acme.com", subject="Invoice")
-    ↓
-┌─ ApprovalPolicy checks: does "send_email" match any pattern in tools=["send_*"]?
-│
-├─ NO MATCH → tool executes immediately (zero overhead)
-│
-└─ MATCH → Approval flow begins:
-       ↓
-   1. Build ApprovalRequest (unique ID, tool name, redacted arguments, caller identity,
-      agent ID, last few conversation messages)
-       ↓
-   2. Send to ApprovalHandler (webhook POST / async callback / UI queue)
-       ↓
-   3. Agent execution PAUSES (event loop is free — other agents/requests continue)
-       ↓
-   4. Human reviews:
-      "Agent 'billing-bot' wants to send_email(to='[EMAIL]', subject='Invoice')"
-      [Approve] [Deny] [Approve with edits]
-       ↓
-   5. Decision received (or timeout triggers on_timeout action)
-       ↓
-   ┌─ APPROVED → tool executes with original (or modified) arguments → agent continues
-   │             (modified: the result starts with a note naming the changes)
-   ├─ DENIED → tool returns "DENIED: reason" as result → agent adapts
-   └─ TIMEOUT → on_timeout="deny" returns denial / on_timeout="allow" proceeds
+```mermaid
+graph TD
+    U[User sends message] --> R["Agent decides to call<br/>send_email(to=..., subject=...)"]
+    R --> M{"ApprovalPolicy: does send_email<br/>match a pattern in tools=[send_*]?"}
+    M -->|no match| X[Tool executes immediately<br/>zero overhead]
+    M -->|match| B["1. Build ApprovalRequest<br/>unique ID, tool name, redacted arguments,<br/>caller identity, agent ID, last messages"]
+    B --> S["2. Send to ApprovalHandler<br/>webhook POST, async callback or UI queue"]
+    S --> P["3. Agent execution pauses<br/>the event loop stays free for other requests"]
+    P --> H["4. Human reviews<br/>Approve, Deny or Approve with edits"]
+    H --> D{"5. Decision received<br/>or timeout"}
+    D -->|approved| OK["Tool executes with the original<br/>or modified arguments, agent continues"]
+    D -->|denied| NO["Tool returns DENIED: reason<br/>agent adapts"]
+    D -->|timeout| TO["on_timeout=deny returns a denial<br/>on_timeout=allow proceeds"]
 ```
 
 **Key principle:** The LLM calls tools normally. The approval wrapper intercepts matching tool calls. On approval, the tool runs. On denial, the tool returns a "DENIED" message as its result: the LLM sees this and adapts (tries alternatives, asks for help, or reports it can't proceed). If the reviewer changed the arguments, the result says so, so the LLM doesn't mistake the edited outcome for the one it asked for.

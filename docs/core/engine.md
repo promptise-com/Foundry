@@ -117,184 +117,142 @@ agent = await build_agent(..., node_pool=[PlanNode("plan", is_entry=True), ...])
 
 ## Architecture
 
-```
-Reasoning Graph Engine
-│
-├─ Nodes ─────────────────────────────────────────────────────────
-│  │
-│  ├─ Standard (11 types)
-│  │  ├─ Core
-│  │  │  ├── PromptNode              LLM reasoning with full pipeline
-│  │  │  ├── ToolNode                Explicit tool execution
-│  │  │  ├── TransformNode           Pure data transformation (no LLM)
-│  │  │  └── CodeActionNode          One sandboxed program over the tools
-│  │  │
-│  │  ├─ Flow Control
-│  │  │  ├── RouterNode              LLM-based dynamic routing
-│  │  │  ├── GuardNode               Validate and gate with pass/fail
-│  │  │  ├── LoopNode                Repeat until condition met
-│  │  │  └── HumanNode              Pause for human approval
-│  │  │
-│  │  └─ Composition
-│  │     ├── ParallelNode            Run children concurrently
-│  │     ├── SubgraphNode            Embed a complete sub-graph
-│  │     └── AutonomousNode          Agent picks from node pool
-│  │
-│  ├─ Reasoning (10 pre-built)
-│  │  ├─ Analysis
-│  │  │  ├── ThinkNode               Gap analysis, confidence scoring
-│  │  │  ├── ObserveNode             Tool result interpretation
-│  │  │  └── CritiqueNode            Adversarial self-review
-│  │  │
-│  │  ├─ Planning & Reflection
-│  │  │  ├── PlanNode                Structured planning with subgoals
-│  │  │  ├── ReflectNode             Self-evaluation, mistake correction
-│  │  │  └── JustifyNode             Audit trail justification
-│  │  │
-│  │  ├─ Output
-│  │  │  ├── SynthesizeNode          Final answer composition
-│  │  │  └── ValidateNode            LLM-powered quality validation
-│  │  │
-│  │  └─ Orchestration
-│  │     ├── RetryNode               Retry wrapper with backoff
-│  │     └── FanOutNode              Parallel sub-questions
-│  │
-│  └─ Custom
-│     ├── @node decorator             Any async function → node
-│     └── BaseNode subclass           Full custom behavior
-│
-├─ Edges & Transitions ──────────────────────────────────────────
-│  │
-│  ├─ Unconditional
-│  │  ├── always()                    A always goes to B
-│  │  └── sequential()               Chain A → B → C → ...
-│  │
-│  ├─ Conditional
-│  │  ├── when()                      Custom predicate
-│  │  ├── on_tool_call()              When tools were called
-│  │  ├── on_no_tool_call()           When no tools (final answer)
-│  │  ├── on_output()                 When output key matches value
-│  │  ├── on_error()                  When node errors
-│  │  ├── on_confidence()             When confidence >= threshold
-│  │  └── on_guard_fail()             When any guard fails
-│  │
-│  ├─ Loop
-│  │  └── loop_until()                Repeat until condition, then exit
-│  │
-│  └─ Dynamic (LLM-directed)
-│     └── output.route                LLM names next node at runtime
-│
-├─ Flags (18 typed) ─────────────────────────────────────────────
-│  │
-│  ├─ Execution Control
-│  │  ├── ENTRY / TERMINAL            Graph start and end markers
-│  │  ├── CRITICAL                    Abort graph on error
-│  │  ├── SKIP_ON_ERROR               Skip if previous node errored
-│  │  ├── RETRYABLE                   Retry with exponential backoff
-│  │  └── REQUIRES_HUMAN              Flag for human input
-│  │
-│  ├─ Context & Memory
-│  │  ├── NO_HISTORY                  Strip conversation messages
-│  │  ├── ISOLATED_CONTEXT            Clean context, merge back output only
-│  │  └── CACHEABLE                   Cache result by input keys
-│  │
-│  ├─ Model Selection
-│  │  ├── INJECT_TOOLS                Receive MCP tools at runtime
-│  │  └── LIGHTWEIGHT                 Use smaller model for this node
-│  │
-│  ├─ Observability
-│  │  ├── OBSERVABLE                  Emit detailed metrics to hooks
-│  │  └── VERBOSE                     Full output in logs
-│  │
-│  ├─ Output Processing
-│  │  ├── SUMMARIZE_OUTPUT            LLM-summarize long outputs
-│  │  └── VALIDATE_OUTPUT             Validate against output_schema
-│  │
-│  └─ Concurrency & State
-│     ├── READONLY / STATEFUL         Read-only vs state-modifying
-│     └── PARALLEL_SAFE               Safe for concurrent execution
-│
-├─ Pipeline Processing ──────────────────────────────────────────
-│  │
-│  ├─ Preprocessors (before LLM call)
-│  │  ├── context_enricher            Add timestamp, iteration info
-│  │  ├── state_summarizer            Truncate long context values
-│  │  └── input_validator             Require context keys
-│  │
-│  ├─ Postprocessors (after LLM call)
-│  │  ├── json_extractor              Parse JSON from LLM output
-│  │  ├── confidence_scorer           Score hedging language
-│  │  ├── state_writer                Write output fields to context
-│  │  └── output_truncator            Cap output length
-│  │
-│  └─ Combinators
-│     ├── chain_preprocessors()       Compose N preprocessors
-│     └── chain_postprocessors()      Pipe output through N functions
-│
-├─ Hooks & Observability ────────────────────────────────────────
-│  │
-│  ├─ Logging & Debugging
-│  │  ├── LoggingHook                 Per-node execution logs
-│  │  └── CycleDetectionHook          Detect and break infinite loops
-│  │
-│  ├─ Performance
-│  │  ├── TimingHook                  Per-node time budgets
-│  │  └── MetricsHook                 Collect calls, tokens, latency
-│  │
-│  ├─ Cost Control
-│  │  └── BudgetHook                  Token and USD budget enforcement
-│  │
-│  └─ Reporting
-│     ├── ExecutionReport             Per-run summary (iterations, tokens, path)
-│     └── NodeResult                  Per-node trace (27 fields)
-│
-├─ Prebuilt Patterns (10) ───────────────────────────────────────
-│  │
-│  ├─ Simple
-│  │  ├── react                       Single node with tools (default)
-│  │  └── pipeline                    Sequential chain
-│  │
-│  ├─ Context-Managed (single node)
-│  │  ├── verify                      Plan → Solve → Self-check (1 turn)
-│  │  ├── managed                     Tool loop with deduplicated facts ledger
-│  │  └── code-action                 Writes ONE sandboxed program (1 turn)
-│  │
-│  ├─ Structured Reasoning
-│  │  ├── peoatr                      Plan → Act → Think → Reflect → Answer
-│  │  ├── deliberate                  Think → Plan → Act → Observe → Reflect → Answer
-│  │  └── research                    Search → Verify → Synthesize
-│  │
-│  └─ Advanced
-│     ├── autonomous                  Agent builds own path from pool
-│     └── debate                      Proposer ↔ Critic → Judge → Answer
-│
-├─ Skills Library (15 factories) ─────────────────────────────────
-│  │
-│  ├─ Standard Skills
-│  │  ├── web_researcher              Search + cite sources
-│  │  ├── code_reviewer               Security, performance, best practices
-│  │  ├── data_analyst                Evidence-based, quantified claims
-│  │  ├── fact_checker                Verification guard
-│  │  ├── summarizer                  Concise synthesis
-│  │  ├── planner                     Step-by-step planning
-│  │  ├── decision_router             LLM-based routing
-│  │  └── formatter                   Data transformation
-│  │
-│  └─ Reasoning Skills
-│     ├── thinker                     ThinkNode factory
-│     ├── reflector                   ReflectNode factory
-│     ├── critic                      CritiqueNode factory
-│     ├── justifier                   JustifyNode factory
-│     ├── synthesizer                 SynthesizeNode factory
-│     ├── validator_node              ValidateNode factory
-│     └── observer_node               ObserveNode factory
-│
-└─ Serialization ─────────────────────────────────────────────────
-   ├── save_graph() / load_graph()    YAML file persistence
-   ├── graph_to_config()              Graph → dict
-   ├── graph_from_config()            Dict → graph
-   └── register_node_type()           Custom types for YAML
-```
+The engine has eight parts: nodes, edges and transitions, 18 typed flags, pipeline processing, hooks and observability, 10 prebuilt patterns, a skills library of 15 factories, and serialization. Each tab lists what one part contains.
+
+=== "Nodes"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Standard (11 types) / Core** | `PromptNode` | LLM reasoning with full pipeline |
+    |  | `ToolNode` | Explicit tool execution |
+    |  | `TransformNode` | Pure data transformation (no LLM) |
+    |  | `CodeActionNode` | One sandboxed program over the tools |
+    | **Standard (11 types) / Flow Control** | `RouterNode` | LLM-based dynamic routing |
+    |  | `GuardNode` | Validate and gate with pass/fail |
+    |  | `LoopNode` | Repeat until condition met |
+    |  | `HumanNode` | Pause for human approval |
+    | **Standard (11 types) / Composition** | `ParallelNode` | Run children concurrently |
+    |  | `SubgraphNode` | Embed a complete sub-graph |
+    |  | `AutonomousNode` | Agent picks from node pool |
+    | **Reasoning (10 pre-built) / Analysis** | `ThinkNode` | Gap analysis, confidence scoring |
+    |  | `ObserveNode` | Tool result interpretation |
+    |  | `CritiqueNode` | Adversarial self-review |
+    | **Reasoning (10 pre-built) / Planning & Reflection** | `PlanNode` | Structured planning with subgoals |
+    |  | `ReflectNode` | Self-evaluation, mistake correction |
+    |  | `JustifyNode` | Audit trail justification |
+    | **Reasoning (10 pre-built) / Output** | `SynthesizeNode` | Final answer composition |
+    |  | `ValidateNode` | LLM-powered quality validation |
+    | **Reasoning (10 pre-built) / Orchestration** | `RetryNode` | Retry wrapper with backoff |
+    |  | `FanOutNode` | Parallel sub-questions |
+    | **Custom** | `@node` decorator | Any async function → node |
+    |  | `BaseNode` subclass | Full custom behavior |
+
+=== "Edges"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Unconditional** | `always()` | A always goes to B |
+    |  | `sequential()` | Chain A → B → C → ... |
+    | **Conditional** | `when()` | Custom predicate |
+    |  | `on_tool_call()` | When tools were called |
+    |  | `on_no_tool_call()` | When no tools (final answer) |
+    |  | `on_output()` | When output key matches value |
+    |  | `on_error()` | When node errors |
+    |  | `on_confidence()` | When confidence >= threshold |
+    |  | `on_guard_fail()` | When any guard fails |
+    | **Loop** | `loop_until()` | Repeat until condition, then exit |
+    | **Dynamic (LLM-directed)** | `output.route` | LLM names next node at runtime |
+
+=== "Flags"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Execution Control** | `ENTRY` / `TERMINAL` | Graph start and end markers |
+    |  | `CRITICAL` | Abort graph on error |
+    |  | `SKIP_ON_ERROR` | Skip if previous node errored |
+    |  | `RETRYABLE` | Retry with exponential backoff |
+    |  | `REQUIRES_HUMAN` | Flag for human input |
+    | **Context & Memory** | `NO_HISTORY` | Strip conversation messages |
+    |  | `ISOLATED_CONTEXT` | Clean context, merge back output only |
+    |  | `CACHEABLE` | Cache result by input keys |
+    | **Model Selection** | `INJECT_TOOLS` | Receive MCP tools at runtime |
+    |  | `LIGHTWEIGHT` | Use smaller model for this node |
+    | **Observability** | `OBSERVABLE` | Emit detailed metrics to hooks |
+    |  | `VERBOSE` | Full output in logs |
+    | **Output Processing** | `SUMMARIZE_OUTPUT` | LLM-summarize long outputs |
+    |  | `VALIDATE_OUTPUT` | Validate against output_schema |
+    | **Concurrency & State** | `READONLY` / `STATEFUL` | Read-only vs state-modifying |
+    |  | `PARALLEL_SAFE` | Safe for concurrent execution |
+
+=== "Pipeline"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Preprocessors (before LLM call)** | `context_enricher` | Add timestamp, iteration info |
+    |  | `state_summarizer` | Truncate long context values |
+    |  | `input_validator` | Require context keys |
+    | **Postprocessors (after LLM call)** | `json_extractor` | Parse JSON from LLM output |
+    |  | `confidence_scorer` | Score hedging language |
+    |  | `state_writer` | Write output fields to context |
+    |  | `output_truncator` | Cap output length |
+    | **Combinators** | `chain_preprocessors()` | Compose N preprocessors |
+    |  | `chain_postprocessors()` | Pipe output through N functions |
+
+=== "Hooks"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Logging & Debugging** | `LoggingHook` | Per-node execution logs |
+    |  | `CycleDetectionHook` | Detect and break infinite loops |
+    | **Performance** | `TimingHook` | Per-node time budgets |
+    |  | `MetricsHook` | Collect calls, tokens, latency |
+    | **Cost Control** | `BudgetHook` | Token and USD budget enforcement |
+    | **Reporting** | `ExecutionReport` | Per-run summary (iterations, tokens, path) |
+    |  | `NodeResult` | Per-node trace (27 fields) |
+
+=== "Patterns"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Simple** | `react` | Single node with tools (default) |
+    |  | `pipeline` | Sequential chain |
+    | **Context-Managed (single node)** | `verify` | Plan → Solve → Self-check (1 turn) |
+    |  | `managed` | Tool loop with deduplicated facts ledger |
+    |  | `code-action` | Writes ONE sandboxed program (1 turn) |
+    | **Structured Reasoning** | `peoatr` | Plan → Act → Think → Reflect → Answer |
+    |  | `deliberate` | Think → Plan → Act → Observe → Reflect → Answer |
+    |  | `research` | Search → Verify → Synthesize |
+    | **Advanced** | `autonomous` | Agent builds own path from pool |
+    |  | `debate` | Proposer ↔ Critic → Judge → Answer |
+
+=== "Skills"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    | **Standard Skills** | `web_researcher` | Search + cite sources |
+    |  | `code_reviewer` | Security, performance, best practices |
+    |  | `data_analyst` | Evidence-based, quantified claims |
+    |  | `fact_checker` | Verification guard |
+    |  | `summarizer` | Concise synthesis |
+    |  | `planner` | Step-by-step planning |
+    |  | `decision_router` | LLM-based routing |
+    |  | `formatter` | Data transformation |
+    | **Reasoning Skills** | `thinker` | ThinkNode factory |
+    |  | `reflector` | ReflectNode factory |
+    |  | `critic` | CritiqueNode factory |
+    |  | `justifier` | JustifyNode factory |
+    |  | `synthesizer` | SynthesizeNode factory |
+    |  | `validator_node` | ValidateNode factory |
+    |  | `observer_node` | ObserveNode factory |
+
+=== "Serialization"
+
+    | Group | Name | What it does |
+    |---|---|---|
+    |  | `save_graph()` / `load_graph()` | YAML file persistence |
+    |  | `graph_to_config()` | Graph → dict |
+    |  | `graph_from_config()` | Dict → graph |
+    |  | `register_node_type()` | Custom types for YAML |
 
 ## Streaming runs the same steps
 

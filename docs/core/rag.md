@@ -44,19 +44,13 @@ agent = await build_agent(
 
 ## Architecture
 
-```
-┌──────────────┐   ┌──────────┐   ┌──────────┐   ┌──────────────┐
-│ DocumentLoader│-->│ Chunker │-->│ Embedder │-->│ VectorStore │
-└──────────────┘   └──────────┘   └──────────┘   └──────────────┘
-                                                        │
-                                                        v
-                                                  rag_to_tool()
-                                                        │
-                                                        v
-                                                  LangChain Tool
-                                                        │
-                                                        v
-                                                    Your Agent
+```mermaid
+graph TD
+    subgraph PIPE["RAGPipeline"]
+        direction LR
+        DL[DocumentLoader] --> CH[Chunker] --> EM[Embedder] --> VS[VectorStore]
+    end
+    PIPE --> RT["rag_to_tool()"] --> LT[LangChain Tool] --> AG([Your Agent])
 ```
 
 Four base classes, a pipeline orchestrator, and a tool adapter. That's it. Each base class has one or two methods: override them, ship your own implementation, and pass it to `RAGPipeline`.

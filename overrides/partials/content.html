@@ -1,0 +1,42 @@
+{#- Page body: section eyebrow, the page itself, then previous and next links. -#}
+{% include "partials/tags.html" %}
+{% include "partials/actions.html" %}
+{% set trail = namespace(items=[]) %}
+{% for ancestor in page.ancestors | reverse %}
+  {% if ancestor.is_section and ancestor.title and ancestor.title not in trail.items %}
+    {% set trail.items = trail.items + [ancestor.title] %}
+  {% endif %}
+{% endfor %}
+{% if trail.items %}
+  <p class="pf-eyebrow">
+    {%- for title in trail.items -%}
+      {%- if not loop.first %}<span class="pf-eyebrow__sep" aria-hidden="true">/</span>{% endif -%}
+      <span>{{ title }}</span>
+    {%- endfor -%}
+  </p>
+{% endif %}
+{% if "<h1" not in page.content %}
+  <h1>{{ page.title | d(config.site_name, true)}}</h1>
+{% endif %}
+{{ page.content }}
+{% include "partials/source-file.html" %}
+{% include "partials/feedback.html" %}
+{% include "partials/comments.html" %}
+{% if page.previous_page or page.next_page %}
+  <nav class="pf-pager" aria-label="{{ lang.t('footer') }}">
+    {% if page.previous_page %}
+      <a href="{{ page.previous_page.url | url }}" class="pf-pager__link pf-pager__link--prev">
+        <span class="pf-pager__dir">{{ lang.t("footer.previous") }}</span>
+        <span class="pf-pager__title">{{ page.previous_page.title }}</span>
+      </a>
+    {% else %}
+      <span></span>
+    {% endif %}
+    {% if page.next_page %}
+      <a href="{{ page.next_page.url | url }}" class="pf-pager__link pf-pager__link--next">
+        <span class="pf-pager__dir">{{ lang.t("footer.next") }}</span>
+        <span class="pf-pager__title">{{ page.next_page.title }}</span>
+      </a>
+    {% endif %}
+  </nav>
+{% endif %}

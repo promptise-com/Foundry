@@ -1,0 +1,45 @@
+{#- Header: brand cell above the sidebar, then the top-level tabs and the search. -#}
+<header class="md-header pf-header" data-md-component="header">
+  <nav class="md-header__inner pf-header__inner" aria-label="{{ lang.t('header') }}">
+    <div class="pf-header__brand">
+      <label class="md-header__button md-icon" for="__drawer" title="Open navigation">
+        {% set icon = config.theme.icon.menu or "material/menu" %}
+        {% include ".icons/" ~ icon ~ ".svg" %}
+      </label>
+      <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" title="{{ config.site_name | e }}" class="pf-brand" aria-label="{{ config.site_name }}" data-md-component="logo">
+        {% include "partials/logo.html" %}
+        <span class="pf-brand__name">Promptise <span class="pf-brand__sub">Foundry</span></span>
+      </a>
+    </div>
+    <div class="pf-header__main">
+      {% if "navigation.tabs" in features %}
+        {% include "partials/tabs.html" %}
+      {% endif %}
+      <div class="pf-header__tools">
+        {% if "material/search" in config.plugins %}
+          {% set search = config.plugins["material/search"] | attr("config") %}
+          {% if search.enabled %}
+            <label class="md-header__button md-icon" for="__search" title="Search">
+              {% set icon = config.theme.icon.search or "material/magnify" %}
+              {% include ".icons/" ~ icon ~ ".svg" %}
+            </label>
+            {% include "partials/search.html" %}
+          {% endif %}
+        {% endif %}
+        {% if config.theme.palette %}
+          {% if not config.theme.palette is mapping %}
+            {% include "partials/palette.html" %}
+          {% endif %}
+        {% endif %}
+        {% if not config.theme.palette is mapping %}
+          {% include "partials/javascripts/palette.html" %}
+        {% endif %}
+        {% if config.repo_url %}
+          <a href="{{ config.repo_url }}" class="md-header__button md-icon pf-header__repo" title="Promptise Foundry on GitHub" aria-label="Promptise Foundry on GitHub">
+            {% include ".icons/fontawesome/brands/github.svg" %}
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+</header>

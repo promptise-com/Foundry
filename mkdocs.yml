@@ -8,6 +8,8 @@ hooks:
   - hooks/seo.py
   # Real 301s for moved pages, from the redirects plugin's map.
   - hooks/vercel_redirects.py
+  # Sidebar icons and card grids for the theme in overrides/.
+  - hooks/theme.py
 
 theme:
   name: material
@@ -20,20 +22,19 @@ theme:
   icon:
     repo: fontawesome/brands/github
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: custom
-      accent: custom
-      toggle:
-        icon: material/weather-night
-        name: Switch to dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
+    # Dark is the default. The toggle switches to the light variant.
+    - scheme: slate
       primary: custom
       accent: custom
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
   features:
     - navigation.instant
     - navigation.instant.progress
@@ -43,17 +44,18 @@ theme:
     - navigation.sections
     - navigation.indexes
     - navigation.top
-    - navigation.path
     - content.code.copy
     - content.code.annotate
     - content.tabs.link
     - toc.follow
     - search.suggest
     - search.highlight
-    - header.autohide
 
 extra_css:
   - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/extra.js
 
 plugins:
   - search:

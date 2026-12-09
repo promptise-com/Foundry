@@ -534,19 +534,19 @@ Understanding how triggers, queues, and workers interact is critical for product
 
 ### How events flow
 
-```
-┌─────────────────┐
-│  CronTrigger    │──┐
-│  (listener task)│  │
-└─────────────────┘  │
-┌─────────────────┐  │     ┌─────────────────┐     ┌──────────────┐
-│  WebhookTrigger │──┼────→│  trigger_queue   │────→│  Worker #1   │──→ invoke_agent()
-│  (listener task)│  │     │  (maxsize=1000)  │     └──────────────┘
-└─────────────────┘  │     │                  │     ┌──────────────┐
-┌─────────────────┐  │     │                  │────→│  Worker #2   │──→ invoke_agent()
-│  EventTrigger   │──┘     └─────────────────┘     └──────────────┘
-│  (listener task)│               ↑                       ↑
-└─────────────────┘          Bounded queue          Semaphore(concurrency)
+```mermaid
+graph LR
+    CT[CronTrigger<br/>listener task] --> Q
+    WT[WebhookTrigger<br/>listener task] --> Q
+    ET[EventTrigger<br/>listener task] --> Q
+    Q[["trigger_queue<br/>bounded, maxsize=1000"]] --> W1[Worker #1]
+    Q --> W2[Worker #2]
+    subgraph SEM["Semaphore(concurrency)"]
+        W1
+        W2
+    end
+    W1 --> I1["invoke_agent()"]
+    W2 --> I2["invoke_agent()"]
 ```
 
 1. **Each trigger runs its own listener task.** A cron trigger sleeping until its next tick does not block a webhook from accepting requests. All triggers operate in parallel as independent `asyncio.Task`s.
