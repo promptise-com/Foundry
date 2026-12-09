@@ -743,7 +743,9 @@ async def test_lists_show_only_public_definitions_to_an_unverified_caller(header
     assert [t.name for t in await client.list_tools(headers=headers)] == ["health"]
     assert [str(r.uri) for r in await client.list_resources(headers=headers)] == ["data://public"]
     templates = await client.list_resource_templates(headers=headers)
-    assert [t.uriTemplate for t in templates] == ["data://public/{item}"]
+    assert [getattr(t, "uri_template", None) or t.uriTemplate for t in templates] == [
+        "data://public/{item}"
+    ]
     assert [p.name for p in await client.list_prompts(headers=headers)] == ["public_prompt"]
 
 
