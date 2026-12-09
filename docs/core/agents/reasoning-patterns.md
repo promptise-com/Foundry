@@ -33,14 +33,14 @@ graph TD
     BA -->|PromptGraph.pipeline| R7[Pipeline]
     BA -->|PromptGraph| R8[Custom]
 
-    subgraph Agent Wrapper
+    subgraph AW["Agent Wrapper"]
         M[Memory] --- G[Guardrails] --- C[Cache]
         G --- O[Observability] --- E[Events]
     end
 
-    R1 --> Agent Wrapper
-    R4 --> Agent Wrapper
-    R8 --> Agent Wrapper
+    R1 --> AW
+    R4 --> AW
+    R8 --> AW
 
     style BA fill:#1e3a5f,stroke:#60a5fa,color:#fff
     style R1 fill:#1a2e1a,stroke:#4ade80,color:#fff
@@ -94,8 +94,10 @@ agent = await build_agent(..., node_pool=[PlanNode("plan", is_entry=True), ...])
 
 Single PromptNode with tools. The LLM decides when to call tools and when to produce a final answer. Simplest and fastest for most use cases.
 
-```
-reason ──→ (tool calls) ──→ reason ──→ ... ──→ final answer
+```mermaid
+graph LR
+    R[reason] -->|tool calls| R
+    R -->|final answer| A([answer])
 ```
 
 **Best for:** Simple tool-calling agents, Q&A, most general tasks.
@@ -108,8 +110,13 @@ one-turn latency (no extra LLM calls). The node prompt forces a `PLAN → SOLVE 
 VERIFY → final answer` structure where the VERIFY step independently re-checks
 the answer a different way and fixes it if wrong.
 
-```
-reason (PLAN → SOLVE → VERIFY → answer)  [single turn]
+```mermaid
+graph LR
+    subgraph T["reason (single turn)"]
+        direction LR
+        P[PLAN] --> S[SOLVE] --> V[VERIFY]
+    end
+    V --> A([answer])
 ```
 
 **Best for:** Arithmetic/logic-heavy questions, anything where a quick
@@ -133,8 +140,11 @@ repeated lookups from the earlier result, opt those tools in with
 `ContextCompaction(reuse_results=[...])` (see
 [Repeated calls run the tool](../../guides/context-lifecycle.md#repeated-calls-run-the-tool)).
 
-```
-reason ──→ (tool) ──→ reason + facts-ledger ──→ (tool) ──→ ... ──→ answer
+```mermaid
+graph LR
+    R[reason] -->|tool| L[reason + facts ledger]
+    L -->|tool| L
+    L --> A([answer])
 ```
 
 **Best for:** Deep multi-tool tasks, traversing a database/graph, gathering
@@ -159,8 +169,11 @@ Agent Runtime has attached them, and a hard `max_tool_calls` cap on each
 program (every call counts; a program that reaches it fails instead of
 answering, and a repaired program gets a fresh budget).
 
-```
-reason → write ONE program → run in sandbox (tools bridged to host) → answer
+```mermaid
+graph LR
+    R[reason] --> W[write ONE program]
+    W --> S[run in sandbox<br/>tools bridged to host]
+    S --> A([answer])
 ```
 
 ```python
@@ -186,10 +199,12 @@ especially where a conversational loop would re-query facts and mis-aggregate.
 
 Specialized stages: Plan subgoals → Act with tools → Think about results → Reflect on progress → Answer. The reflect stage decides whether to continue, replan, or answer; plan, think and reflect use structured output so those decisions always route, and every stage has a budget, so the run ends with a written answer.
 
-```
-plan ──→ act ──→ think ──→ reflect ──→ answer ──→ done
-          ↑        │           │
-          └────────┴───────────┘ (continue / replan → plan)
+```mermaid
+graph LR
+    P[plan] --> AC[act] --> T[think] --> RF[reflect] --> AN[answer] --> D([done])
+    T -->|continue| AC
+    RF -->|continue| AC
+    RF -->|replan| P
 ```
 
 **Best for:** Complex multi-step tasks, research, tasks requiring self-correction.
@@ -198,10 +213,10 @@ plan ──→ act ──→ think ──→ reflect ──→ answer ──→ 
 
 Three-stage pipeline: Search gathers information with the tools and summarizes its findings, Verify checks them, Synthesize writes the answer. Verify is a model judgement with a structured verdict (`ResearchVerdict`): every claim must be backed by a tool result, nothing may contradict the sources, and the question must be fully covered. A failed check sends the run back to search with the issues it found; verify runs at most `max_verify_rounds` times (default 2), then the run goes on to synthesize, so it always ends with a written answer.
 
-```
-search ──→ verify ──→ synthesize ──→ done
-   ↑          │
-   └──────────┘ (fail, at most max_verify_rounds checks)
+```mermaid
+graph LR
+    S[search] --> V[verify] --> SY[synthesize] --> D([done])
+    V -->|fail, up to max_verify_rounds| S
 ```
 
 **Best for:** Fact-checking, research reports, tasks requiring verified information.
@@ -212,8 +227,11 @@ The agent receives a pool of reasoning nodes and dynamically decides which to ex
 
 A chosen step runs its whole tool loop, so one `reason` step can make several tool calls and read their results before the agent picks again. The agent's step choice (the step menu and its JSON reply) never enters the conversation, a tool name given as the next step runs the step that has that tool, and when the agent finishes without running `synthesize`, it runs before the run ends, the reply is always a written answer.
 
-```
-[reason, analyze, synthesize] → Agent chooses → Agent chooses → ... → synthesize
+```mermaid
+graph LR
+    POOL["pool: reason, analyze, synthesize"] --> C{Agent chooses}
+    C -->|runs a step| C
+    C --> SY[synthesize] --> D([done])
 ```
 
 **Best for:** Open-ended tasks, exploration, tasks where the optimal reasoning path isn't known ahead of time.
@@ -222,11 +240,11 @@ A chosen step runs its whole tool loop, so one `reason` step can make several to
 
 Deep reasoning: Think before acting, plan the approach, act with tools, observe results carefully, reflect, then answer. Plan and reflect use structured output, so reflect's `continue` / `replan` / `answer` decision always routes; every stage has a budget, and the `answer` stage writes the reply. Slower and more expensive than ReAct.
 
-```
-think ──→ plan ──→ act ──→ observe ──→ reflect ──→ answer ──→ done
-            ↑       ↑                     │
-            │       └─────────────────────┤ (continue)
-            └─────────────────────────────┘ (replan)
+```mermaid
+graph LR
+    T[think] --> P[plan] --> AC[act] --> O[observe] --> RF[reflect] --> AN[answer] --> D([done])
+    RF -->|continue| AC
+    RF -->|replan| P
 ```
 
 **Best for:** High-stakes decisions, complex analysis, tasks where accuracy matters more than speed.
@@ -235,10 +253,13 @@ think ──→ plan ──→ act ──→ observe ──→ reflect ──→
 
 Adversarial debate. A proposer answers with the agent's tools, a critic challenges the answer and sends it back for revision while its severity is above 0.3, a judge renders a verdict (a failed verdict also sends it back), and an `answer` stage writes the reply. Critic and judge use structured output, so their decisions always route; each runs at most `max_rounds` times (default 3).
 
-```
-proposer ──→ critic ──→ (severity high) ──→ proposer
-                    ──→ (severity low)  ──→ judge ──→ (fail) ──→ proposer
-                                                  ──→ (pass) ──→ answer ──→ done
+```mermaid
+graph LR
+    PR[proposer] --> CR[critic]
+    CR -->|severity high| PR
+    CR -->|severity low| J[judge]
+    J -->|fail| PR
+    J -->|pass| AN[answer] --> D([done])
 ```
 
 **Best for:** Controversial topics, decision-making, generating well-tested arguments.
@@ -255,8 +276,9 @@ graph = PromptGraph.pipeline(
 agent = await build_agent(..., agent_pattern=graph)
 ```
 
-```
-step1 ──→ step2 ──→ step3 ──→ done
+```mermaid
+graph LR
+    S1[step1] --> S2[step2] --> S3[step3] --> D([done])
 ```
 
 **Best for:** Data processing, ETL, fixed multi-step workflows.

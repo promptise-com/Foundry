@@ -40,20 +40,11 @@ In a distributed deployment, agent processes run across multiple machines (nodes
 - **Cluster status**: aggregate process counts and health across all nodes.
 - **Remote operations**: start/stop processes and inject events on remote nodes.
 
-```
-         ┌──────────────┐
-         │  Coordinator  │
-         └──────┬───────┘
-          ┌─────┼─────┐
-          │     │     │
-     ┌────▼──┐ │  ┌──▼────┐
-     │Node 1 │ │  │Node 3 │
-     │Runtime │ │  │Runtime │
-     └───────┘ │  └───────┘
-          ┌────▼──┐
-          │Node 2 │
-          │Runtime │
-          └───────┘
+```mermaid
+graph TD
+    C[Coordinator] --> N1[Node 1<br/>Runtime]
+    C --> N2[Node 2<br/>Runtime]
+    C --> N3[Node 3<br/>Runtime]
 ```
 
 ### Hosted by a runtime

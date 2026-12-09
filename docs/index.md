@@ -13,6 +13,40 @@ The production framework for agentic AI systems. Build agents that discover tool
 pip install promptise
 ```
 
+## Subsystems
+
+<div class="pf-cards" markdown>
+
+- **[Agent](core/index.md)**
+
+    Turn any LLM into a production agent. MCP tool discovery, memory, guardrails, semantic cache, streaming, approval workflows. Start with [Building Agents](guides/building-agents.md).
+
+- **[Reasoning Engine](core/engine.md)**
+
+    Design how your agent thinks: 21 node types, 9 built-in patterns, 18 typed node flags, and your own reasoning graphs for any task. Start with [Custom Reasoning](guides/custom-reasoning.md).
+
+- **[MCP Server](mcp/index.md)**
+
+    Build tool APIs that agents call. JWT auth, guards, middleware, rate limiting, audit logs, TestClient. The FastAPI of MCP. Start with [Building Servers](guides/production-mcp-servers.md).
+
+- **[Agent Runtime](runtime/index.md)**
+
+    Run agents autonomously. Cron triggers, crash recovery, budget enforcement, health monitoring, mission tracking, distributed coordination. Start with [Runtime Systems](guides/agentic-runtime.md).
+
+- **[Prompting](prompting/index.md)**
+
+    Prompts as software. Typed blocks with token budgeting, conversation flows, composable strategies, guards, version control, testing. Start with [Prompt Engineering](guides/prompt-engineering.md).
+
+- **[MCPcast](mcpcast/index.md)**
+
+    Turn an existing OpenAPI or Swagger API into a curated MCP server, read-only by default, with writes approval-gated on the server. Start with [MCPcast an Existing API](guides/mcpcast-existing-api.md).
+
+- **[Agent Identity](identity/overview.md)**
+
+    Give each agent its own identity, backed by Entra ID, AWS, Google Cloud, SPIFFE or OIDC, so MCP servers can verify and attribute it. Start with the [Identity Quickstart](identity/quickstart.md).
+
+</div>
+
 ## Quick Start
 
 ```python
@@ -49,18 +83,6 @@ claude mcp add myapi -- python myapi-mcp/server.py
 ```
 
 Read-only by default; writes, deletes and money-moving calls are only generated when you opt in, and every one of them is approval-gated **server-side**: so any MCP client can drive your product safely. Drop `--no-curate` to have a model design a smaller intent-tool surface. Start with [**MCPcast, end to end**](mcpcast/index.md): how MCP works, a real API turned into a real server, and the review checklist, then the [step-by-step guide](guides/mcpcast-existing-api.md) and the [reference](mcp/server/mcpcast.md).
-
-## Subsystems
-
-| Subsystem | What it does | Start here |
-|-----------|-------------|------------|
-| **[Agent](core/index.md)** | Turn any LLM into a production agent. MCP tool discovery, memory, guardrails, semantic cache, streaming, approval workflows. | [Building Agents](guides/building-agents.md) |
-| **[Reasoning Engine](core/engine.md)** | Design how your agent thinks: 21 node types, 9 built-in patterns, 18 typed node flags, and your own reasoning graphs for any task. | [Custom Reasoning](guides/custom-reasoning.md) |
-| **[MCP Server](mcp/index.md)** | Build tool APIs that agents call. JWT auth, guards, middleware, rate limiting, audit logs, TestClient. The FastAPI of MCP. | [Building Servers](guides/production-mcp-servers.md) |
-| **[Agent Runtime](runtime/index.md)** | Run agents autonomously. Cron triggers, crash recovery, budget enforcement, health monitoring, mission tracking, distributed coordination. | [Runtime Systems](guides/agentic-runtime.md) |
-| **[Prompting](prompting/index.md)** | Prompts as software. Typed blocks with token budgeting, conversation flows, composable strategies, guards, version control, testing. | [Prompt Engineering](guides/prompt-engineering.md) |
-| **[MCPcast](mcpcast/index.md)** | Turn an existing OpenAPI or Swagger API into a curated MCP server, read-only by default, with writes approval-gated on the server. | [MCPcast an Existing API](guides/mcpcast-existing-api.md) |
-| **[Agent Identity](identity/overview.md)** | Give each agent its own identity, backed by Entra ID, AWS, Google Cloud, SPIFFE or OIDC, so MCP servers can verify and attribute it. | [Identity Quickstart](identity/quickstart.md) |
 
 ## Hands-On Labs
 

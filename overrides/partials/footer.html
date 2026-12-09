@@ -1,0 +1,23 @@
+{#- Footer: brand, copyright and the project links from extra.social. -#}
+<footer class="md-footer pf-footer">
+  <div class="pf-footer__inner">
+    <a href="{{ config.extra.homepage | d(nav.homepage.url, true) | url }}" class="pf-brand pf-footer__brand" aria-label="{{ config.site_name }}">
+      {% include "partials/logo.html" %}
+      <span class="pf-brand__name">Promptise <span class="pf-brand__sub">Foundry</span></span>
+    </a>
+    {% if config.copyright %}
+      <p class="pf-footer__copy">{{ config.copyright }}</p>
+    {% endif %}
+    {% if config.extra.social %}
+      <ul class="pf-footer__links">
+        {% for social in config.extra.social %}
+          <li>
+            <a href="{{ social.link }}" title="{{ social.name | e }}" aria-label="{{ social.name | e }}" rel="noopener">
+              {% include ".icons/" ~ social.icon ~ ".svg" %}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</footer>

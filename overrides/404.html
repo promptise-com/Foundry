@@ -1,0 +1,12 @@
+{% extends "main.html" %}
+{% block content %}
+  <div class="pf-404">
+    <p class="pf-eyebrow"><span>Error 404</span></p>
+    <h1>Page not found</h1>
+    <p>This page does not exist. It may have moved or the link may be wrong.</p>
+    <p class="pf-404__actions">
+      <a class="pf-button" href="{{ nav.homepage.url | d(config.site_url, true) | url }}">Go to the docs home</a>
+      <label class="pf-button pf-button--ghost" for="__search">Search the docs</label>
+    </p>
+  </div>
+{% endblock %}
