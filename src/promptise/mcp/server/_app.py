@@ -823,7 +823,7 @@ class MCPServer:
                     kind,
                 )
             return auth  # the builder refuses public=True with auth, roles or identity guards
-        if auth and self._auth_default:
+        if auth is True and self._auth_default:
             warnings.warn(
                 "auth=True is not needed on a server created with MCPServer(auth=...): "
                 f"every {kind} there requires authentication"

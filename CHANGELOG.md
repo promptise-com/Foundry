@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.13.0 — 2026-12-09
+
+Secure-by-default MCP servers: `MCPServer(auth=...)` protects every tool, resource and prompt in one line, `public=True` opens a single definition, and guards combine with `&`, `|` and `~`. Servers written in the older style keep working.
+
+### Upgrading from 1.12
+
+Nothing changes for a server you leave as it is, except these stricter checks:
+
+- **A custom guard must return exactly `True` to allow a call**, and an approval decision must be exactly `True` to approve. A truthy value such as `1` or `"yes"` now refuses.
+- **An auth provider that returns an empty value (`0`, `[]`, `{}`) refuses the call.** Raise `AuthenticationError` to refuse, return the client id to accept.
+- **Callers that shared the id `"unknown"` get their own id**: a JWT without `sub` uses `client_id`, `azp` or `appid`, else `claims-...`; an API key entry without `client_id` gets `key-...`. Audit queries, rate limits and caches keyed on `"unknown"` see the new ids.
+- **`auth=` on a tool, resource, prompt or `MCPRouter` must be `True` or `False`**, `roles=` takes a list (not a single string), and a guard must be an instance (`HasRole("a")`, not `HasRole`). Each mistake raises `TypeError` at registration.
+- **One `AuthMiddleware` object per server.** Create one per server; they can share a provider.
+- **A mounted server's tools see only the child's verified caller**, not roles or tenant merged in from the parent's provider.
+- **Python `and`, `or` and `not` on a guard raise `TypeError`.** Use `&`, `|` and `~`.
+
+To move to the new style, see "Migrating from `add_middleware(AuthMiddleware(...))`" on the Auth & Security page.
 
 ### Added
 

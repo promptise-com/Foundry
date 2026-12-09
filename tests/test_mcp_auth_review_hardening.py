@@ -609,3 +609,17 @@ def test_no_deprecation_warning_text_promises_public_on_a_require_auth_server() 
 
     assert len(caught) == 1 and "public=True" not in str(caught[0].message)
     assert caught[0].filename == __file__
+
+
+def test_a_non_bool_auth_raises_type_error_without_a_deprecation_warning() -> None:
+    import warnings as _warnings
+
+    server = MCPServer("s", auth=APIKeyAuth({"k": "a"}))
+    with _warnings.catch_warnings():
+        _warnings.simplefilter("error", DeprecationWarning)
+        with pytest.raises(TypeError, match="takes True or False"):
+
+            @server.tool(auth=1)
+            async def tool() -> str:
+                """Bad flag."""
+                return "x"
