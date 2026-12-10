@@ -84,7 +84,7 @@ required = {_toml_list(required)}
 # Cost estimates in --devtools and --tui: USD per 1M tokens, keyed by model name
 # (globs allowed). The numbers below are an example; use your provider's prices.
 # [pricing]
-# {pattern} = {{ input = 0.25, output = 2.0 }}
+# {pattern} = {{ input = 1.0, output = 5.0 }}
 """
 
 
