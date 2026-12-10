@@ -3938,6 +3938,8 @@ Provider docs: <https://platform.openai.com/docs/models>
     - **Azure, string form.** `"azure:chat-prod"` names your deployment, which hides the model behind it, so tool calls stay on Chat Completions. Use `Model("gpt-6.1-terra", provider="azure", deployment="chat-prod", ...)`, or pass `extra={"use_responses_api": True}`.
     - **A gateway or self-hosted server that serves a model named `gpt-6...`.** Tool calls go to its `/v1/responses` route. If the server only has `/v1/chat/completions`, pass `extra={"use_responses_api": False}`.
 
+    Over the Responses API a reply arrives as a list of content blocks. `ainvoke` still returns the final answer's `content` as a string, as with every other model, and keeps the original blocks under `response_metadata["content_blocks"]` of that message. Earlier messages of the turn, such as the one that calls a tool, keep their blocks.
+
     These models also refuse a `temperature` other than the default: the API answers with a 400 error. Do not set `Model(temperature=...)` for them.
 
 ### Azure OpenAI (OpenAI models deployed in Azure AI Foundry)

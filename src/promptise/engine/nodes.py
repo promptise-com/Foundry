@@ -2963,7 +2963,13 @@ class AutonomousNode(BaseNode):
             prompt_tokens, completion_tokens = token_usage(response)
             result.total_tokens += prompt_tokens + completion_tokens
             _raw_content = response.content if hasattr(response, "content") else str(response)
-            raw = _raw_content if isinstance(_raw_content, str) else str(_raw_content or "")
+            from ..streaming import content_text
+
+            raw = (
+                _raw_content
+                if isinstance(_raw_content, str)
+                else content_text(_raw_content) or str(_raw_content or "")
+            )
 
             # Extract JSON from response (handles nested braces)
             choice = self._extract_json(raw)

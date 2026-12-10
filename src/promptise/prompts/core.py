@@ -814,8 +814,14 @@ class Prompt:
 
             usage = getattr(raw_msg, "usage_metadata", None) or {}
             _raw_content = raw_msg.content if hasattr(raw_msg, "content") else str(raw_msg)
+            # A list of content blocks (OpenAI Responses API, Anthropic with
+            # extended thinking) is read as its text, not as repr(list).
+            from ..streaming import content_text
+
             raw_output: str = (
-                _raw_content if isinstance(_raw_content, str) else str(_raw_content or "")
+                _raw_content
+                if isinstance(_raw_content, str)
+                else content_text(_raw_content) or str(_raw_content or "")
             )
 
             # 11. Strategy parsing
