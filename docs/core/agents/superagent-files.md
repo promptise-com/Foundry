@@ -160,7 +160,6 @@ The `model` field accepts either a simple string or a detailed configuration obj
         provider: openai
         name: gpt-6.1-terra
         api_key: "${OPENAI_API_KEY}"
-        temperature: 0.7
         max_tokens: 4096
         timeout: 30
         base_url: "https://custom-endpoint.example.com/v1"

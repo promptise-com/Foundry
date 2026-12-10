@@ -268,7 +268,7 @@ Provider docs: <https://platform.openai.com/docs/models>
     - **Azure, string form.** `"azure:chat-prod"` names your deployment, which hides the model behind it, so tool calls stay on Chat Completions. Use `Model("gpt-6.1-terra", provider="azure", deployment="chat-prod", ...)`, or pass `extra={"use_responses_api": True}`.
     - **A gateway or self-hosted server that serves a model named `gpt-6...`.** Tool calls go to its `/v1/responses` route. If the server only has `/v1/chat/completions`, pass `extra={"use_responses_api": False}`.
 
-    OpenAI's migration guide for its latest models says to leave out `temperature` and `top_p`, so do not set `Model(temperature=...)` for these models unless the model's page says it takes one.
+    These models also refuse a `temperature` other than the default: the API answers with a 400 error. Do not set `Model(temperature=...)` for them.
 
 ### Azure OpenAI (OpenAI models deployed in Azure AI Foundry)
 
@@ -705,7 +705,7 @@ All of them resolve through the registry, so an alias, a `.env` file or a
 missing-key error behaves identically everywhere.
 
 **Settings that matter for agents.** `temperature=0` for deterministic
-tool selection; `timeout` (seconds) bounds one model call — pair it with
+tool selection, on models that take one (OpenAI's GPT-6 models do not); `timeout` (seconds) bounds one model call — pair it with
 `build_agent(max_invocation_time=...)` to bound the whole run;
 `max_tokens` caps the answer, not the tool calls. Streaming and structured
 output (`with_structured_output`) go through the same model, so a provider
