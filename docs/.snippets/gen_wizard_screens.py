@@ -4,7 +4,7 @@ Drives ``promptise mcpcast`` (the Textual wizard) headlessly over the
 bookshelf example API from ``examples/mcp/mcpcast_fastapi_app/app.py`` and
 saves one SVG per step.  Nothing is fetched and no model is called: local API
 detection is answered from the app's own ``openapi()`` document, and curation
-replays the proposal a real ``openai:gpt-5-mini`` run produced for this API
+replays the proposal a real ``openai:gpt-6.1-terra`` run produced for this API
 (kept verbatim — including the descriptions that mention ``delete_book``, a
 tool the standard profile excludes, which is what the review step is for).
 
@@ -36,7 +36,7 @@ SPEC_URL = "http://127.0.0.1:8765/openapi.json"
 SIZE = (110, 36)
 WORKDIR = Path("/tmp/bookshelf-api")  # a neutral working directory for the screenshots
 
-# The proposal openai:gpt-5-mini returned for this API under --profile standard
+# The proposal openai:gpt-6.1-terra returned for this API under --profile standard
 # (see docs/mcpcast/guided-setup.md): three descriptions refer to delete_book,
 # which the profile excluded, and `tags` is hidden on create_book.
 PROPOSAL = {

@@ -20,7 +20,7 @@ from promptise import build_agent, StdioServerSpec
 async def main():
     # ModelLike as a string: the most common form
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "math": StdioServerSpec(command="python", args=["-m", "math_server"]),
         },
@@ -45,9 +45,9 @@ ModelLike = str | Model | BaseChatModel | Runnable[Any, Any]
 
 | Form | Type | Example | When to use |
 |------|------|---------|-------------|
-| Provider string | `str` | `"openai:gpt-5-mini"` | Most common.  Promptise resolves the string to the correct LangChain chat model class. |
+| Provider string | `str` | `"openai:gpt-6.1-terra"` | Most common.  Promptise resolves the string to the correct LangChain chat model class. |
 | `Model` object | `promptise.Model` | `Model("gpt-4o", provider="azure", deployment="chat-prod", endpoint=..., api_key=..., api_version=...)` | Credentials and settings in code, the same words for every provider: see [Models & Providers](agents/models.md#in-code-model). |
-| Chat model instance | `BaseChatModel` | `ChatOpenAI(model="gpt-5-mini")` | When you need fine-grained control over model parameters (temperature, max tokens, etc.). |
+| Chat model instance | `BaseChatModel` | `ChatOpenAI(model="gpt-6.1-terra")` | When you need fine-grained control over model parameters (temperature, max tokens, etc.). |
 | Runnable | `Runnable[Any, Any]` | A custom LangChain runnable | When you have a pre-built chain or custom model wrapper. |
 
 #### Using a provider string
@@ -60,7 +60,7 @@ from promptise import build_agent
 
 async def main():
     # OpenAI
-    agent = await build_agent(model="openai:gpt-5-mini", servers={})
+    agent = await build_agent(model="openai:gpt-6.1-terra", servers={})
 
     # Anthropic
     agent = await build_agent(model="anthropic:claude-sonnet-5-5", servers={})
@@ -78,7 +78,7 @@ from langchain_openai import ChatOpenAI
 from promptise import build_agent
 
 async def main():
-    llm = ChatOpenAI(model="gpt-5-mini", temperature=0.0, max_tokens=2048)
+    llm = ChatOpenAI(model="gpt-6.1-terra", max_tokens=2048, timeout=60)
     agent = await build_agent(model=llm, servers={})
     result = await agent.ainvoke(
         {"messages": [{"role": "user", "content": "Summarise quantum computing"}]}
@@ -117,11 +117,11 @@ from promptise.types import CrossAgent
 
 async def main():
     # Build a specialist peer agent
-    peer = await build_agent(model="openai:gpt-5-mini", servers={})
+    peer = await build_agent(model="openai:gpt-6.1-terra", servers={})
 
     # Attach it to a main agent as a cross-agent tool
     main_agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         cross_agents={
             "researcher": CrossAgent(agent=peer, description="General research assistant"),
@@ -153,7 +153,7 @@ asyncio.run(main())
 ## Tips and gotchas
 
 !!! tip
-    The provider string format `"openai:gpt-5-mini"` is the recommended approach
+    The provider string format `"openai:gpt-6.1-terra"` is the recommended approach
     for most use cases.  It keeps your code concise and lets Promptise manage
     the LangChain model instantiation.
 

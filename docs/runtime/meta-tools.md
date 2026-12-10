@@ -17,7 +17,7 @@ import asyncio
 from promptise.runtime import AgentRuntime, ExecutionMode, OpenModeConfig, ProcessConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You are an adaptive monitoring agent. Improve your own tooling over time.",
     execution_mode=ExecutionMode.OPEN,
     open_mode=OpenModeConfig(
@@ -319,7 +319,7 @@ No parameters. Returns the process name, mode and model, the current instruction
 ```text
 Process: monitor
 Mode: open
-Model: openai:gpt-5-mini
+Model: openai:gpt-6.1-terra
 Instructions: You coordinate carefully.
 Custom tools: ['add']
 Static triggers: []

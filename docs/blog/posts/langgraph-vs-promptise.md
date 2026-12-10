@@ -64,7 +64,7 @@ from promptise.conversations import SQLiteConversationStore
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are an ops assistant tracking a nightly deployment checklist.",
         conversation_store=SQLiteConversationStore("ops.db"),
         agent_pattern="react",

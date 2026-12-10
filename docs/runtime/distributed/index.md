@@ -15,7 +15,7 @@ from promptise.runtime import AgentRuntime, DistributedConfig, ProcessConfig, Ru
 
 config = RuntimeConfig(
     processes={
-        "planner": ProcessConfig(model="openai:gpt-5-mini", instructions="Plan the work."),
+        "planner": ProcessConfig(model="openai:gpt-6.1-terra", instructions="Plan the work."),
     },
     distributed=DistributedConfig(
         enabled=True,
@@ -38,7 +38,7 @@ from promptise.runtime import AgentRuntime, DistributedConfig, ProcessConfig, Ru
 
 config = RuntimeConfig(
     processes={
-        "worker": ProcessConfig(model="openai:gpt-5-mini", instructions="Do the work."),
+        "worker": ProcessConfig(model="openai:gpt-6.1-terra", instructions="Do the work."),
     },
     distributed=DistributedConfig(
         enabled=True,

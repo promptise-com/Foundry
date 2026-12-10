@@ -3415,7 +3415,7 @@ def _stdio_snippets(plan: MCPcastPlan) -> str:
         "from promptise import build_agent, StdioServerSpec\n"
         "\n"
         "agent = await build_agent(\n"
-        '    model="openai:gpt-5-mini",\n'
+        '    model="openai:gpt-6.1-terra",\n'
         f"{servers}"
         ")\n"
         "```\n"
@@ -3464,7 +3464,7 @@ def _http_snippets(plan: MCPcastPlan) -> str:
         "from promptise import build_agent, HTTPServerSpec\n"
         "\n"
         "agent = await build_agent(\n"
-        '    model="openai:gpt-5-mini",\n'
+        '    model="openai:gpt-6.1-terra",\n'
         f'    servers={{"{name}": HTTPServerSpec(url="{_LOCAL_MCP_URL}", {spec_auth})}},\n'
         ")\n"
         "```\n"

@@ -14,7 +14,7 @@ Define agents declaratively using `.superagent` YAML files -- configure model, s
 version: "1.0"
 
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
   instructions: "You are a data analyst. Use available tools to answer questions."
   trace: true
 
@@ -66,7 +66,7 @@ Here is a `.superagent` file using every available section:
 version: "1.0"
 
 agent:
-  model: "openai:gpt-5-mini"          # or detailed config (see below)
+  model: "openai:gpt-6.1-terra"          # or detailed config (see below)
   instructions: "You are a research assistant."
   trace: true
 
@@ -149,7 +149,7 @@ The `model` field accepts either a simple string or a detailed configuration obj
 
     ```yaml
     agent:
-      model: "openai:gpt-5-mini"
+      model: "openai:gpt-6.1-terra"
     ```
 
 === "Detailed config"
@@ -158,7 +158,7 @@ The `model` field accepts either a simple string or a detailed configuration obj
     agent:
       model:
         provider: openai
-        name: gpt-5-mini
+        name: gpt-6.1-terra
         api_key: "${OPENAI_API_KEY}"
         temperature: 0.7
         max_tokens: 4096
@@ -195,7 +195,7 @@ The `model` field accepts either a simple string or a detailed configuration obj
     agent:
       model:
         provider: bedrock
-        name: anthropic.claude-sonnet-4-20250514-v1:0
+        name: anthropic.claude-sonnet-5-5
         region: us-east-1                     # credentials from the boto3 chain (profile, SSO, role)
     ```
 
@@ -604,7 +604,7 @@ The loader resolves references at every depth. If agent A references agent B and
 ```yaml
 # main.superagent
 agent:
-  model: openai:gpt-5-mini
+  model: openai:gpt-6.1-terra
   instructions: "Answer questions. Ask the researcher for facts and the analyst for numbers."
 cross_agents:
   researcher:
@@ -621,7 +621,7 @@ least one of `servers`, `cross_agents` or `sandbox`:
 ```yaml
 # researcher.superagent
 agent:
-  model: openai:gpt-5-mini
+  model: openai:gpt-6.1-terra
   instructions: "You research facts with your tools and cite sources."
 servers:
   search:
@@ -666,7 +666,7 @@ loader.resolve_env_vars()
 cross_loaders = loader.resolve_cross_agents(recursive=True)
 
 servers = loader.to_server_specs()      # dict[str, ServerSpec]
-model   = loader.to_model_string()      # e.g. "openai:gpt-5-mini"
+model   = loader.to_model_string()      # e.g. "openai:gpt-6.1-terra"
 config  = loader.to_agent_config()      # SuperAgentConfig
 
 # Or use the convenience function

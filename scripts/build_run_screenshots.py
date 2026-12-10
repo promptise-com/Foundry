@@ -31,7 +31,7 @@ OUT = ROOT / "docs" / "assets" / "run"
 SIZE = (132, 38)
 
 DEMO_MODEL = '''
-"""A deterministic stand-in for gpt-5-mini, for screenshots: no network."""
+"""A deterministic stand-in for gpt-6.1-terra, for screenshots: no network."""
 
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def _tokens(text: str) -> int:
 
 
 class DemoModel(BaseChatModel):
-    model_name: str = "gpt-5-mini"
+    model_name: str = "gpt-6.1-terra"
     tool_names: list[str] = []
 
     @property
@@ -165,7 +165,7 @@ def make_project(tmp: Path) -> Path:
     assert "DemoModel" in agent and "ApprovalPolicy" in agent, "the example's agent.py changed"
     (project / "agent.py").write_text(agent, encoding="utf-8")
     manifest = (project / "promptise.toml").read_text(encoding="utf-8")
-    assert "[pricing]" in manifest, "the example should price gpt-5-mini for the cost column"
+    assert "[pricing]" in manifest, "the example should price gpt-6.1-terra for the cost column"
     return project
 
 

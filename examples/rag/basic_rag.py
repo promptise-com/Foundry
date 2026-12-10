@@ -124,7 +124,7 @@ async def main() -> None:
     )
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         extra_tools=[faq_tool],
         instructions="You are a customer support agent. Use the search_faq tool to answer questions.",

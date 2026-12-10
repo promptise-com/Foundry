@@ -30,7 +30,7 @@ OPENAI_API_KEY=sk-...
 ```
 
 Any other provider works the same way: see [Model Setup](../getting-started/model-setup.md).
-`promptise models check openai:gpt-5-mini --ping` tells you whether the key works.
+`promptise models check openai:gpt-6.1-terra --ping` tells you whether the key works.
 
 ## How a Promptise agent is put together
 
@@ -39,9 +39,9 @@ Any other provider works the same way: see [Model Setup](../getting-started/mode
   off unless you pass it.
 - **Tools come from two places.** Python functions you decorate with `@tool`, and the
   tools of the MCP servers you connect. The agent treats both the same way.
-- **The model is a string or a `Model`.** `"openai:gpt-5-mini"`,
+- **The model is a string or a `Model`.** `"openai:gpt-6.1-terra"`,
   `"anthropic:claude-sonnet-5-5"`, `"ollama:llama3.1"`, or
-  `Model("gpt-5-mini", provider="openai", api_key=...)`. Changing it changes nothing else.
+  `Model("gpt-6.1-terra", provider="openai", api_key=...)`. Changing it changes nothing else.
 
 ---
 
@@ -53,7 +53,7 @@ from promptise import build_agent
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a support assistant for an online shop. Be brief.",
     )
     result = await agent.ainvoke(
@@ -120,7 +120,7 @@ from shop_tools import get_order, refund_order
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a support assistant for an online shop.",
         extra_tools=[get_order, refund_order],
     )
@@ -177,7 +177,7 @@ from shop_tools import get_order
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "shop": StdioServerSpec(command=sys.executable, args=["shop_server.py"]),
         },
@@ -228,7 +228,7 @@ from shop_tools import get_order
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         extra_tools=[get_order],
         conversation_store=SQLiteConversationStore("conversations.db"),
         conversation_max_messages=200,  # keep the last 200 messages per session; 0 keeps all
@@ -277,7 +277,7 @@ async def main():
     await memory.add("Alice prefers refunds as store credit.", metadata={"user": "alice"})
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         memory=memory,
         memory_max_results=5,    # at most 5 memories per run (default 5)
         memory_auto_store=False, # True also stores each exchange (default False)
@@ -328,7 +328,7 @@ async def main():
         ],
         redact_input=True,  # also redact PII and keys in the user's message
     )
-    agent = await build_agent(model="openai:gpt-5-mini", guardrails=scanner)
+    agent = await build_agent(model="openai:gpt-6.1-terra", guardrails=scanner)
 
     # The key is replaced with [AWS_ACCESS_KEY] before the model sees it.
     result = await agent.ainvoke(
@@ -378,7 +378,7 @@ async def approve(request):
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         extra_tools=[get_order, refund_order],
         approval=ApprovalPolicy(tools=["refund_*"], handler=approve, timeout=300),
     )
@@ -408,7 +408,7 @@ from promptise import build_agent
 from shop_tools import get_order
 
 async def main():
-    agent = await build_agent(model="openai:gpt-5-mini", extra_tools=[get_order], observe=True)
+    agent = await build_agent(model="openai:gpt-6.1-terra", extra_tools=[get_order], observe=True)
     await agent.ainvoke({"messages": [{"role": "user", "content": "Status of A-1002?"}]})
 
     stats = agent.get_stats()
@@ -450,7 +450,7 @@ from promptise import build_agent
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         sandbox={"memory_limit": "512M", "cpu_limit": 1, "timeout": 60},  # network stays "none"
     )
     result = await agent.ainvoke(
@@ -483,11 +483,11 @@ from shop_tools import get_order
 
 async def main():
     policy_expert = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You know the shop's refund policy: refunds within 30 days, store credit or card.",
     )
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         extra_tools=[get_order],
         cross_agents={
             "policy": CrossAgent(agent=policy_expert, description="Answers refund policy questions.", timeout=60),
@@ -522,7 +522,7 @@ from shop_tools import get_order
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         extra_tools=[get_order],
         agent_pattern="verify",  # plan, solve, then check the answer before replying
     )
@@ -562,7 +562,7 @@ The same agent can live in a YAML file that you check in and run from the CLI:
 ```yaml title="support.superagent"
 version: "1.0"
 agent:
-  model: openai:gpt-5-mini
+  model: openai:gpt-6.1-terra
   instructions: |
     You are a support assistant for an online shop. Be brief.
 servers:
@@ -600,7 +600,7 @@ See [SuperAgent Files](../core/agents/superagent-files.md) for every key.
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     max_agent_iterations=25,   # most model calls per run (default 25); raises GraphIterationLimitError
     max_invocation_time=120,   # seconds per run (default 0, no limit); raises TimeoutError
 )

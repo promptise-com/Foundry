@@ -46,7 +46,7 @@ from promptise import AgentIdentity, build_agent
 async def main() -> None:
     identity = AgentIdentity("billing-bot", name="Billing Bot", owner="payments-team")
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         identity=identity,
         observe=True,   # enable the timeline so attribution is visible
@@ -61,7 +61,7 @@ asyncio.run(main())
 ```
 
 !!! info "You need an API key first"
-    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI), or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-5-mini", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
+    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI), or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-6.1-terra", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
 
 ## 3. Make it verifiable
 
@@ -113,7 +113,7 @@ authenticate and attribute the calling agent (via its JWT auth and
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"tools": HTTPServerSpec(url="https://tools.internal/mcp")},
     identity=identity,   # presented to "tools" as its bearer token
 )
@@ -135,7 +135,7 @@ each, with no need for a second `AgentIdentity`:
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     identity=identity,
     servers={
         "billing": HTTPServerSpec(url="https://billing.internal/mcp",
@@ -161,7 +161,7 @@ applied automatically by `build_agent`, the CLI (`promptise agent`,
 ```yaml
 version: "1.0"
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
 identity:
   provider: entra                  # local|entra|aws|gcp|spiffe|oidc|auto
   agent_id: billing-bot

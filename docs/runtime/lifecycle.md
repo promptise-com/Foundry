@@ -23,7 +23,7 @@ async def main():
     notifier = EventNotifier(sinks=[CallbackSink(on_event)])
     process = AgentProcess(
         "watcher",
-        ProcessConfig(model="openai:gpt-5-mini"),
+        ProcessConfig(model="openai:gpt-6.1-terra"),
         event_notifier=notifier,
     )
     await process.start()    # CREATED -> STARTING -> RUNNING

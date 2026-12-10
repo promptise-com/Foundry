@@ -11,7 +11,7 @@ The `CronTrigger` runs an agent on a schedule defined by a cron expression. Use 
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Check the data pipelines and report failures.",
     triggers=[
         # 09:00 Zurich time, Monday to Friday
@@ -57,7 +57,7 @@ The expression (and time zone) is validated when the `TriggerConfig` or `CronTri
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Check data pipelines every 5 minutes.",
     triggers=[
         TriggerConfig(type="cron", cron_expression="*/5 * * * *"),

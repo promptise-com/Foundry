@@ -58,7 +58,7 @@ async def main():
         await runtime.add_process(
             "pipeline-guardian",
             ProcessConfig(
-                model="openai:gpt-5-mini",
+                model="openai:gpt-6.1-terra",
                 instructions="Watch the data pipeline and remediate incidents.",
                 servers={"ops": {"type": "http", "url": "http://localhost:8000/mcp"}},
                 triggers=[

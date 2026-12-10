@@ -774,7 +774,7 @@ class TestWizardFlow:
             await _spec_loaded(app, pilot)
             await pilot.press("enter")  # → model
             await pilot.pause()
-            assert "✓ openai:gpt-5-mini" in _text(app, "#model-status")
+            assert "✓ openai:gpt-6.1-terra" in _text(app, "#model-status")
             assert "OPENAI_API_KEY is set" in _text(app, "#model-status")
             await pilot.press("enter")  # design with a model
             await pilot.press("down", "down", "enter")  # full

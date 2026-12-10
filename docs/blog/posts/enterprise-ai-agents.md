@@ -36,7 +36,7 @@ from promptise.config import HTTPServerSpec
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             # The agent auto-discovers every tool this MCP server exposes.
             "kb": HTTPServerSpec(
@@ -72,7 +72,7 @@ The engineering build changes the tools, not the framework. Point the same `buil
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "ci":       HTTPServerSpec(url="https://mcp.internal/ci/mcp",  bearer_token="..."),
         "incidents":HTTPServerSpec(url="https://mcp.internal/ops/mcp", bearer_token="..."),

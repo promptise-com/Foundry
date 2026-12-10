@@ -159,7 +159,7 @@ Skip known slow tests:
 
 All examples **must** use real LLM calls via `build_agent()`. Never use mocks, stubs, or fake responses in examples.
 
-- Default model: `openai:gpt-5-mini` (affordable, fast, reliable)
+- Default model: `openai:gpt-6.1-terra` (affordable, fast, reliable)
 - Examples must be runnable end-to-end with just an API key environment variable set
 - Documentation code samples must show real, working patterns from the actual codebase
 - Never write "mock" or "stub" agents in examples

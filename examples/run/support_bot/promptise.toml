@@ -18,7 +18,7 @@ check = "promptise run --prod --check"
 [env]
 files = [".env"]                    # loaded in order; never overrides a variable already set
 required = ["OPENAI_API_KEY"]
-vars = { SUPPORT_BOT_MODEL = "openai:gpt-5-mini" }   # a default; set the variable to change it
+vars = { SUPPORT_BOT_MODEL = "openai:gpt-6.1-terra" }   # a default; set the variable to change it
 
 [dev]                               # with --devtools, --tui and --watch
 observe = "full"
@@ -38,4 +38,4 @@ max_concurrency = 4
 # USD per 1M tokens, for the cost estimates in --devtools and --tui.
 # Check your provider's current prices before you rely on these numbers.
 [pricing]
-"gpt-5-mini*" = { input = 0.25, output = 2.0 }
+"gpt-6.1-terra*" = { input = 1.0, output = 5.0 }

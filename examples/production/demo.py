@@ -90,7 +90,7 @@ async def main():
     memory = InMemoryProvider(max_entries=100)
 
     agent = await build_agent(
-        model="openai:gpt-4o-mini",
+        model="openai:gpt-6-luna",
         servers={
             "api": StdioServerSpec(command=sys.executable, args=[server_path]),
         },

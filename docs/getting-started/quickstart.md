@@ -52,7 +52,7 @@ The simplest possible agent, just an LLM with instructions:
 
     async def main():
         agent = await build_agent(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="You are a helpful assistant. Be concise.",
         )
 
@@ -75,7 +75,7 @@ The simplest possible agent, just an LLM with instructions:
 
     async def main():
         agent = await build_agent(
-            model=Model("gpt-5-mini", provider="openai", api_key="sk-...", timeout=60),
+            model=Model("gpt-6.1-terra", provider="openai", api_key="sk-...", timeout=60),
             instructions="You are a helpful assistant. Be concise.",
         )
 
@@ -137,7 +137,7 @@ def get_weather(city: str) -> str:
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a helpful assistant with access to tools.",
         extra_tools=[get_weather],
     )
@@ -182,7 +182,7 @@ async def convert_temperature(celsius: float) -> float:
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "tools": StdioServerSpec(
                 command=sys.executable,
@@ -229,7 +229,7 @@ from promptise.engine import PromptGraph, PromptNode, NodeFlag
 from promptise.engine.reasoning_nodes import ThinkNode, SynthesizeNode
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=my_servers,
     agent_pattern=PromptGraph("analyst", nodes=[
         ThinkNode("think", is_entry=True),          # Analyze the question
@@ -283,7 +283,7 @@ from promptise.cache import SemanticCache
 from promptise.conversations import SQLiteConversationStore
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=my_servers,
 
     # Security: block injection attacks, detect PII

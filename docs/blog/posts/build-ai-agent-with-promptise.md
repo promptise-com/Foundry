@@ -35,7 +35,7 @@ from promptise import build_agent
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a helpful assistant. Be concise.",
     )
 
@@ -70,7 +70,7 @@ async def get_weather(city: str) -> str:
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "tools": StdioServerSpec(command=sys.executable, args=["tools.py", "--serve"]),
         },
@@ -99,7 +99,7 @@ You don't have to write a `main()` loop to try things out. The Promptise CLI shi
 **`promptise run`** starts an interactive chat session backed by your MCP tools — no Python glue at all:
 
 ```bash
-promptise run --model-id openai:gpt-5-mini \
+promptise run --model-id openai:gpt-6.1-terra \
   --stdio "name=tools command=python args='tools.py --serve'"
 ```
 
@@ -124,7 +124,7 @@ from promptise.cache import SemanticCache
 from promptise.conversations import SQLiteConversationStore
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=my_servers,
     memory=ChromaProvider(persist_directory="./memory"),   # recall past context
     cache=SemanticCache(),                                  # reuse similar answers
@@ -158,7 +158,7 @@ No. A tool-less agent is a valid starting point and is often all a summarization
 
 ### Can I use a model other than OpenAI?
 
-Yes. The `model` argument is a provider-prefixed string, so `anthropic:claude-sonnet-4.5`, `ollama:llama3`, and others work by changing that one value. See the [Model Setup guide](../../getting-started/model-setup.md) for the full list and the env var each provider expects.
+Yes. The `model` argument is a provider-prefixed string, so `anthropic:claude-sonnet-5-5`, `ollama:llama3`, and others work by changing that one value. See the [Model Setup guide](../../getting-started/model-setup.md) for the full list and the env var each provider expects.
 
 ## Next steps
 

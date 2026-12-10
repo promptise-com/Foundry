@@ -256,7 +256,7 @@ graph.add_node(summarizer("conclude", instructions="Summarize in bullet points o
 graph.add_node(thinker("think", instructions="List what is still unknown."))
 
 # Per-node model override
-graph.add_node(thinker("think_fast", model_override="openai:gpt-5-mini"))
+graph.add_node(thinker("think_fast", model_override="openai:gpt-6.1-terra"))
 
 # Additional flags
 graph.add_node(web_researcher("search",

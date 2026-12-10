@@ -19,7 +19,7 @@ Usage::
     )
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers=my_servers,
         agent_pattern=PromptGraph("my-agent", nodes=[
             PlanNode("plan", is_entry=True),

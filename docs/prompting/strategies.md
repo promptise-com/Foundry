@@ -13,7 +13,7 @@ Strategies control **how** the agent reasons. Perspectives control **from where*
 from promptise.prompts import prompt
 from promptise.prompts.strategies import chain_of_thought, self_critique, analyst
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def analyze(text: str) -> str:
     """Analyze the following text: {text}"""
 

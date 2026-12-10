@@ -1033,7 +1033,7 @@ class TestGuidedSetupFlags:
         monkeypatch.setattr(cli_module, "_interactive_terminal", lambda: True)
         monkeypatch.setattr(wizard, "run_wizard", fake_wizard)
         result = runner.invoke(
-            app, ["mcpcast", "--model", "openai:gpt-5-mini", "--eval-tasks", "20"]
+            app, ["mcpcast", "--model", "openai:gpt-6.1-terra", "--eval-tasks", "20"]
         )
         assert result.exit_code == 1 and "Nothing written." in _out(result)
         assert received["model"] is None and received["eval_tasks"] == 20

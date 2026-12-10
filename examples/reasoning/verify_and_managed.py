@@ -102,7 +102,7 @@ async def demo_verify() -> None:
 
     agent = await build_agent(
         servers={},  # no MCP tools — pure reasoning
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         agent_pattern="verify",
         instructions="You are a careful reasoner. Give only the final numeric answer at the end.",
     )
@@ -131,7 +131,7 @@ async def demo_managed() -> None:
 
     agent = await build_agent(
         servers={},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         agent_pattern="managed",
         extra_tools=_make_company_tools(),
         instructions=(

@@ -33,7 +33,7 @@ from promptise.runtime import (
 
 # One governance block: budget + health + escalation on a single ProcessConfig.
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Reconcile open refund requests until the queue is clear.",
     # --- Budget: cap how much the agent is allowed to DO ---
     budget=BudgetConfig(
@@ -111,7 +111,7 @@ Every field maps one-to-one to a `.agent` manifest, so the same envelope is decl
 ```yaml title="refund-agent.agent"
 version: "1.0"
 name: refund-agent
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   Reconcile open refund requests until the queue is clear.
 triggers:

@@ -19,7 +19,7 @@ notifier = EventNotifier(sinks=[
 ])
 
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", events=notifier,
+    servers=servers, model="openai:gpt-6.1-terra", events=notifier,
 )
 ```
 

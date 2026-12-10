@@ -16,7 +16,7 @@ from promptise.prompts.blocks import blocks, Identity, Rules
 
 inspector = PromptInspector()
 
-@prompt(model="openai:gpt-5-mini", inspect=inspector)
+@prompt(model="openai:gpt-6.1-terra", inspect=inspector)
 @blocks(Identity("Analyst"), Rules(["Be precise"]))
 async def analyze(text: str) -> str:
     """Analyze: {text}"""
@@ -51,7 +51,7 @@ from promptise.prompts.inspector import PromptInspector
 
 inspector = PromptInspector()
 
-@prompt(model="openai:gpt-5-mini", inspect=inspector)
+@prompt(model="openai:gpt-6.1-terra", inspect=inspector)
 async def summarize(text: str) -> str:
     """Summarize: {text}"""
 
@@ -156,7 +156,7 @@ from promptise.prompts import prompt
 
 collector = ObservabilityCollector()
 
-@prompt(model="openai:gpt-5-mini", observe=collector)   # or observe=observer
+@prompt(model="openai:gpt-6.1-terra", observe=collector)   # or observe=observer
 async def analyze(text: str) -> str:
     """Analyze: {text}"""
 

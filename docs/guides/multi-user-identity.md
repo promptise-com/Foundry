@@ -58,7 +58,7 @@ bob = CallerContext(
 from promptise import build_agent
 
 agent = await build_agent(
-    model="openai:gpt-4o-mini",
+    model="openai:gpt-6-luna",
     servers=my_servers,
     instructions="You are a helpful assistant.",
 )
@@ -333,7 +333,7 @@ from promptise import build_agent
 from promptise.agent import CallerContext
 
 agent = await build_agent(
-    model="openai:gpt-4o-mini",
+    model="openai:gpt-6-luna",
     servers={"api": HTTPServerSpec(url="http://localhost:8080/mcp")},
 )
 

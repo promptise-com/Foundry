@@ -253,7 +253,7 @@ class TestAgentManifestSchema:
     def test_valid_manifest(self) -> None:
         manifest = AgentManifestSchema(
             name="test-agent",
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="Do stuff",
             triggers=[
                 {"type": "cron", "cron_expression": "*/5 * * * *"},
@@ -299,7 +299,7 @@ class TestLoadSaveManifest:
                 {
                     "version": "1.0",
                     "name": "test-agent",
-                    "model": "openai:gpt-5-mini",
+                    "model": "openai:gpt-6.1-terra",
                     "instructions": "Monitor data",
                     "triggers": [
                         {"type": "cron", "cron_expression": "*/5 * * * *"},
@@ -388,7 +388,7 @@ class TestManifestToProcessConfig:
     def test_defaults_applied(self) -> None:
         manifest = AgentManifestSchema(name="minimal")
         config = manifest_to_process_config(manifest)
-        assert config.model == "openai:gpt-5-mini"
+        assert config.model == "openai:gpt-6.1-terra"
         assert config.journal.level == "checkpoint"
 
     # -- Agent identity in the manifest -----------------------------------

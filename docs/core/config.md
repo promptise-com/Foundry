@@ -20,7 +20,7 @@ from promptise import build_agent, StdioServerSpec, HTTPServerSpec
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             # Local server launched as a subprocess
             "math": StdioServerSpec(

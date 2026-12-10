@@ -89,7 +89,7 @@ async def main():
             await agent.shutdown()
 
         agent = await build_agent(
-            model="openai:gpt-4o-mini",
+            model="openai:gpt-6-luna",
             servers={
                 "enterprise": StdioServerSpec(
                     command=sys.executable,

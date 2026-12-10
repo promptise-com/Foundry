@@ -34,7 +34,7 @@ docs_tool = rag_to_tool(
 )
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
     extra_tools=[docs_tool],
 )
@@ -350,7 +350,7 @@ async def search_my_docs(query: str, caller: CallerContext | None) -> str:
     hits = await pipeline.retrieve(query, limit=5, filter={"tenant_id": caller.tenant_id})
     return "\n\n".join(h.text for h in hits) or "No relevant results found."
 
-agent = await build_agent(model="openai:gpt-5-mini", extra_tools=[search_my_docs])
+agent = await build_agent(model="openai:gpt-6.1-terra", extra_tools=[search_my_docs])
 ```
 
 A tool you write yourself doesn't get `rag_to_tool()`'s untrusted-data block; add the same kind of notice to its output.
@@ -368,7 +368,7 @@ docs_tool = rag_to_tool(docs_pipeline, name="search_docs", description="Product 
 tickets_tool = rag_to_tool(tickets_pipeline, name="search_tickets", description="Support tickets.")
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},
     extra_tools=[docs_tool, tickets_tool],
 )

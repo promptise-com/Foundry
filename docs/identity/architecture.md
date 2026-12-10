@@ -146,7 +146,7 @@ and a `crm`-scoped token to the CRM server, all from one `AgentIdentity`:
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     identity=identity,
     servers={
         "billing": HTTPServerSpec(url="https://billing.internal/mcp",

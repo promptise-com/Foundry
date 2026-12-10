@@ -272,7 +272,7 @@ from promptise.config import HTTPServerSpec
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"support": HTTPServerSpec(url="http://localhost:8080/mcp")},
         flow=SupportFlow(),
         instructions="Use the tools to look up orders.",   # optional
@@ -362,7 +362,7 @@ class SupportFlow(ConversationFlow):
         ctx.deactivate("output_format")
         ctx.activate(Section("farewell_instructions", "Thank the customer."))
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def respond(system_prompt: str, conversation: str) -> str:
     """{system_prompt}
 

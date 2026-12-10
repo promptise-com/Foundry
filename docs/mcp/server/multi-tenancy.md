@@ -183,7 +183,7 @@ on the invocation:
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"crm": HTTPServerSpec(url=CRM_URL, bearer_token=SERVICE_TOKEN)},
 )
 

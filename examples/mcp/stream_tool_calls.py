@@ -87,7 +87,7 @@ async def ask(agent, question: str) -> None:
 
 async def main() -> None:
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"orders": StdioServerSpec(command=sys.executable, args=[__file__, "--serve"])},
         instructions=(
             "You are a support assistant. Use your tools to answer questions about orders. "

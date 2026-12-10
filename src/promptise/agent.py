@@ -316,7 +316,7 @@ class PromptiseAgent:
     .. code-block:: python
 
         # Simple — no observe, no memory
-        agent = await build_agent(servers=..., model="openai:gpt-5-mini")
+        agent = await build_agent(servers=..., model="openai:gpt-6.1-terra")
         result = await agent.ainvoke({"messages": [...]})
         await agent.shutdown()
 
@@ -3414,7 +3414,7 @@ async def build_agent(
             MCP tools, e.g. one that only uses ``extra_tools`` or just the
             model and its instructions.
         model: REQUIRED. A LangChain chat model instance, a provider id
-            string such as ``"openai:gpt-5-mini"`` or ``"azure:my-deployment"``
+            string such as ``"openai:gpt-6.1-terra"`` or ``"azure:my-deployment"``
             (see :mod:`promptise.models` for every provider and alias), or a
             Runnable.
         instructions: Optional system prompt.  Defaults to the built-in

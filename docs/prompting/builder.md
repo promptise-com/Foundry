@@ -26,7 +26,7 @@ prompt = (
     .constraint("Must include confidence scores")
     .guard(content_filter(blocked=["secret"]), length(max_length=5000))
     .template("Analyze in under 150 words: {data}")
-    .model("openai:gpt-5-mini")
+    .model("openai:gpt-6.1-terra")
     .build()
 )
 
@@ -71,10 +71,10 @@ The system text and the template are joined with a blank line into one template;
 ### Step 3: Configure the Model
 
 ```python
-builder.model("openai:gpt-5-mini")
+builder.model("openai:gpt-6.1-terra")
 ```
 
-The default model is `openai:gpt-5-mini` if not explicitly set.
+The default model is `openai:gpt-6.1-terra` if not explicitly set.
 
 ### Step 4: Add World Context
 
@@ -167,7 +167,7 @@ prompt = (
     PromptBuilder("quick_summary")
     .system("Expert summarizer")
     .template("Summarize in {max_words} words: {text}")
-    .model("openai:gpt-5-mini")
+    .model("openai:gpt-6.1-terra")
     .strategy(chain_of_thought)
     .constraint("Be concise")
     .guard(length(max_length=1000))
@@ -190,7 +190,7 @@ def create_analysis_prompt(user_level: str, strict_mode: bool) -> "Prompt":
     builder = (
         PromptBuilder("analysis")
         .template("Analyze: {data}")
-        .model("openai:gpt-5-mini")
+        .model("openai:gpt-6.1-terra")
     )
 
     # Adjust strategy based on user level
@@ -226,7 +226,7 @@ collector = ObservabilityCollector()
 prompt = (
     PromptBuilder("tracked_prompt")
     .template("Process: {input}")
-    .model("openai:gpt-5-mini")
+    .model("openai:gpt-6.1-terra")
     .observe(collector)
     .build()
 )
@@ -266,7 +266,7 @@ prompt = (
     If neither `.system()` nor `.template()` is called, the template is "Respond to the user's request." Always set an explicit template for production prompts.
 
 !!! tip "Default model"
-    If `.model()` is not called, the builder defaults to `openai:gpt-5-mini`. This keeps quick prototyping fast without specifying a model every time.
+    If `.model()` is not called, the builder defaults to `openai:gpt-6.1-terra`. This keeps quick prototyping fast without specifying a model every time.
 
 ## What's Next
 

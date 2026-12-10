@@ -235,7 +235,7 @@ def _tool_catalogue(plan: MCPcastPlan) -> str:
 async def generate_tasks(
     plan: MCPcastPlan,
     *,
-    model: Any = "openai:gpt-5-mini",
+    model: Any = "openai:gpt-6.1-terra",
     count: int = 20,
     complete: Completer | None = None,
 ) -> list[EvalTask]:
@@ -997,7 +997,7 @@ async def evaluate(
     plan: MCPcastPlan,
     build_server: Any,
     *,
-    model: Any = "openai:gpt-5-mini",
+    model: Any = "openai:gpt-6.1-terra",
     tasks: int | Sequence[EvalTask] = DEFAULT_EVAL_TASKS,
     operations: Sequence[Operation] | None = None,
     live_reads: bool = True,

@@ -90,7 +90,7 @@ async def review(request):
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},                          # or your MCP servers
         agent_pattern="code-action",         # sandbox auto-enabled (Docker required)
         extra_tools=[list_orders, get_order, issue_refund],

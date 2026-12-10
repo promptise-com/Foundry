@@ -177,7 +177,7 @@ async def main():
 
     # Build the agent
     agent = await build_agent(
-        model="openai:gpt-4o-mini",
+        model="openai:gpt-6-luna",
         servers={
             "support": StdioServerSpec(
                 command=sys.executable,
@@ -254,7 +254,7 @@ async def review(request):
     return ApprovalDecision(approved=True, reviewer_id="support-lead")
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=servers,
     approval=ApprovalPolicy(
         tools=["crm_create_ticket"],  # glob patterns of the tools that need approval

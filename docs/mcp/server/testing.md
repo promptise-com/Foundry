@@ -325,11 +325,11 @@ To see a server as an agent sees it (over a real transport, after the client's s
 
 ```bash
 # A stdio server
-promptise list-tools --model-id openai:gpt-5-mini \
+promptise list-tools --model-id openai:gpt-6.1-terra \
   --stdio "name=tasks command=python args='server.py'"
 
 # A running HTTP server, with a token
-promptise list-tools --model-id openai:gpt-5-mini \
+promptise list-tools --model-id openai:gpt-6.1-terra \
   --http "name=tasks url=http://127.0.0.1:8080/mcp bearer_token=$TOKEN"
 ```
 

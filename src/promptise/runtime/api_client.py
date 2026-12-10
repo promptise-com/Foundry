@@ -13,7 +13,7 @@ Example::
 
         # Deploy a new agent
         await client.deploy("monitor", {
-            "model": "openai:gpt-5-mini",
+            "model": "openai:gpt-6.1-terra",
             "instructions": "Monitor data pipelines.",
             "triggers": [{"type": "cron", "cron_expression": "*/5 * * * *"}],
         }, start=True)

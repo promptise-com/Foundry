@@ -11,7 +11,7 @@ An autonomy budget puts explicit limits on what an agent may do on its own: tool
 from promptise.runtime import ProcessConfig, BudgetConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process customer support tickets.",
     budget=BudgetConfig(enabled=True, max_tool_calls_per_run=20, max_runs_per_day=200),
 )
@@ -27,7 +27,7 @@ Without a budget, an autonomous agent can loop indefinitely, call expensive APIs
 from promptise.runtime import ProcessConfig, BudgetConfig, EscalationTarget, ToolCostAnnotation
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process customer support tickets.",
     budget=BudgetConfig(
         enabled=True,
@@ -55,7 +55,7 @@ Or in a `.agent` manifest:
 
 ```yaml
 name: support-agent
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 budget:
   enabled: true
   max_tool_calls_per_run: 20
@@ -95,7 +95,7 @@ With a [journal](../journal/index.md), they also survive a new process object (a
 from promptise.runtime import BudgetConfig, JournalConfig, ProcessConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     journal=JournalConfig(level="checkpoint", path=".promptise/journal"),
     budget=BudgetConfig(enabled=True, max_tool_calls_per_day=500),
 )
@@ -208,7 +208,7 @@ For production systems that need real monetary limits, combine the budget system
 from promptise.runtime import ProcessConfig, BudgetConfig, ToolCostAnnotation
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     budget=BudgetConfig(
         enabled=True,
 
@@ -288,7 +288,7 @@ def wire_money(amount: int) -> str:
 refused = []
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     extra_tools=[wire_money],
     budget=BudgetConfig(
         enabled=True,

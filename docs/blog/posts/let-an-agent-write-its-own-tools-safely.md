@@ -95,7 +95,7 @@ async def main():
     process = AgentProcess(
         name="adaptive-worker",
         config=ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions=(
                 "You are an adaptive worker. When a task needs a capability you "
                 "don't have, author it with the create_tool meta-tool, then call "

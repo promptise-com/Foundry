@@ -12,7 +12,7 @@ Example::
     collector = ObservabilityCollector()
     observer = PromptObserver(collector)
 
-    @prompt(model="openai:gpt-5-mini", observe=collector)   # or observe=observer
+    @prompt(model="openai:gpt-6.1-terra", observe=collector)   # or observe=observer
     async def summarize(text: str) -> str:
         \"""Summarize: {text}\"""
 

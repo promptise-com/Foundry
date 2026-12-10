@@ -30,7 +30,7 @@ async def main():
 
         # Use tools with build_agent
         agent = await build_agent(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             servers={},
             extra_tools=tools,
         )

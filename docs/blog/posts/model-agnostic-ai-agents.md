@@ -10,7 +10,7 @@ categories:
 
 # Model-Agnostic AI Agents: Claude, GPT, Ollama & Local
 
-Model-agnostic AI agents let you change the model behind your agent without touching the rest of your code. In Promptise Foundry the model is just a string you pass to `build_agent()`, so the same agent — same tools, same memory, same guardrails — can run on `openai:gpt-5-mini` today, `anthropic:claude-sonnet-4.5` tomorrow, and a local `ollama:llama3` in an air-gapped deployment, with no rewrite in between. By the end of this post you'll know exactly how that swap works, how to run entirely offline, and when pinning to one provider is actually the smarter choice.
+Model-agnostic AI agents let you change the model behind your agent without touching the rest of your code. In Promptise Foundry the model is just a string you pass to `build_agent()`, so the same agent — same tools, same memory, same guardrails — can run on `openai:gpt-6.1-terra` today, `anthropic:claude-sonnet-5-5` tomorrow, and a local `ollama:llama3` in an air-gapped deployment, with no rewrite in between. By the end of this post you'll know exactly how that swap works, how to run entirely offline, and when pinning to one provider is actually the smarter choice.
 
 <!-- more -->
 
@@ -38,7 +38,7 @@ async def run(model: str) -> str:
         await agent.shutdown()
 
 async def main():
-    for model in ("openai:gpt-5-mini", "anthropic:claude-sonnet-4.5", "ollama:llama3"):
+    for model in ("openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5", "ollama:llama3"):
         print(model, "->", await run(model))
 
 asyncio.run(main())
@@ -52,9 +52,9 @@ Because the string carries the provider, to switch your LLM provider in Python y
 
 | Provider | String | Env variable |
 |----------|--------|--------------|
-| OpenAI | `openai:gpt-5-mini` | `OPENAI_API_KEY` |
-| Anthropic | `anthropic:claude-sonnet-4.5` | `ANTHROPIC_API_KEY` |
-| Google | `google:gemini-2.5-pro` | `GOOGLE_API_KEY` |
+| OpenAI | `openai:gpt-6.1-terra` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic:claude-sonnet-5-5` | `ANTHROPIC_API_KEY` |
+| Google | `google:gemini-3.8-flash` | `GOOGLE_API_KEY` |
 | Ollama | `ollama:llama3` | _(local, no key)_ |
 
 Set the environment variable for whichever provider you point at, and the agent authenticates itself. To swap a Claude agent for GPT, you flip `anthropic:...` to `openai:...` and make sure `OPENAI_API_KEY` is set — nothing about your tool servers, prompt blocks, or runtime governance moves.
@@ -97,7 +97,7 @@ from langchain_openai import ChatOpenAI
 from promptise import build_agent
 
 async def main():
-    llm = ChatOpenAI(model="gpt-5-mini", temperature=0.2, max_tokens=2048)
+    llm = ChatOpenAI(model="gpt-6.1-terra", max_tokens=2048, timeout=60)
     agent = await build_agent(
         model=llm,                       # a pre-configured BaseChatModel, not a string
         instructions="You are a careful analyst.",
@@ -127,7 +127,7 @@ Promptise doesn't block any of this — you can pass a fully configured `BaseCha
 
 ### How do I switch an agent from Claude to GPT?
 
-Change the model string from `anthropic:claude-sonnet-4.5` to `openai:gpt-5-mini` (and set `OPENAI_API_KEY`). Nothing else in your agent — tools, memory, guardrails, or runtime — needs to change, because `build_agent()` keeps the model provider-neutral.
+Change the model string from `anthropic:claude-sonnet-5-5` to `openai:gpt-6.1-terra` (and set `OPENAI_API_KEY`). Nothing else in your agent — tools, memory, guardrails, or runtime — needs to change, because `build_agent()` keeps the model provider-neutral.
 
 ### Can I run a Promptise agent completely offline?
 

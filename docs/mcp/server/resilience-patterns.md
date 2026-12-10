@@ -450,7 +450,7 @@ def on_tool_progress(tool_name: str, progress: float, total: float | None, messa
 
 agent = await build_agent(
     servers={"pipeline": HTTPServerSpec(url="http://localhost:8080/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     on_tool_progress=on_tool_progress,  # sync or async
 )
 ```

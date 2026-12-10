@@ -82,7 +82,7 @@ async def main() -> None:
     # bridge -- no network involved, so egress and tool access don't conflict.
     agent = await build_agent(
         servers={},                       # or your MCP servers
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         agent_pattern="code-action",      # sandbox + network=none, automatically
         extra_tools=[list_invoices, get_invoice],
         instructions="Answer by writing one program over the tools.",
@@ -114,7 +114,7 @@ You don't have to use code-action to get no-egress: `NONE` is the default for ev
 # General sandbox path (any agent_pattern): no egress, spelled out explicitly.
 agent = await build_agent(
     servers={},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     sandbox={
         "network": "none",     # maps to NetworkMode.NONE — no route off the box
         "memory_limit": "256M",

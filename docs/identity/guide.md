@@ -89,7 +89,7 @@ identity = AgentIdentity(
 )
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},
     identity=identity,
     observe=True,   # turn on the timeline so attribution is visible
@@ -160,7 +160,7 @@ resource-scoped credential per server, **from the one identity**:
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     identity=identity,
     observe=True,
     servers={
@@ -274,7 +274,7 @@ agent" loses its origin. Promptise keeps it intact. Wire a peer with
 from promptise.cross_agent import CrossAgent
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     identity=identity,                     # billing-bot
     observe=True,
     servers={},   # your MCP servers

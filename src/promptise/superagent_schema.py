@@ -32,7 +32,7 @@ class DetailedModelConfig(BaseModel):
 
     Attributes:
         provider: Model provider (e.g., "openai", "anthropic", "ollama").
-        name: Model name/ID (e.g., "gpt-4.1", "claude-opus-4.5").
+        name: Model name/ID (e.g., "gpt-6.1-terra", "claude-opus-5-5").
         api_key: Optional API key (supports ${ENV_VAR} syntax).
         temperature: Optional temperature parameter (0.0-2.0).
         max_tokens: Optional maximum tokens for generation.
@@ -43,9 +43,9 @@ class DetailedModelConfig(BaseModel):
     Examples:
         >>> config = DetailedModelConfig(
         ...     provider="openai",
-        ...     name="gpt-4.1",
+        ...     name="gpt-6.1-terra",
         ...     api_key="${OPENAI_API_KEY}",
-        ...     temperature=0.7
+        ...     max_tokens=2048
         ... )
 
     Azure OpenAI — the model, the deployment you named it, and where it lives
@@ -111,18 +111,18 @@ class DetailedModelConfig(BaseModel):
         return v
 
 
-# Simple form: just a string like "openai:gpt-4.1"
+# Simple form: just a string like "openai:gpt-6.1-terra"
 ModelConfig = str | DetailedModelConfig
 """Union type supporting both simple string and detailed model configuration.
 
 Simple form:
-    model: "openai:gpt-4.1"
+    model: "openai:gpt-6.1-terra"
 
 Detailed form:
     model:
       provider: openai
-      name: gpt-4.1
-      temperature: 0.7
+      name: gpt-6.1-terra
+      max_tokens: 2048
 """
 
 
@@ -285,7 +285,7 @@ class AgentSection(BaseModel):
 
     Examples:
         >>> agent = AgentSection(
-        ...     model="openai:gpt-4.1",
+        ...     model="openai:gpt-6.1-terra",
         ...     instructions="You are a helpful assistant.",
         ...     trace=True
         ... )
@@ -941,7 +941,7 @@ class SuperAgentSchema(BaseModel):
     Examples:
         >>> schema = SuperAgentSchema(
         ...     version="1.0",
-        ...     agent=AgentSection(model="openai:gpt-5-mini"),
+        ...     agent=AgentSection(model="openai:gpt-6.1-terra"),
         ...     servers={"math": HTTPServerConfig(url="http://...")},
         ...     sandbox=True,
         ...     observability=True,

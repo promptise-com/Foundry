@@ -20,7 +20,7 @@ Example — PostgreSQL persistence::
     store = PostgresConversationStore("postgresql://user:pass@localhost/myapp")
     agent = await build_agent(
         servers={...},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         conversation_store=store,
     )
     response = await agent.chat("Hello!", session_id="conv-abc")

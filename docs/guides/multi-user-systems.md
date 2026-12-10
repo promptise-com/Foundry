@@ -450,7 +450,7 @@ from promptise.config import HTTPServerSpec
 user_jwt = request.headers["Authorization"].split(" ")[1]
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "customer_api": HTTPServerSpec(
             url="http://localhost:8000/mcp",
@@ -481,7 +481,7 @@ With 30 tools, every LLM call sends ~3,000-5,000 tokens of tool descriptions. Mo
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "customer_ops": HTTPServerSpec(
             url="http://customer-ops:8000/mcp",
@@ -500,7 +500,7 @@ The embedding model runs locally (no API calls, no data leaving your infrastruct
 from promptise import OptimizationLevel, ToolOptimizationConfig
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=servers,
     optimize_tools=ToolOptimizationConfig(
         level=OptimizationLevel.SEMANTIC,
@@ -762,7 +762,7 @@ async def handle_user_message(user_jwt: str, user_id: str, session_id: str, mess
     # Build agent with user's JWT for MCP auth
     # The agent discovers all 30 tools automatically
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             # All 5 routers from one server, or split across services
             "customer_ops": HTTPServerSpec(

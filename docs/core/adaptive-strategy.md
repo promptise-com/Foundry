@@ -13,7 +13,7 @@ from promptise.memory import ChromaProvider
 
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=ChromaProvider(persist_directory="./memory"),
     adaptive=AdaptiveStrategyConfig(enabled=True),
 )

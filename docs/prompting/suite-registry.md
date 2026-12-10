@@ -19,12 +19,12 @@ class SecurityAudit(PromptSuite):
     default_perspective = critic
     default_constraints = ["Reference OWASP categories"]
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def scan_code(self, code: str, language: str) -> list[str]:
         """Scan for security vulnerabilities in this {language} code:
         {code}"""
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def suggest_fixes(self, vulnerabilities: list[str]) -> str:
         """Suggest fixes for: {vulnerabilities}"""
 
@@ -80,11 +80,11 @@ class DataAnalysisSuite(PromptSuite):
         "project": BaseContext(name="Q1 Report", deadline="March 2026"),
     }
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def summarize(self, data: str) -> str:
         """Summarize this data: {data}"""
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def forecast(self, data: str, horizon: str) -> str:
         """Based on this data, forecast trends for {horizon}: {data}"""
 
@@ -102,8 +102,8 @@ suite = DataAnalysisSuite()
 
 for name, p in suite.prompts.items():
     print(f"{name}: {p}")
-# forecast: <Prompt name='forecast', model='openai:gpt-5-mini', ...>
-# summarize: <Prompt name='summarize', model='openai:gpt-5-mini', ...>
+# forecast: <Prompt name='forecast', model='openai:gpt-6.1-terra', ...>
+# summarize: <Prompt name='summarize', model='openai:gpt-6.1-terra', ...>
 ```
 
 ### Rendering the Suite
@@ -149,12 +149,12 @@ from promptise.prompts import prompt
 from promptise.prompts.registry import registry, version
 
 @version("1.0.0")
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str) -> str:
     """Summarize: {text}"""
 
 @version("2.0.0")
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str) -> str:
     """Provide a concise summary with key takeaways: {text}"""
 ```

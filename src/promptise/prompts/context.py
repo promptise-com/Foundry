@@ -11,7 +11,7 @@ Example::
         UserContext, tool_context, memory_context, user_context,
     )
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     @context(tool_context(), memory_context(), user_context())
     async def analyze(text: str) -> str:
         \"\"\"Based on available context, analyze: {text}\"\"\"
@@ -900,7 +900,7 @@ def context(*providers: ContextProvider) -> Callable[..., Any]:
 
     Usage::
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         @context(tool_context(), memory_context())
         async def analyze(text: str) -> str:
             \"\"\"Analyze: {text}\"\"\"

@@ -15,7 +15,7 @@ Promptise provides a composable prompt engineering framework: compose prompts fr
 from promptise.prompts import prompt
 from promptise.prompts.blocks import blocks, Identity, Rules, OutputFormat
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @blocks(
     Identity("Senior data analyst", traits=["precise", "data-driven"]),
     Rules(["Cite specific numbers", "Include confidence levels"]),
@@ -28,7 +28,7 @@ result = await analyze("Q1 revenue: $2.3M, Q2: $2.8M, Q3: $3.1M")
 ```
 
 !!! info "You need an API key first"
-    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`: explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-5-mini", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
+    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`: explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-6.1-terra", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
 
 The `@prompt` decorator turns any async function into an LLM-backed prompt. The docstring becomes the template, and `{text}` is filled from the function argument. The `@blocks` decorator attaches composable prompt components that are assembled into the system prompt at execution time.
 
@@ -59,7 +59,7 @@ The `@prompt` decorator is the core entry point. It wraps an async function into
 ```python
 from promptise.prompts import prompt
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str) -> str:
     """Summarize the following: {text}"""
 
@@ -71,7 +71,7 @@ from promptise import build_agent
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"tools": HTTPServerSpec(url="http://localhost:8080/mcp")},
     instructions=summarize,
 )
@@ -111,7 +111,7 @@ from promptise.prompts.inspector import PromptInspector
 from promptise.prompts.context import UserContext
 
 # Override the model for a single call
-fast = summarize.with_model("openai:gpt-5-mini")
+fast = summarize.with_model("openai:gpt-6.1-terra")
 
 # Attach blocks at runtime
 with_blocks = summarize.with_blocks(
@@ -140,7 +140,7 @@ Hooks receive the call's `PromptContext` (sync or async functions both work). `o
 ```python
 from promptise.prompts import prompt
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str) -> str:
     """Summarize the following: {text}"""
 
@@ -167,7 +167,7 @@ result = await hooked("quarterly earnings report...")
 ```python
 from promptise.prompts import prompt
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str) -> str:
     """Summarize the following: {text}"""
 
@@ -183,7 +183,7 @@ messages = await summarize.to_messages(text="sample input")
 print(summarize.render(text="sample input"))
 
 print(summarize.name)         # "summarize"
-print(summarize.model)        # "openai:gpt-5-mini"
+print(summarize.model)        # "openai:gpt-6.1-terra"
 print(summarize.template)     # "Summarize the following: {text}"
 print(summarize.return_type)  # <class 'str'>
 ```
@@ -216,7 +216,7 @@ print(summarize.return_type)  # <class 'str'>
 
 ```text
 prompt(
-    model: str = "openai:gpt-5-mini",
+    model: str = "openai:gpt-6.1-terra",
     *,
     observe: bool | ObservabilityCollector | PromptObserver = False,
     inspect: PromptInspector | None = None,
@@ -226,7 +226,7 @@ prompt(
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `model` | `"openai:gpt-5-mini"` | Model string passed to the chat model factory on each standalone call |
+| `model` | `"openai:gpt-6.1-terra"` | Model string passed to the chat model factory on each standalone call |
 | `observe` | `False` | Record every standalone call as timeline events with a [`PromptObserver`](inspector.md#promptobserver). `True` records to the prompt's own collector (`my_prompt.observer.collector`); a collector or observer records there |
 | `inspect` | `None` | A [`PromptInspector`](inspector.md) that records every call |
 | `description` | `None` | What the prompt is for; shown to MCP clients when the prompt is served with `MCPServer.include_prompts()` |
@@ -285,7 +285,7 @@ Perspectives control **from where** the agent reasons. They are orthogonal to st
 ```python
 from promptise.prompts.strategies import chain_of_thought, analyst
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def evaluate(proposal: str) -> str:
     """Evaluate this proposal: {proposal}"""
 

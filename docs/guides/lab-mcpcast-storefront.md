@@ -184,7 +184,7 @@ async with api.client() as http:                      # the fake upstream
     recorder.begin("lookup")
     tools = await tools_from_server(server, recorder=recorder,
                                     headers={"x-api-key": AGENT_KEY})
-    agent = await build_agent(model="openai:gpt-5-mini", servers={},
+    agent = await build_agent(model="openai:gpt-6.1-terra", servers={},
                               extra_tools=tools, instructions=...)
     result = await agent.ainvoke({"messages": [HumanMessage(content=question)]})
 ```
@@ -350,7 +350,7 @@ server pipeline, and mocks derived from your spec so nothing can touch real data
 ```python
 report = await evaluate(
     plan, module.build_server,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     tasks=tasks,                  # eight explicit EvalTasks; --eval writes them for you
     operations=operations,        # response schemas -> realistic mocks
     live_reads=False,             # this API is fictional; mock every route

@@ -179,7 +179,7 @@ from promptise.config import HTTPServerSpec
 from promptise.conversations import SQLiteConversationStore
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     # The agent's own credential: opens the connection and discovers tools.
     # Tool calls are made with each caller's bearer_token instead
     # (forward_caller_token defaults to forwarding when the server has no API key).

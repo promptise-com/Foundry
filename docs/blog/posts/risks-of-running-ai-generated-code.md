@@ -61,7 +61,7 @@ async def main():
     # sandbox=True auto-injects five container tools:
     # execute, read_file, write_file, list_files, install_package.
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},                     # or your MCP servers
         sandbox=True,                   # Docker required — code runs in a container
         instructions=(
@@ -106,7 +106,7 @@ To harden further, pass a dict instead of `True`, pin the network explicitly, an
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},
     sandbox={
         "network": "none",       # no outbound at all — kills the exfil path

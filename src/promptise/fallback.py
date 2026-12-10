@@ -11,8 +11,8 @@ Example::
 
     agent = await build_agent(
         model=FallbackChain([
-            "openai:gpt-5-mini",           # Primary
-            "anthropic:claude-sonnet-4-20250514",    # Fallback 1
+            "openai:gpt-6.1-terra",           # Primary
+            "anthropic:claude-sonnet-5-5",    # Fallback 1
             "ollama:llama3",                # Fallback 2 (local, always up)
         ]),
         servers=servers,
@@ -27,7 +27,7 @@ Example with per-model timeouts::
 
     agent = await build_agent(
         model=FallbackChain(
-            models=["openai:gpt-5-mini", "anthropic:claude-sonnet-4-20250514"],
+            models=["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"],
             timeout_per_model=15.0,   # 15s per attempt
             global_timeout=30.0,      # 30s total across all attempts
         ),
@@ -144,7 +144,7 @@ class FallbackChain(BaseChatModel):
 
     Args:
         models: Ordered list of model identifiers (strings like
-            ``"openai:gpt-5-mini"``) or ``BaseChatModel`` instances.
+            ``"openai:gpt-6.1-terra"``) or ``BaseChatModel`` instances.
             First model is primary, rest are fallbacks.
         timeout_per_model: Maximum seconds per model attempt.
             ``0`` = no per-model timeout (use provider default).

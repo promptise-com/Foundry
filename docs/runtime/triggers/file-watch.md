@@ -11,7 +11,7 @@ The `FileWatchTrigger` runs an agent when files in a directory are created, modi
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Summarise each new CSV file in /data/inbox.",
     triggers=[
         TriggerConfig(
@@ -71,7 +71,7 @@ Two backends detect changes:
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process new data files as they arrive.",
     triggers=[
         TriggerConfig(

@@ -77,7 +77,7 @@ from promptise.config import HTTPServerSpec
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "crm": HTTPServerSpec(url="https://mcp.internal/crm/mcp"),
             "billing": HTTPServerSpec(url="https://mcp.internal/billing/mcp"),
@@ -102,7 +102,7 @@ Need finer control — a fixed top-K, a local air-gapped embedding model, or too
 from promptise import build_agent, ToolOptimizationConfig, OptimizationLevel
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=servers,
     optimize_tools=ToolOptimizationConfig(
         level=OptimizationLevel.SEMANTIC,

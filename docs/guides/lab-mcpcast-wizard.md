@@ -91,7 +91,7 @@ Three things to notice on the way through:
 
 ## Step 6: read what the model decided
 
-Curation runs (a real `openai:gpt-5-mini` call, about half a minute). Then the
+Curation runs (a real `openai:gpt-6.1-terra` call, about half a minute). Then the
 review workspace. In the run this page was written from, the model:
 
 - merged `get_ticket`, `search_tickets` and `list_tickets` into one
@@ -152,7 +152,7 @@ is a place to edit.
 
 ### 4. A real agent drives it
 
-`build_agent("openai:gpt-5-mini")` launches `generated/helpdesk-mcp/server.py`
+`build_agent("openai:gpt-6.1-terra")` launches `generated/helpdesk-mcp/server.py`
 over MCP stdio (the transport Claude Desktop uses) with the upstream token
 in the server's environment, and asks a question the live app answers:
 

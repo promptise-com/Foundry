@@ -46,7 +46,7 @@ async def main():
     # A cheap self-check bolted onto a small, affordable model —
     # one extra reasoning step inside a single LLM call.
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         agent_pattern="verify",
         instructions="You are a careful reasoning assistant.",
     )
@@ -79,7 +79,7 @@ Sometimes one pass genuinely isn't enough: high-stakes analysis, tasks where the
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=my_servers,
     agent_pattern="deliberate",   # Think → Plan → Act → Observe → Reflect
 )

@@ -13,7 +13,7 @@ Build prompts from composable, priority-ranked blocks with intelligent assembly.
 from promptise.prompts import prompt
 from promptise.prompts.blocks import blocks, Identity, Rules, OutputFormat
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @blocks(
     Identity("Expert data analyst", traits=["statistical thinking", "clear communication"]),
     Rules(["Cite specific data points", "Include confidence intervals"]),
@@ -289,7 +289,7 @@ The `@blocks` decorator attaches blocks to a `@prompt`-decorated function. It st
 from promptise.prompts import prompt
 from promptise.prompts.blocks import blocks, Identity, Rules
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @blocks(Identity("Expert analyst"), Rules(["Cite sources"]))
 async def analyze(text: str) -> str:
     """Analyze: {text}"""
@@ -300,7 +300,7 @@ async def analyze(text: str) -> str:
 Attach blocks at runtime without the decorator:
 
 ```python
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def analyze(text: str) -> str:
     """Analyze: {text}"""
 

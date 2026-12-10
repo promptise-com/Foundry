@@ -502,7 +502,7 @@ terminal would not reach it:
     from promptise import build_agent, StdioServerSpec
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"northwind": StdioServerSpec(
             command="python", args=["northwind-personal/server.py"],
             env={"MCPCAST_UPSTREAM_TOKEN": "Bearer <your API token>"},
@@ -803,7 +803,7 @@ decisions checked by code:
 promptise mcpcast orders.yaml --profile standard --output northwind-curated
 ```
 
-Curation uses `openai:gpt-5-mini` unless you pass `--model`, which accepts any
+Curation uses `openai:gpt-6.1-terra` unless you pass `--model`, which accepts any
 provider string Promptise understands (`--model azure:chat-prod` for an Azure
 OpenAI deployment, `--model foundry:Llama-3.3-70B-Instruct` for the Azure AI
 Foundry catalog, `--model bedrock:...`, `--model gemini:...`) see
@@ -812,7 +812,7 @@ tells you what the provider still needs before you run.
 
 ```text
 Parsed 12 operations from orders.yaml; profile=standard auth=passthrough
-Curating with openai:gpt-5-mini (budget 25 tools)…
+Curating with openai:gpt-6.1-terra (budget 25 tools)…
 ╭──────────────────────── mcpcast ────────────────────────╮
 │ northwind-orders → northwind-curated/                  │
 │   tools: 4  (2 require human approval)                 │
@@ -1004,7 +1004,7 @@ behind an auto-approver. The split is by risk class, not HTTP method, so the
 ```text
 Hint: auth is passthrough — set MCPCAST_EVAL_AUTHORIZATION='Bearer <token>' so live reads reach
 the API authenticated (a placeholder credential is used otherwise).
-Evaluating with openai:gpt-5-mini (20 tasks)…
+Evaluating with openai:gpt-6.1-terra (20 tasks)…
 Agent Readiness: B  (16/20 tasks succeeded)
 Report: northwind-curated/eval/report.md  Tasks: northwind-curated/eval/tasks.yaml
 ```

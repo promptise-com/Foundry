@@ -12,7 +12,7 @@ from promptise.runtime import AgentProcess, EscalationTarget, MissionConfig, Pro
 from promptise.runtime.config import JournalConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Migrate all tables to the new schema, one per run.",
     triggers=[TriggerConfig(type="cron", cron_expression="*/10 * * * *")],
     mission=MissionConfig(
@@ -23,7 +23,7 @@ config = ProcessConfig(
         confidence_threshold=0.7,  # below this: pause and escalate
         timeout_hours=24,          # fail after 24 hours
         max_invocations=50,        # fail after 50 successful runs
-        eval_model="openai:gpt-5-mini",
+        eval_model="openai:gpt-6.1-terra",
         escalation=EscalationTarget(webhook_url="https://hooks.slack.com/..."),
     ),
     journal=JournalConfig(path=".promptise/journal"),  # mission survives restarts
@@ -37,7 +37,7 @@ The same in a `.agent` manifest:
 
 ```yaml
 name: schema-migrator
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: Migrate all tables to the new schema, one per run.
 triggers:
   - type: cron

@@ -55,7 +55,7 @@ from promptise import build_agent
 from promptise.engine import PromptGraph, PromptNode, PlanNode, ThinkNode, ReflectNode, SynthesizeNode
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=my_servers,
     agent_pattern=PromptGraph("my-agent", nodes=[
         PlanNode("plan", is_entry=True),
@@ -350,7 +350,7 @@ def add(a: int, b: int) -> int:
 
 
 graph = PromptGraph.react(tools=[add], system_prompt="Use the tools for arithmetic.")
-engine = PromptGraphEngine(graph, resolve_model("openai:gpt-5-mini"))
+engine = PromptGraphEngine(graph, resolve_model("openai:gpt-6.1-terra"))
 
 result = await engine.ainvoke({"messages": [{"role": "user", "content": "What is 17 + 25?"}]})
 print(result["messages"][-1].content)   # 42 (wording varies by model)
@@ -368,7 +368,7 @@ starts. The result's messages are LangChain message objects.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `graph` | `PromptGraph` | *required* | The graph to run. Every run works on `graph.copy()`, so runtime mutations never change it and concurrent runs do not interfere |
-| `model` | chat model | *required* | The model nodes call when they set no `model_override`. `build_agent` passes the model it resolved; standalone, use `resolve_model("openai:gpt-5-mini")` |
+| `model` | chat model | *required* | The model nodes call when they set no `model_override`. `build_agent` passes the model it resolved; standalone, use `resolve_model("openai:gpt-6.1-terra")` |
 | `max_iterations` | `int` | `50` | Node executions per run; `N` allows exactly `N`. `build_agent` sets it from `max_agent_iterations` (default 25) |
 | `max_node_iterations` | `int \| None` | `None` | Optional ceiling on how often one node runs in a run (each tool-loop round counts). `None` leaves each node's own `max_iterations` in charge; with a value the lower of the two applies. `build_agent` sets none. Before 1.7.0 the default was 25, which capped `PromptGraph.managed()`'s 30 |
 | `hooks` | `list` | `None` | [Hooks](engine-hooks.md), called in list order |

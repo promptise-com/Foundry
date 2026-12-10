@@ -415,7 +415,7 @@ def _schema_to_prompt(schema: PromptFileSchema) -> Any:
     # Model — use a default placeholder if not specified
     if schema.model:
         builder.model(schema.model)
-    # else: builder already defaults to "openai:gpt-5-mini"
+    # else: builder already defaults to "openai:gpt-6.1-terra"
 
     builder.observe(schema.observe)
 
@@ -643,7 +643,7 @@ def _prompt_to_dict(
         data["world"] = world_data
 
     # Model — only include if explicitly set (not the builder default)
-    if p.model and p.model != "openai:gpt-5-mini":
+    if p.model and p.model != "openai:gpt-6.1-terra":
         data["model"] = p.model
 
     return data

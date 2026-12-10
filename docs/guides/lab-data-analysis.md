@@ -151,7 +151,7 @@ async def main():
     ])
 
     agent = await build_agent(
-        model="openai:gpt-4o-mini",
+        model="openai:gpt-6-luna",
         servers={
             "db": StdioServerSpec(
                 command=sys.executable,

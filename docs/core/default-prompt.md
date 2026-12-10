@@ -21,7 +21,7 @@ from promptise import build_agent
 async def main():
     # Uses the default system prompt automatically
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
     )
     result = await agent.ainvoke(
@@ -63,7 +63,7 @@ from promptise import build_agent
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         instructions=(
             "You are a financial analyst agent. Use tools to fetch market data. "
@@ -95,7 +95,7 @@ async def main():
         "Include a confidence score (0-100) with every answer."
     )
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         instructions=custom_prompt,
     )

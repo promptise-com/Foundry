@@ -8,7 +8,7 @@ exactly what you would do to your own app, in one run:
                and writes an editable MCP server project to ``generated/``
                (profile ``standard``: reads open, writes approval-gated;
                auth ``env-token``: the server presents one bearer token upstream)
-  3. DRIVE     ``build_agent("openai:gpt-5-mini")`` launches ``generated/server.py``
+  3. DRIVE     ``build_agent("openai:gpt-6.1-terra")`` launches ``generated/server.py``
                over the real MCP stdio transport and answers a question by
                calling the live app through the generated tools
   4. GOVERN    the same agent tries a write — denied fail-closed over stdio
@@ -67,7 +67,7 @@ except ModuleNotFoundError as exc:
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "generated"
-MODEL = "openai:gpt-5-mini"
+MODEL = "openai:gpt-6.1-terra"
 # What the generated server sends upstream as the Authorization header. In a
 # desktop client this goes in the client's own config (see generated/README.md).
 UPSTREAM_TOKEN = f"Bearer {bookshelf.DEMO_TOKEN}"

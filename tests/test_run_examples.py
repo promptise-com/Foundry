@@ -66,8 +66,8 @@ def test_support_bot_manifest() -> None:
     assert manifest.agent == "agent.py:create_agent"
     assert {"dev", "ui", "start", "serve", "check"} <= set(manifest.scripts)
     assert manifest.env.required == ["OPENAI_API_KEY"]
-    assert manifest.env.vars == {"SUPPORT_BOT_MODEL": "openai:gpt-5-mini"}
-    assert manifest.pricing["gpt-5-mini*"].output == 2.0
+    assert manifest.env.vars == {"SUPPORT_BOT_MODEL": "openai:gpt-6.1-terra"}
+    assert manifest.pricing["gpt-6.1-terra*"].output == 5.0
 
 
 # ---------------------------------------------------------------------------

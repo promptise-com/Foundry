@@ -54,7 +54,7 @@ from promptise.prompts.chain import retry
 from promptise.prompts.guards import schema_strict
 
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(schema_strict())
 async def extract_contact(text: str) -> str:
     """Extract the contact details from the text below.
@@ -98,7 +98,7 @@ from promptise import build_agent, CallerContext
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You extract structured data from support tickets.",
         guardrails=True,   # PromptiseSecurityScanner: injection, PII, secrets, NER, content, custom
         observe=True,      # timeline of every LLM turn and guardrail decision

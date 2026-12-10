@@ -34,7 +34,7 @@ from promptise.conversations import SQLiteConversationStore
 store = SQLiteConversationStore("conversations.db")
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={...},
     conversation_store=store,
 )
@@ -288,7 +288,7 @@ from promptise.memory import ChromaProvider
 from promptise.conversations import PostgresConversationStore
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={...},
 
     # Long-term semantic memory (cross-session knowledge)

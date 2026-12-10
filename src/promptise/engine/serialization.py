@@ -498,7 +498,7 @@ def _encode(field: _Field, value: Any, where: str) -> Any:
             return value
         raise GraphSerializationError(
             f"{where}: a model object can't be saved (it may carry credentials). "
-            "Use a model id string such as 'openai:gpt-5-mini'."
+            "Use a model id string such as 'openai:gpt-6.1-terra'."
         )
     if kind == _NODE:
         return node_to_config(value)

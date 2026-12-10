@@ -261,7 +261,7 @@ class MissionTracker:
 
         Args:
             evidence: Evidence bundle with conversation, state, tool log.
-            model: Fallback model (an ID such as ``"openai:gpt-5-mini"`` or
+            model: Fallback model (an ID such as ``"openai:gpt-6.1-terra"`` or
                 a chat model instance) if ``eval_model`` is not set.
 
         Returns:
@@ -548,7 +548,7 @@ class MissionTracker:
         """Perform the actual evaluation LLM call."""
         eval_model: ModelLike = self._config.eval_model or model
         if not eval_model:
-            eval_model = "openai:gpt-5-mini"
+            eval_model = "openai:gpt-6.1-terra"
 
         system_prompt = (
             "You evaluate whether an AI agent has completed its mission.\n"

@@ -413,7 +413,7 @@ PROVIDERS: tuple[Provider, ...] = (
                 example="http://localhost:8000/v1",
             ),
         ),
-        example="openai:gpt-5-mini",
+        example="openai:gpt-6.1-terra",
         model_hint="the model name",
         notes=(
             "Also the provider for any self-hosted or third-party server that speaks the "
@@ -557,7 +557,7 @@ PROVIDERS: tuple[Provider, ...] = (
                 required=False,
             ),
         ),
-        example="vertex:gemini-2.5-pro",
+        example="vertex:gemini-3.8-flash",
         model_hint="the model name (a bare Gemini name is prefixed google/ for you)",
         notes=(
             "Authenticates with a Google OAuth access token. With google-auth installed "
@@ -597,7 +597,7 @@ PROVIDERS: tuple[Provider, ...] = (
                 "long-term keys start with ABSK)",
             ),
         ),
-        example="bedrock:anthropic.claude-sonnet-4-20250514-v1:0",
+        example="bedrock:anthropic.claude-sonnet-5-5",
         model_hint="the Bedrock model id or an inference-profile id/ARN",
         notes=(
             "Uses Bedrock's OpenAI-compatible endpoint with a Bedrock API key — no AWS SDK "
@@ -637,7 +637,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "Groq",
         (),
         env=(_key("GROQ_API_KEY", "console.groq.com → API Keys"),),
-        example="groq:llama-3.3-70b-versatile",
+        example="groq:openai/gpt-oss-120b",
         model_hint="the model name",
         docs="https://console.groq.com/docs/models",
         base_url="https://api.groq.com/openai/v1",
@@ -762,7 +762,7 @@ PROVIDERS: tuple[Provider, ...] = (
         "OpenRouter",
         (),
         env=(_key("OPENROUTER_API_KEY", "openrouter.ai → Keys"),),
-        example="openrouter:anthropic/claude-sonnet-4.5",
+        example="openrouter:anthropic/claude-sonnet-5.5",
         model_hint="the provider/model path as listed by OpenRouter",
         docs="https://openrouter.ai/models",
         base_url="https://openrouter.ai/api/v1",
@@ -813,7 +813,7 @@ def parse_model(spec: str) -> tuple[Provider | None, str, str]:
     """Split ``"prefix:model"`` into ``(provider, canonical_spec, model)``.
 
     A spec without a known prefix is returned with ``provider=None`` and left
-    for LangChain to infer (``"gpt-5-mini"`` still works).
+    for LangChain to infer (``"gpt-6.1-terra"`` still works).
     """
     spec = spec.strip()
     if ":" in spec:
@@ -976,12 +976,12 @@ class Model:
 
     Example::
 
-        Model("gpt-5-mini", provider="openai", api_key="sk-...")
+        Model("gpt-6.1-terra", provider="openai", api_key="sk-...")
         Model("gpt-4o", provider="azure", deployment="chat-prod",
               endpoint="https://r.openai.azure.com/", api_key="...", api_version="2024-10-21")
         Model("Llama-3.3-70B-Instruct", provider="foundry",
               endpoint="https://r.services.ai.azure.com/models", api_key="...")
-        Model("anthropic.claude-sonnet-4-20250514-v1:0", provider="bedrock",
+        Model("anthropic.claude-sonnet-5-5", provider="bedrock",
               region="us-east-1", api_key="ABSK...")
         Model("qwen2.5", provider="openai", endpoint="http://localhost:8000/v1", api_key="none")
     """

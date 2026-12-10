@@ -20,7 +20,7 @@ model once it has one.
 | Form | When | Example |
 |---|---|---|
 | **`Model(...)` in code** | You have the key, endpoint, deployment in hand and want them explicit — Azure especially | `Model("gpt-4o", provider="azure", deployment="chat-prod", endpoint=..., api_key=..., api_version=...)` |
-| **A `provider:model` string** | Credentials live in `.env` or the environment | `"azure:chat-prod"`, `"openai:gpt-5-mini"` |
+| **A `provider:model` string** | Credentials live in `.env` or the environment | `"azure:chat-prod"`, `"openai:gpt-6.1-terra"` |
 | **A `model:` block in a config file** | Declarative agents (`.superagent`, `.agent`) | `provider: azure` / `model: gpt-4o` / `deployment: chat-prod` |
 
 They share one vocabulary, and one resolver: aliases, `.env` loading and the
@@ -244,7 +244,7 @@ Bedrock) — Promptise never installs anything for you.
 **Provider:** `openai`, `gpt` · **Route:** its native LangChain integration (core) · **Model:** the model name.
 
 ```python
-Model("gpt-5-mini", provider="openai", api_key="sk-...")
+Model("gpt-6.1-terra", provider="openai", api_key="sk-...")
 ```
 
 | Environment variable | Required | Where to find it |
@@ -255,6 +255,20 @@ Model("gpt-5-mini", provider="openai", api_key="sk-...")
 Also the provider for any self-hosted or third-party server that speaks the OpenAI chat API: set endpoint= (or OPENAI_BASE_URL) to its /v1 URL.
 
 Provider docs: <https://platform.openai.com/docs/models>
+
+!!! note "GPT-6 models and tool calling"
+    OpenAI's GPT-6 models accept tool calls only on the Responses API. With `langchain-openai` 1.6.3 or later (what Promptise installs) an agent with tools is sent there automatically, and a call without tools stays on Chat Completions. To choose the API yourself, pass it in `extra`:
+
+    ```python
+    Model("gpt-6.1-terra", provider="openai", extra={"use_responses_api": True})
+    ```
+
+    The choice is made from the model name, not from the endpoint, so two setups need the setting by hand:
+
+    - **Azure, string form.** `"azure:chat-prod"` names your deployment, which hides the model behind it, so tool calls stay on Chat Completions. Use `Model("gpt-6.1-terra", provider="azure", deployment="chat-prod", ...)`, or pass `extra={"use_responses_api": True}`.
+    - **A gateway or self-hosted server that serves a model named `gpt-6...`.** Tool calls go to its `/v1/responses` route. If the server only has `/v1/chat/completions`, pass `extra={"use_responses_api": False}`.
+
+    OpenAI's migration guide for its latest models says to leave out `temperature` and `top_p`, so do not set `Model(temperature=...)` for these models unless the model's page says it takes one.
 
 ### Azure OpenAI (OpenAI models deployed in Azure AI Foundry)
 
@@ -328,7 +342,7 @@ Provider docs: <https://ai.google.dev/gemini-api/docs/openai>
 **Provider:** `google_vertexai`, `vertex`, `vertexai`, `google-vertex`, `gcp` · **Route:** its OpenAI-compatible endpoint, built from the words · **Model:** the model name (a bare Gemini name is prefixed google/ for you).
 
 ```python
-Model("gemini-2.5-pro", provider="vertex", project="my-project-123", region="us-central1",
+Model("gemini-3.8-flash", provider="vertex", project="my-project-123", region="us-central1",
       api_key="<gcloud auth print-access-token>")   # or leave api_key out with google-auth + ADC
 ```
 
@@ -363,7 +377,7 @@ Provider docs: <https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal
 **Provider:** `bedrock`, `aws`, `amazon` · **Route:** its OpenAI-compatible endpoint, built from the words · **Model:** the Bedrock model id or an inference-profile id/ARN.
 
 ```python
-Model("anthropic.claude-sonnet-4-20250514-v1:0", provider="bedrock", region="us-east-1", api_key="ABSK...")
+Model("anthropic.claude-sonnet-5-5", provider="bedrock", region="us-east-1", api_key="ABSK...")
 ```
 
 | Environment variable | Required | Where to find it |
@@ -438,7 +452,7 @@ Provider docs: <https://fireworks.ai/models>
 **Provider:** `groq` · **Route:** its OpenAI-compatible endpoint `https://api.groq.com/openai/v1` · **Model:** the model name.
 
 ```python
-Model("llama-3.3-70b-versatile", provider="groq", api_key="...")
+Model("openai/gpt-oss-120b", provider="groq", api_key="...")
 ```
 
 | Environment variable | Required | Where to find it |
@@ -498,7 +512,7 @@ Provider docs: <https://build.nvidia.com/models>
 **Provider:** `openrouter` · **Route:** its OpenAI-compatible endpoint `https://openrouter.ai/api/v1` · **Model:** the provider/model path as listed by OpenRouter.
 
 ```python
-Model("anthropic/claude-sonnet-4.5", provider="openrouter", api_key="...")
+Model("anthropic/claude-sonnet-5.5", provider="openrouter", api_key="...")
 ```
 
 | Environment variable | Required | Where to find it |
@@ -566,7 +580,7 @@ its protocol:
 | **NVIDIA NIM you run yourself** | `nvidia` | `endpoint=` the NIM's `/v1` URL, `api_key=` if it enforces one | `Model("meta/llama-3.3-70b-instruct", provider="nvidia", endpoint="http://nim:8000/v1", api_key="none")` |
 | **Ollama on another machine** | `ollama` | `endpoint=` its URL | `Model("llama3.1", provider="ollama", endpoint="http://gpu-box:11434")` |
 | **A LiteLLM proxy** (100+ providers behind one OpenAI-compatible URL) | `openai` | `endpoint=` the proxy's `/v1` URL, `api_key=` its virtual key, `model=` the proxy's model name | `Model("azure/my-deployment", provider="openai", endpoint="http://litellm:4000/v1", api_key="sk-litellm")` |
-| **Bedrock with IAM / SSO instead of an API key**, Gemini-only features, or any provider's own client | the same provider, `native=True` | Install that provider's LangChain package yourself (`pip install langchain-aws`, `langchain-google-genai`, …) | `Model("anthropic.claude-sonnet-4-20250514-v1:0", provider="bedrock", region="us-east-1", native=True)` |
+| **Bedrock with IAM / SSO instead of an API key**, Gemini-only features, or any provider's own client | the same provider, `native=True` | Install that provider's LangChain package yourself (`pip install langchain-aws`, `langchain-google-genai`, …) | `Model("anthropic.claude-sonnet-5-5", provider="bedrock", region="us-east-1", native=True)` |
 | **Anything else** — a provider LangChain integrates that is not listed, or a client with special auth | pass the instance | Build the LangChain chat model yourself and hand it to `build_agent(model=...)` | see [Passing a model instance](#passing-a-model-instance) |
 
 Two things every custom endpoint must satisfy to drive MCP tools: it must
@@ -589,7 +603,7 @@ provided:
 agent:
   model:
     provider: bedrock
-    model: anthropic.claude-sonnet-4-20250514-v1:0
+    model: anthropic.claude-sonnet-5-5
     region: us-east-1
     temperature: 0.2
     extra:
@@ -606,12 +620,12 @@ and read the environment.
 ```python
 from promptise import check_model, resolve_model
 
-check = check_model("openai:gpt-5-mini")
+check = check_model("openai:gpt-6.1-terra")
 if not check.ok:
     print("missing:", [var.name for var in check.missing_env])   # e.g. ['OPENAI_API_KEY']
     print(check.problems)
 
-llm = resolve_model("openai:gpt-5-mini", temperature=0)   # the chat model build_agent would use
+llm = resolve_model("openai:gpt-6.1-terra", timeout=60)   # the chat model build_agent would use
 ```
 
 | Name | What it does |
@@ -658,7 +672,7 @@ node:
 from promptise import Model
 from promptise.engine import PromptNode
 
-PromptNode("draft", instructions="…", model_override="groq:llama-3.3-70b-versatile")
+PromptNode("draft", instructions="…", model_override="groq:openai/gpt-oss-120b")
 PromptNode("final", instructions="…", model_override=Model("gpt-4o", provider="azure",
            deployment="chat-prod", endpoint=..., api_key=..., api_version="2024-10-21"))
 ```
@@ -675,7 +689,7 @@ agent = await build_agent(
         [
             Model("gpt-4o", provider="azure", deployment="chat-prod", endpoint=..., api_key=..., api_version="2024-10-21"),
             "anthropic:claude-sonnet-5-5",
-            "groq:llama-3.3-70b-versatile",
+            "groq:openai/gpt-oss-120b",
         ],
         timeout_per_model=20,
     ),

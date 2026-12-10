@@ -63,7 +63,7 @@ graph.always("think", "__end__")
 graph.set_entry("search")
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
     agent_pattern=graph,
 )
@@ -98,7 +98,7 @@ graph = PromptGraph("support", nodes=[
     PromptNode("answer", instructions="Answer with the tools.", inject_tools=True,
                is_entry=True, default_next="__end__"),
 ])
-engine = PromptGraphEngine(graph, resolve_model("openai:gpt-5-mini"), tools=[lookup_order])
+engine = PromptGraphEngine(graph, resolve_model("openai:gpt-6.1-terra"), tools=[lookup_order])
 result = await engine.ainvoke({"messages": [{"role": "user", "content": "Where is order A-17?"}]})
 print(result["messages"][-1].content)
 ```

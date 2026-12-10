@@ -316,7 +316,7 @@ PromptNode("analyze",
     guards=[SchemaStrictGuard()],
     output_schema=AnalysisOutput,
     transitions={"complete": "report", "need_data": "search"},
-    model_override="openai:gpt-5-mini",
+    model_override="openai:gpt-6.1-terra",
 )
 ```
 
@@ -346,7 +346,7 @@ graph = PromptGraph("classify", nodes=[
                output_schema=Sentiment, output_key="sentiment",
                is_entry=True, default_next="__end__"),
 ])
-engine = PromptGraphEngine(graph, resolve_model("openai:gpt-5-mini"), hooks=[PrintOutput()])
+engine = PromptGraphEngine(graph, resolve_model("openai:gpt-6.1-terra"), hooks=[PrintOutput()])
 await engine.ainvoke({"messages": [{"role": "user", "content": "I love this library!"}]})
 ```
 
@@ -373,7 +373,7 @@ and `state.context[output_key]` (`"validation"` for a `ValidateNode`).
 | `tool_summary` | `str` | `None` | An "Available tools" block in the system prompt, on top of the tool definitions the model receives anyway: `"off"`, `"names"` (one line of names) or `"full"` (parameters and the first 120 characters of each description). `None` uses the engine's setting (`PromptGraphEngine(tool_summary=...)` / `build_agent(tool_summary=...)`), which is `"off"`, see [The tool summary](tool-optimization.md#the-tool-summary-in-the-system-prompt) |
 | `output_schema` | `type` | `None` | Pydantic model or `TypedDict` for structured output via `with_structured_output()`. The output is stored as a plain dict (a Pydantic model is dumped), so transitions, edge conditions, `route` and `output_key` read it the same way |
 | `guards` | `list[Any]` | `None` | Guards with a `check_output(text)` method (`ContentFilterGuard`, `LengthGuard`, ... in `promptise.prompts.guards`), run on the reply text. A guard that raises is recorded in `NodeResult.guards_failed` (an [`on_guard_fail`](engine-edges.md#on_guard_fail-guard-failure-routing) edge can route on it); the node does not retry |
-| `model_override` | `Any` | `None` | Per-node model: a chat model, a `Model`, or a model id string such as `"openai:gpt-5-mini"` (resolved like `build_agent(model=...)`) |
+| `model_override` | `Any` | `None` | Per-node model: a chat model, a `Model`, or a model id string such as `"openai:gpt-6.1-terra"` (resolved like `build_agent(model=...)`) |
 | `context_layers` | `dict[str, int]` | `None` | Names of `state.context` keys to add to the system prompt as `name:\nvalue` blocks; the priority values are not used |
 | `max_tokens` | `int \| None` | `None` | Response token limit for this node's model calls. `None` keeps the model's own setting. Set on a copy of the model under the provider's field name (`max_tokens`, `max_output_tokens` for Google, `num_predict` for Ollama); a model without such a field logs a warning |
 | `temperature` | `float \| None` | `None` | Sampling temperature for this node's model calls. `None` keeps the model's own setting. Some reasoning models accept only their default temperature |
@@ -603,7 +603,7 @@ from promptise.prompts.blocks import Rules
 
 RouterNode("route",
     routes={"search": "search_node", "answer": "synthesize", "clarify": "ask_user"},
-    model_override="openai:gpt-5-mini",
+    model_override="openai:gpt-6.1-terra",
     context_blocks=[Rules(["Choose the most relevant path"])],
     default_next="synthesize",
 )
@@ -614,7 +614,7 @@ RouterNode("route",
 | `name` | `str` | *required* | Node identifier |
 | `routes` | `dict[str, str]` | `None` | Map of route labels to target node names |
 | `context_blocks` | `list[Any]` | `None` | Blocks rendered into the routing prompt (after `instructions`) |
-| `model_override` | `Any` | `None` | Model for routing: a chat model, a `Model`, or a model id string such as `"openai:gpt-5-mini"` (resolved like `PromptNode`'s; before 1.7.0 a string made the call fail) |
+| `model_override` | `Any` | `None` | Model for routing: a chat model, a `Model`, or a model id string such as `"openai:gpt-6.1-terra"` (resolved like `PromptNode`'s; before 1.7.0 a string made the call fail) |
 | `**kwargs` | | | All BaseNode parameters |
 
 **How it routes.** The node sends the conversation plus one system message
@@ -887,7 +887,7 @@ graph = PromptGraph("coder", nodes=[
 | `system_prompt` | `str` | `""` | Instructions put before the code-writing prompt |
 | `blocks` | `list` | `None` | Accepted for parity with other nodes; not used in the program prompt |
 | `sandbox_factory` | `async () -> SandboxSession` | `None` | Called once per program (the first and each repair), so every program runs in a fresh session, cleaned up afterwards. `build_agent(agent_pattern="code-action")` sets it from `sandbox=`. Without one the node fails with "code-action requires a sandbox" |
-| `model_override` | `Any` | `None` | Model for this node: a chat model, a `Model`, or a model id string such as `"openai:gpt-5-mini"` (resolved like `PromptNode`'s; before 1.7.0 a string made the call fail) |
+| `model_override` | `Any` | `None` | Model for this node: a chat model, a `Model`, or a model id string such as `"openai:gpt-6.1-terra"` (resolved like `PromptNode`'s; before 1.7.0 a string made the call fail) |
 | `max_repairs` | `int` | `1` | How often a failed program (a crash, or one that hit `max_tool_calls`) is sent back for a fix |
 | `result_marker` | `str` | `"RESULT:"` | Base of the stdout prefix that holds the answer. Each run asks for `RESULT-<random>:`, so a tool result the program prints cannot pose as the answer; the last such line wins. Without one, the last plain `RESULT:` line, then the last non-empty stdout line is the answer |
 | `exec_timeout` | `int` | `120` | Seconds the program may run in the sandbox |

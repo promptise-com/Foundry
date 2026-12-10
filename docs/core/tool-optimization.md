@@ -13,7 +13,7 @@ from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     optimize_tools=True,  # "minimal": shorter tool definitions, same tools
 )
 ```
@@ -49,7 +49,7 @@ Tool optimization operates at two layers:
 
 ```python
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini",
+    servers=servers, model="openai:gpt-6.1-terra",
     optimize_tools=True,  # Uses "minimal" preset
 )
 ```
@@ -68,13 +68,13 @@ Without it, `build_agent(optimize_tools="semantic")` raises an `ImportError` tha
 
 ```python
 # Static optimization only: safe, no behavioral change
-agent = await build_agent(servers=servers, model="openai:gpt-5-mini", optimize_tools="minimal")
+agent = await build_agent(servers=servers, model="openai:gpt-6.1-terra", optimize_tools="minimal")
 
 # Deeper minification + nested description stripping
-agent = await build_agent(servers=servers, model="openai:gpt-5-mini", optimize_tools="standard")
+agent = await build_agent(servers=servers, model="openai:gpt-6.1-terra", optimize_tools="standard")
 
 # Full semantic selection: biggest savings, per-invocation tool filtering
-agent = await build_agent(servers=servers, model="openai:gpt-5-mini", optimize_tools="semantic")
+agent = await build_agent(servers=servers, model="openai:gpt-6.1-terra", optimize_tools="semantic")
 ```
 
 ### Fine-grained control
@@ -84,7 +84,7 @@ from promptise import ToolOptimizationConfig, OptimizationLevel
 
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     optimize_tools=ToolOptimizationConfig(
         level=OptimizationLevel.SEMANTIC,
         max_description_length=100,
@@ -160,7 +160,7 @@ python -c "from sentence_transformers import SentenceTransformer; SentenceTransf
 # Use the local model: zero network calls
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     optimize_tools=ToolOptimizationConfig(
         level=OptimizationLevel.SEMANTIC,
         embedding_model="/models/all-MiniLM-L6-v2",
@@ -224,7 +224,7 @@ The model always receives each offered tool as a tool definition (name, descript
 ```python
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     tool_summary="names",   # "off" (default), "names" or "full"
 )
 ```
@@ -246,7 +246,7 @@ Tool optimization composes with all other agent features:
 ```python
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     optimize_tools="standard",
     observe=True,           # observability still tracks all tool calls
     memory=provider,        # memory injection happens before tool selection

@@ -38,7 +38,7 @@ from promptise.config import StdioServerSpec
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "code": StdioServerSpec(command=sys.executable, args=["code_server.py"]),
         },
@@ -106,7 +106,7 @@ async def main():
     ])
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"code": StdioServerSpec(command=sys.executable, args=["code_server.py"])},
         agent_pattern=graph,
         instructions=(
@@ -135,14 +135,14 @@ Running every step through a frontier model is wasteful — reading files and fo
 
 ```python
 # Cheap model just fetches file contents
-PromptNode("read_code", model_override="openai:gpt-5-mini", inject_tools=True, is_entry=True)
+PromptNode("read_code", model_override="openai:gpt-6.1-terra", inject_tools=True, is_entry=True)
 
 # Strong model does the actual vulnerability analysis and critique
-ThinkNode("analyze", model_override="openai:gpt-4o", focus_areas=[...])
-CritiqueNode("challenge", model_override="openai:gpt-4o", severity_threshold=0.3)
+ThinkNode("analyze", model_override="openai:gpt-6.1-terra", focus_areas=[...])
+CritiqueNode("challenge", model_override="openai:gpt-6.1-terra", severity_threshold=0.3)
 
 # Cheap model formats the final report
-SynthesizeNode("report", model_override="openai:gpt-5-mini", is_terminal=True)
+SynthesizeNode("report", model_override="openai:gpt-6.1-terra", is_terminal=True)
 ```
 
 The graph structure is unchanged — you're just annotating which brain runs each step. A large diff might touch the strong model twice and the cheap model three times, instead of five expensive calls. For a broader tour of what the reasoning engine and the rest of the framework can do, the [what you can build](../../resources/showcase.md) page walks through build ideas at three complexity levels.

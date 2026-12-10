@@ -162,6 +162,9 @@ _MODEL_WINDOWS: dict[str, int] = {
     "gpt-5": 400_000,
     "gpt-5-mini": 400_000,
     "gpt-5-nano": 400_000,
+    "gpt-6-luna": 1_050_000,
+    "gpt-6.1-terra": 1_050_000,
+    "gpt-6.2-sol": 1_050_000,
     "o4-mini": 200_000,
     "claude-3-haiku": 200_000,
     "claude-3-sonnet": 200_000,
@@ -184,6 +187,9 @@ _MODEL_MAX_INPUT: dict[str, int] = {
     "gpt-5": 272_000,
     "gpt-5-mini": 272_000,
     "gpt-5-nano": 272_000,
+    "gpt-6-luna": 922_000,
+    "gpt-6.1-terra": 922_000,
+    "gpt-6.2-sol": 922_000,
 }
 
 
@@ -245,7 +251,7 @@ class ContextEngine:
 
     Example::
 
-        engine = ContextEngine(model="openai:gpt-5-mini")
+        engine = ContextEngine(model="openai:gpt-6.1-terra")
         engine.add_layer("company_policy", priority=7, content="We are Acme Corp...")
         agent = await build_agent(..., context_engine=engine)
     """

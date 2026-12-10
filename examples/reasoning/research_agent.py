@@ -179,7 +179,7 @@ server.run(transport="stdio")
 
     try:
         agent = await build_agent(
-            model="openai:gpt-4o-mini",
+            model="openai:gpt-6-luna",
             servers={
                 "research": StdioServerSpec(command=sys.executable, args=[tmp_server]),
             },

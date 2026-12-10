@@ -1891,7 +1891,7 @@ def init_manifest(
         "basic": """\
 version: "1.0"
 name: my-agent
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   You are a helpful assistant.
 
@@ -1902,7 +1902,7 @@ triggers: []
         "cron": """\
 version: "1.0"
 name: data-watcher
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   You monitor data pipelines and alert on anomalies.
   Check the current pipeline status and report any issues.
@@ -1926,7 +1926,7 @@ config:
         "webhook": """\
 version: "1.0"
 name: webhook-handler
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   You process incoming webhook events and take appropriate actions.
 
@@ -1946,7 +1946,7 @@ config:
         "full": """\
 version: "1.0"
 name: full-agent
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   You are a production agent with full configuration.
   You monitor data, respond to webhooks, and watch files.

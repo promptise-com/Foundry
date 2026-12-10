@@ -42,7 +42,7 @@ from promptise.runtime.meta_tools import create_meta_tools
 
 async def main() -> None:
     config = ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a terse incident responder. Reply in one sentence.",
         execution_mode=ExecutionMode.OPEN,
         open_mode=OpenModeConfig(

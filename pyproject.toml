@@ -60,7 +60,9 @@ dependencies = [
   # LLM providers. Every provider is reached through its OpenAI-compatible
   # endpoint with langchain-openai, so no per-provider package is needed;
   # OpenAI, Azure OpenAI and Anthropic use their native integrations, also core.
-  "langchain-openai>=0.3.30",
+  # 1.6.3 is the first release that sends a GPT-6 model's tool calls to the
+  # Responses API, which OpenAI requires for them.
+  "langchain-openai>=1.6.3",
   "langchain-anthropic>=0.3",
 ]
 

@@ -33,7 +33,7 @@ Decorate a function with :func:`tool` (or pass it to
         ...
 
 
-    agent = await build_agent(model="openai:gpt-5-mini", extra_tools=[get_order, refund])
+    agent = await build_agent(model="openai:gpt-6.1-terra", extra_tools=[get_order, refund])
 
 The tool's name is the function's name, its description the docstring
 without the parameter section, and its parameters come from the type hints:

@@ -49,7 +49,7 @@ async def main() -> None:
     print(identity.claims())       # what gets stamped onto traces + audit
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         identity=identity,   # attach the identity right here
         observe=True,        # every turn is now tagged agent_id="billing-bot"

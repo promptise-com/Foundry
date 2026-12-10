@@ -60,7 +60,7 @@ async def main() -> None:
     # A specialist peer. It will act on behalf of the ORIGINAL user,
     # not under some shared crew credential.
     billing = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         instructions="You answer billing questions for the requesting user.",
         identity=AgentIdentity("billing-bot", name="Billing Bot", owner="payments"),
@@ -69,7 +69,7 @@ async def main() -> None:
     # The coordinator delegates to the peer. Passing `identity=` also stamps
     # a "delegated by" marker on the peer's timeline for attribution.
     coordinator = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         instructions=(
             "You triage support requests. Delegate billing questions to the "

@@ -15,7 +15,7 @@ Demonstrates the isolation guarantees a multi-tenant deployment relies on:
 
 A real ``MCPServer`` runs over Streamable HTTP on a loopback port. A scripted
 chat model stands in for the LLM (it calls ``whoami`` once), so the demo
-needs no API key; swap in ``model="openai:gpt-5-mini"`` for a real one.
+needs no API key; swap in ``model="openai:gpt-6.1-terra"`` for a real one.
 
 Run:
     .venv/bin/python examples/mcp/multi_tenant_agent.py

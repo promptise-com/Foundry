@@ -214,7 +214,7 @@ server.run(transport="stdio")
                 )
 
             agent = await build_agent(
-                model="openai:gpt-4o-mini",
+                model="openai:gpt-6-luna",
                 servers={"tools": StdioServerSpec(command=sys.executable, args=[tmp_server])},
                 agent_pattern=graph,
                 instructions=(

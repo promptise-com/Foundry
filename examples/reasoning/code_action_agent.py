@@ -81,7 +81,7 @@ sandbox (read-only rootfs, no network); tool calls bridge back to the host.{RESE
     # sandbox is auto-enabled for code-action (Docker must be running).
     agent = await build_agent(
         servers={},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         agent_pattern="code-action",
         extra_tools=[list_employees, get_employee],
         instructions="You answer questions about the company by writing a program.",

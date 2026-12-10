@@ -18,7 +18,7 @@ app.py  ──uvicorn──▶  http://127.0.0.1:<port>/openapi.json
                        ├── pyproject.toml  Dockerfile  .env.example  .gitignore
                        └── README.md           # Claude / Cursor / Claude Code snippets
                               │
-        build_agent("openai:gpt-5-mini") ──MCP stdio──▶ server.py ──HTTP──▶ app.py
+        build_agent("openai:gpt-6.1-terra") ──MCP stdio──▶ server.py ──HTTP──▶ app.py
 ```
 
 `run.py` does it end to end, with real calls everywhere:
@@ -32,7 +32,7 @@ app.py  ──uvicorn──▶  http://127.0.0.1:<port>/openapi.json
    Reads become plain tools, the two writes are `requires_approval=True`, the delete and the
    admin reset are refused by the `standard` profile, the deprecated route is dropped, and the
    health check is moved to `dropped` in a two-line review edit — every exclusion with a reason.
-3. **Drive** — `build_agent("openai:gpt-5-mini")` launches `generated/server.py` over the real
+3. **Drive** — `build_agent("openai:gpt-6.1-terra")` launches `generated/server.py` over the real
    MCP stdio transport, exactly as a desktop client would, with the upstream token in the
    server's environment, and answers *"Which books by Ursula K. Le Guin do we have?"* against
    the live app.

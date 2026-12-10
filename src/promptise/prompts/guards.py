@@ -8,7 +8,7 @@ Example::
     from promptise.prompts import prompt, guard
     from promptise.prompts.guards import content_filter, length
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     @guard(content_filter(blocked=["secret"]), length(max_length=2000))
     async def analyze(text: str) -> str:
         \"\"\"Analyze: {text}\"\"\"
@@ -294,7 +294,7 @@ def guard(*guards: Guard) -> Callable[..., Any]:
 
     Usage::
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         @guard(content_filter(blocked=["secret"]), length(max_length=2000))
         async def analyze(text: str) -> str:
             \"\"\"Analyze: {text}\"\"\"

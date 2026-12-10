@@ -7,7 +7,7 @@ pipeline as ``promptise mcpcast`` — then proves the result works end to end:
   1. Generate ``generated/`` (mcpcast.plan.yaml, server.py, README.md) under the
      ``full`` profile: every operation becomes a tool, every write/delete is
      approval-gated server-side, and the plan explains anything it leaves out.
-  2. A real ``build_agent()`` (openai:gpt-5-mini) connects to the generated
+  2. A real ``build_agent()`` (openai:gpt-6.1-terra) connects to the generated
      server over the real MCP stdio transport and answers a question by calling
      the LIVE petstore API through a read tool.
   3. In-process via ``TestClient``: ``delete_pet`` is DENIED when no approver can
@@ -49,7 +49,7 @@ HERE = Path(__file__).resolve().parent
 # developer's absolute path.
 SPEC = "petstore.yaml"
 OUT = HERE / "generated"
-MODEL = "openai:gpt-5-mini"
+MODEL = "openai:gpt-6.1-terra"
 QUESTION = "Which pets are currently available? List up to five names."
 
 

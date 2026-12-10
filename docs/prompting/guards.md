@@ -13,7 +13,7 @@ Runtime enforcers that validate and transform input before the LLM call and outp
 from promptise.prompts import prompt
 from promptise.prompts.guards import guard, content_filter, length
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(
     content_filter(blocked=["secret", "password"]),
     length(max_length=2000),
@@ -146,7 +146,7 @@ Attach one or more guards to a prompt with the `@guard()` decorator. Stack it be
 from promptise.prompts import prompt
 from promptise.prompts.guards import guard, content_filter, length, schema_strict
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(
     content_filter(blocked=["secret"]),
     length(max_length=2000),
@@ -182,7 +182,7 @@ class PiiRedactionGuard:
 Attach your custom guard the same way:
 
 ```python
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(PiiRedactionGuard(), content_filter(blocked=["password"]))
 async def process(text: str) -> str:
     """Process: {text}"""

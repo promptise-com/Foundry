@@ -404,14 +404,14 @@ For the other two shapes: `passthrough` is a shared HTTP deployment
 
 ## Step 5: Try it with a real agent
 
-`run.py` connects `build_agent("openai:gpt-5-mini")` to the generated server
+`run.py` connects `build_agent("openai:gpt-6.1-terra")` to the generated server
 over the real MCP stdio transport (the same way Claude Desktop launches it)
 with the token in the server's environment, and asks a question the live app
 has to answer:
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "bookshelf": StdioServerSpec(
             command=sys.executable,
@@ -738,7 +738,7 @@ promptise mcpcast bookshelf-mcp/mcpcast.plan.yaml --eval --eval-tasks 8
 ```
 
 ```text
-Evaluating with openai:gpt-5-mini (8 tasks)…
+Evaluating with openai:gpt-6.1-terra (8 tasks)…
 Agent Readiness: A  (8/8 tasks succeeded)
   ✗ `update_book` vs `get_book` are ambiguous — the agent picked `get_book` in 1/2 runs that needed `update_book` → merge them, or say in each description when NOT to use it
   • `list_books` has no example — agents lean on examples heavily
