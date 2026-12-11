@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.13.1 — 2026-12-11
+
+Replaces the OpenAI models that were shut down on December 11, 2026. `gpt-5-mini`, `gpt-5` and `gpt-5-nano` are no longer served; the default model is now `openai:gpt-6.1-terra`, and agents with tools work on OpenAI's GPT-6 models.
+
+### Upgrading from 1.13.0
+
+- **Change every `openai:gpt-5-mini`, `openai:gpt-5` and `openai:gpt-5-nano` in your own code and config.** OpenAI refuses requests for them. Its listed replacements are `gpt-6.1-terra`, `gpt-6.2-sol` and `gpt-6-luna`. Where you relied on the Promptise default, the upgrade changes it for you.
+- **`langchain-openai` 1.6.3 or later is required** (it was 0.3.30). `pip install -U promptise` installs it.
+- **Do not set `temperature` for a GPT-6 model.** The API answers a value other than the default with a 400 error, on Chat Completions and on the Responses API. Remove `Model(temperature=...)`, `temperature:` in a `.superagent` or `.agent` file, and `temperature=` on a `ChatOpenAI` you build yourself.
+- **The final answer of `ainvoke` is a string for every model.** If you read content blocks from `result["messages"][-1].content` (Anthropic with extended thinking, or OpenAI's Responses API), read them from `result["messages"][-1].response_metadata["content_blocks"]`.
+- **A `[pricing]` row keyed `"gpt-5-mini*"` no longer matches the default model.** Add a row for the model you use, or `--devtools` and `--tui` show no cost. At the time of this release OpenAI lists `gpt-6.1-terra` at $1 input and $5 output per 1M tokens, against $0.25 and $2 for `gpt-5-mini`.
+- **A gateway or self-hosted server that serves a model named `gpt-6...`** gets tool calls on its `/v1/responses` route. If it only has `/v1/chat/completions`, pass `extra={"use_responses_api": False}`.
+- **Azure in the string form (`"azure:<deployment>"`)** keeps tool calls on Chat Completions, because the deployment name hides the model. For a GPT-6 deployment use `Model("gpt-6.1-terra", provider="azure", deployment=...)` or pass `extra={"use_responses_api": True}`.
+
+### Changed
+
+- **The default model is `openai:gpt-6.1-terra`** wherever it was `openai:gpt-5-mini`: the `promptise init` templates and `promptise init --project`, `@prompt` and `PromptBuilder` without a model, `.agent` manifests and `ProcessConfig`, the mission evaluator, and MCPcast (`--model`, the guided setup, curation, the readiness run and the code it generates).
+- **`langchain-openai>=1.6.3`.** OpenAI's GPT-6 models take tool calls only on the Responses API; on Chat Completions the API answers with a 400 error. 1.6.3 is the first release that sends a GPT-6 model's tool calls there. Calls without tools stay on Chat Completions.
+- **`ainvoke` and `invoke` return the final answer's `content` as a string.** Over the Responses API, and from Anthropic with extended thinking, an answer arrives as a list of content blocks, so `result["messages"][-1].content` was a list for some models and a string for others. The text of the blocks is now joined, and the original blocks are kept under `response_metadata["content_blocks"]` of that message. Only the last AI message without tool calls is changed; a message that calls a tool keeps its blocks. `chat()`, streaming, `promptise run -i` and the runtime inbox already returned text.
+- **Context windows for `gpt-6.1-terra`, `gpt-6-luna` and `gpt-6.2-sol`** (1,050,000 tokens, 922,000 of input) are in the context engine's table.
+
+### Fixed
+
+- **`@prompt`, `RouterNode` and `CodeActionNode` read a reply made of content blocks as `repr(list)`** -- the prompt's return value, the routing decision or the code to run was then parsed from text such as `[{'type': 'text', ...}]`. They now read the text of the blocks.
+- **`promptise init --project` wrote `gpt-5-mini`'s prices into the commented `[pricing]` example** next to the new model's name. The example now has `gpt-6.1-terra`'s.
+
+### Docs
+
+- Docs, README and examples name models that are served. OpenAI: `gpt-5-mini`, `gpt-4o` and `gpt-4.1` became `gpt-6.1-terra`; `gpt-5` became `gpt-6.2-sol`; `gpt-5-nano` and `gpt-4o-mini` became `gpt-6-luna`. Azure examples keep `gpt-4o`, because Azure retires models on its own schedule.
+- Retired example ids of other providers are replaced: Anthropic (`claude-sonnet-5-5`, `claude-opus-5-5`), Bedrock (`anthropic.claude-sonnet-5-5`), OpenRouter (`anthropic/claude-sonnet-5.5`), Vertex (`gemini-3.8-flash`) and Groq (`openai/gpt-oss-120b`).
+- Models & Providers has a note on GPT-6 models: tool calling and the Responses API, `extra={"use_responses_api": ...}`, the Azure string form, OpenAI-compatible servers and `temperature`.
+- `examples/run/support_bot` prices `gpt-6.1-terra` in its `[pricing]` table.
+
 ## 1.13.0 — 2026-12-09
 
 Secure-by-default MCP servers: `MCPServer(auth=...)` protects every tool, resource and prompt in one line, `public=True` opens a single definition, and guards combine with `&`, `|` and `~`. Servers written in the older style keep working.
