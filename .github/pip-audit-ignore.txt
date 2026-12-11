@@ -15,3 +15,22 @@ GHSA-36p7-vc44-83pf
 GHSA-f4j7-r4q5-qw2c
 GHSA-2wm9-hf6c-p5cr
 GHSA-xph7-9rjv-w5fr
+
+# orjson (required by langsmith, langgraph-sdk and chromadb; Promptise does not
+# import it): four advisories published 2026-12-08 to 2026-12-10 with no fixed
+# release — the current 3.13.0 is affected by all four. Two are heap buffer
+# overflows in orjson.dumps(), one is a key substitution in orjson.loads(), one
+# a use-after-free on a released memoryview.
+# Reachability, checked 2026-12-11: an agent run with LangSmith tracing off
+# (the default) makes no orjson call. With LANGSMITH_TRACING=true, langsmith
+# serializes run inputs and outputs, tool results included, with
+# orjson.dumps(), so the two overflows are reachable from untrusted tool
+# output or user input. Promptise uses Chroma's embedded clients only, never
+# its HTTP client or server, and nothing passes a memoryview to orjson.loads().
+# The 1.13.1 changelog tells users to keep LangSmith tracing off for agents
+# that handle untrusted input until orjson is fixed.
+# Review: when orjson publishes a release that fixes them, or 2026-12-18.
+PYSEC-2026-4403
+PYSEC-2026-4404
+PYSEC-2026-4405
+PYSEC-2026-4406

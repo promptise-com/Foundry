@@ -14,6 +14,10 @@ Replaces the OpenAI models that were shut down on December 11, 2026. `gpt-5-mini
 - **A gateway or self-hosted server that serves a model named `gpt-6...`** gets tool calls on its `/v1/responses` route. If it only has `/v1/chat/completions`, pass `extra={"use_responses_api": False}`.
 - **Azure in the string form (`"azure:<deployment>"`)** keeps tool calls on Chat Completions, because the deployment name hides the model. For a GPT-6 deployment use `Model("gpt-6.1-terra", provider="azure", deployment=...)` or pass `extra={"use_responses_api": True}`.
 
+### Security
+
+- **`orjson` has four advisories without a fixed release** ([PYSEC-2026-4403](https://osv.dev/vulnerability/PYSEC-2026-4403), [-4404](https://osv.dev/vulnerability/PYSEC-2026-4404), [-4405](https://osv.dev/vulnerability/PYSEC-2026-4405), [-4406](https://osv.dev/vulnerability/PYSEC-2026-4406)), published December 8 to 10, 2026. Every current version is affected, 3.13.0 included. Promptise does not call `orjson`; it is installed because `langsmith`, `langgraph-sdk` and `chromadb` require it. An agent with LangSmith tracing off, which is the default, makes no `orjson` call. With `LANGSMITH_TRACING=true`, `langsmith` serializes each run's inputs and outputs with `orjson.dumps()`, tool results included, and two of the advisories are heap buffer overflows in that function. **Keep LangSmith tracing off for agents that read untrusted input or untrusted tool output until `orjson` publishes a fix**, then upgrade `orjson`. Code of your own that calls `orjson`, a Chroma server or `chromadb.HttpClient` is outside this check. This is a reachability check of Promptise's own code paths, not a security audit of your deployment.
+
 ### Changed
 
 - **The default model is `openai:gpt-6.1-terra`** wherever it was `openai:gpt-5-mini`: the `promptise init` templates and `promptise init --project`, `@prompt` and `PromptBuilder` without a model, `.agent` manifests and `ProcessConfig`, the mission evaluator, and MCPcast (`--model`, the guided setup, curation, the readiness run and the code it generates).
