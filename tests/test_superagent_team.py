@@ -722,7 +722,7 @@ def test_init_then_validate_passes_for_every_template(
     assert "Validation complete" in result.output
     # Every file of the team uses the docs' default model
     for path in tmp_path.rglob("*.superagent"):
-        assert "gpt-5-mini" in path.read_text(), path
+        assert "gpt-6.1-terra" in path.read_text(), path
         assert "gpt-4" not in path.read_text(), path
 
 

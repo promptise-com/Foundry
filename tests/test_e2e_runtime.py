@@ -81,7 +81,7 @@ class TestProcessConfig:
 
     def test_defaults(self) -> None:
         cfg = ProcessConfig()
-        assert cfg.model == "openai:gpt-5-mini"
+        assert cfg.model == "openai:gpt-6.1-terra"
         assert cfg.concurrency == 1
         assert cfg.heartbeat_interval == 10.0
         assert cfg.idle_timeout == 0.0
@@ -604,7 +604,7 @@ class TestManifest:
     def test_schema_validation_with_valid_data(self) -> None:
         manifest = AgentManifestSchema(
             name="test-agent",
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="You are a helpful assistant.",
             triggers=[{"type": "cron", "cron_expression": "*/5 * * * *"}],
             world={"counter": 0},
@@ -756,7 +756,7 @@ class TestProcessIdentity:
 
         identity = AgentIdentity("watcher-bot", credential=CallableTokenProvider(token_fn=mint))
         cfg = ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             identity=identity,
             servers={
                 "data": HTTPServerSpec(url="https://data.internal/mcp", audience="api://data")
@@ -785,7 +785,7 @@ class TestProcessIdentity:
         from promptise.identity import AgentIdentity
 
         cfg = ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             identity=AgentIdentity("local-bot"),
             servers={"data": HTTPServerSpec(url="https://data.internal/mcp")},
         )
@@ -818,7 +818,7 @@ class TestProcessIdentity:
             raise CredentialAcquisitionError("metadata server unreachable")
 
         cfg = ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             identity=AgentIdentity("watcher-bot", credential=CallableTokenProvider(token_fn=mint)),
             servers={
                 "data": HTTPServerSpec(url="https://data.internal/mcp", audience="api://data")

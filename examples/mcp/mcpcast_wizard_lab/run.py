@@ -11,7 +11,7 @@ that matters:
   3. INSPECT  the lab prints what was written and the computed review
               warnings — descriptions that name tools the plan does not
               expose, parameters hidden from the agent
-  4. DRIVE    ``build_agent("openai:gpt-5-mini")`` launches the generated
+  4. DRIVE    ``build_agent("openai:gpt-6.1-terra")`` launches the generated
               ``server.py`` over the real MCP stdio transport and answers a
               question by calling the live app through the generated tools
   5. GOVERN   the same agent tries to close a ticket and to refund a customer:
@@ -78,7 +78,7 @@ except ModuleNotFoundError as exc:
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "generated" / "helpdesk-mcp"
-MODEL = "openai:gpt-5-mini"
+MODEL = "openai:gpt-6.1-terra"
 # What the generated server sends upstream as the Authorization header. In a
 # desktop client this goes in the client's own config (see the generated README).
 UPSTREAM_TOKEN = f"Bearer {helpdesk.DEMO_TOKEN}"

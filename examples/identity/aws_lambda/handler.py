@@ -31,7 +31,7 @@ async def _run(prompt: str) -> str:
         audience="api://internal-tools",
     )
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         identity=identity,
         observe=True,

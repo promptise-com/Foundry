@@ -332,7 +332,7 @@ class TestProcessConfig:
 
     def test_defaults(self) -> None:
         cfg = ProcessConfig()
-        assert cfg.model == "openai:gpt-5-mini"
+        assert cfg.model == "openai:gpt-6.1-terra"
         assert cfg.concurrency == 1
         assert cfg.heartbeat_interval == 10.0
         assert cfg.max_consecutive_failures == 3

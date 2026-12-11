@@ -69,7 +69,7 @@ async def main() -> None:
 
     researcher = await build_agent(
         servers={},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Answer using only the delivery facts in your memory.",
         memory=peer_memory,
     )
@@ -77,7 +77,7 @@ async def main() -> None:
     # The orchestrator can delegate to the peer as a tool.
     orchestrator = await build_agent(
         servers={},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         cross_agents={
             "researcher": CrossAgent(agent=researcher, description="Knows delivery schedules"),
         },

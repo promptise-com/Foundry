@@ -8,13 +8,13 @@ Example::
     from promptise.prompts.registry import registry, version
 
     @version("1.0.0")
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def summarize(text: str) -> str:
         \"""Summarize: {text}\"""
 
     # Later, register a new version
     @version("2.0.0")
-    @prompt(model="openai:gpt-4o")
+    @prompt(model="openai:gpt-6.1-terra")
     async def summarize(text: str) -> str:
         \"""Provide a concise summary: {text}\"""
 
@@ -137,7 +137,7 @@ def version(ver: str) -> Any:
     Usage::
 
         @version("1.0.0")
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def summarize(text: str) -> str:
             \"""Summarize: {text}\"""
 

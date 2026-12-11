@@ -82,7 +82,7 @@ rag_tool = rag_to_tool(
 )
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},
     extra_tools=[rag_tool],
 )
@@ -1090,7 +1090,7 @@ def rag_to_tool(
         )
 
         agent = await build_agent(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             servers={},
             extra_tools=[docs_tool],
         )

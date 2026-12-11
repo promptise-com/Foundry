@@ -431,12 +431,12 @@ class SuperAgentLoader:
         expected by LangChain's init_chat_model() function.
 
         Returns:
-            Model string suitable for init_chat_model (e.g., "openai:gpt-4.1").
+            Model string suitable for init_chat_model (e.g., "openai:gpt-6.1-terra").
 
         Examples:
             >>> loader = SuperAgentLoader.from_file("agent.superagent")
             >>> model_str = loader.to_model_string()
-            >>> # "openai:gpt-4.1"
+            >>> # "openai:gpt-6.1-terra"
         """
         schema = self.resolved_schema or self.schema
         model_config = schema.agent.model
@@ -616,7 +616,7 @@ class SuperAgentConfig:
 
     Examples:
         >>> config = SuperAgentConfig(
-        ...     model="openai:gpt-4.1",
+        ...     model="openai:gpt-6.1-terra",
         ...     servers={"test": HTTPServerSpec(url="http://test")},
         ...     trace=True,
         ...     sandbox=True
@@ -650,7 +650,7 @@ class SuperAgentConfig:
         """Initialize SuperAgentConfig.
 
         Args:
-            model: Model string (e.g., "openai:gpt-5-mini").
+            model: Model string (e.g., "openai:gpt-6.1-terra").
             model_kwargs: Extra kwargs for init_chat_model (temperature, etc.).
             servers: Mapping of server name to ServerSpec.
             instructions: Optional system prompt.

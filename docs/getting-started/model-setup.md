@@ -14,7 +14,7 @@ three forms:
 | Form | Example |
 |---|---|
 | **`Model(...)` in code**: credentials explicit | `Model("gpt-4o", provider="azure", deployment="chat-prod", endpoint=..., api_key=..., api_version=...)` |
-| **A `provider:model` string**: credentials from `.env` / environment | `"azure:chat-prod"`, `"openai:gpt-5-mini"` |
+| **A `provider:model` string**: credentials from `.env` / environment | `"azure:chat-prod"`, `"openai:gpt-6.1-terra"` |
 | **A `model:` block** in a `.superagent` / `.agent` file | `provider: azure` / `model: gpt-4o` / `deployment: chat-prod` |
 
 **Nothing to install per provider**: `pip install promptise` reaches all of
@@ -68,7 +68,7 @@ self-hosted endpoints, failover, per-node models: is
 only: the key is set, not that it works. `--ping` makes a real one-token call:
 
 ```text
-$ promptise models check openai:gpt-5-mini --ping
+$ promptise models check openai:gpt-6.1-terra --ping
 …
 Configuration OK.
 Pinging… ok — replied 'ok'

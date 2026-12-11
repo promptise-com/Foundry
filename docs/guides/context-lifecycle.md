@@ -236,7 +236,7 @@ from promptise import build_agent
 
 agent = await build_agent(
     servers={},                      # no tools needed for pure reasoning
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     agent_pattern="verify",
     instructions="Give only the final answer at the end.",
 )
@@ -265,7 +265,7 @@ from promptise import build_agent
 
 agent = await build_agent(
     servers={"company": my_server_spec},  # or pass extra_tools=[...]
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     agent_pattern="managed",
     instructions=(
         "Answer by calling tools. A ledger of facts you already gathered is "
@@ -315,7 +315,7 @@ graph.add_node(PromptNode("write", context_scope="scoped",
 graph.sequential("gather", "write")
 graph.set_entry("gather")
 
-agent = await build_agent(servers=my_servers, model="openai:gpt-5-mini",
+agent = await build_agent(servers=my_servers, model="openai:gpt-6.1-terra",
                           agent_pattern=graph)
 ```
 

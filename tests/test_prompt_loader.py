@@ -316,7 +316,7 @@ template: "Do: {task}"
 
         p = load_prompt(f)
         # Builder default — caller can override with .with_model()
-        assert p.model == "openai:gpt-5-mini"
+        assert p.model == "openai:gpt-6.1-terra"
 
     def test_load_prompt_yaml_extension(self, tmp_path: Path):
         from promptise.prompts.loader import load_prompt
@@ -602,7 +602,7 @@ class TestSavePrompt:
         from promptise.prompts.core import prompt
         from promptise.prompts.loader import save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def greet(name: str) -> str:
             """Hello, {name}!"""
 
@@ -618,7 +618,7 @@ class TestSavePrompt:
         from promptise.prompts.core import prompt
         from promptise.prompts.loader import save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def analyze(text: str) -> str:
             """Analyze: {text}"""
 
@@ -643,7 +643,7 @@ class TestSavePrompt:
         from promptise.prompts.loader import save_prompt
         from promptise.prompts.strategies import ChainOfThoughtStrategy
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def think(text: str) -> str:
             """Think: {text}"""
 
@@ -659,7 +659,7 @@ class TestSavePrompt:
         from promptise.prompts.loader import save_prompt
         from promptise.prompts.strategies import AnalystPerspective
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def analyze(text: str) -> str:
             """Analyze: {text}"""
 
@@ -675,7 +675,7 @@ class TestSavePrompt:
         from promptise.prompts.loader import save_prompt
         from promptise.prompts.strategies import CustomPerspective
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def audit(code: str) -> str:
             """Audit: {code}"""
 
@@ -691,7 +691,7 @@ class TestSavePrompt:
         from promptise.prompts.core import prompt
         from promptise.prompts.loader import save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def write(topic: str) -> str:
             """Write: {topic}"""
 
@@ -708,7 +708,7 @@ class TestSavePrompt:
         from promptise.prompts.guards import ContentFilterGuard, LengthGuard
         from promptise.prompts.loader import save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def guarded(text: str) -> str:
             """Process: {text}"""
 
@@ -734,7 +734,7 @@ class TestSavePrompt:
         )
         from promptise.prompts.loader import save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def guarded(text: str) -> str:
             """Do: {text}"""
 
@@ -755,7 +755,7 @@ class TestSavePrompt:
         from promptise.prompts.core import prompt
         from promptise.prompts.loader import save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def basic(text: str) -> str:
             """Do: {text}"""
 
@@ -792,7 +792,7 @@ class TestRoundtrip:
         from promptise.prompts.core import prompt
         from promptise.prompts.loader import load_prompt, save_prompt
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def greet(name: str) -> str:
             """Hello, {name}! Welcome."""
 
@@ -810,7 +810,7 @@ class TestRoundtrip:
         from promptise.prompts.loader import load_prompt, save_prompt
         from promptise.prompts.strategies import ChainOfThoughtStrategy
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def analyze(text: str) -> str:
             """Analyze: {text}"""
 
@@ -831,7 +831,7 @@ class TestRoundtrip:
         from promptise.prompts.loader import load_prompt, save_prompt
         from promptise.prompts.strategies import AnalystPerspective, ChainOfThoughtStrategy
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def analyze(text: str) -> str:
             """Analyze: {text}"""
 

@@ -19,14 +19,14 @@ async def main():
     # Build a specialist peer agent
     researcher = await build_agent(
         servers={"search": HTTPServerSpec(url="http://localhost:8001/mcp")},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a web research specialist.",
     )
 
     # Build the main agent with delegation to the peer
     agent = await build_agent(
         servers={"files": HTTPServerSpec(url="http://localhost:8002/mcp")},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         cross_agents={
             "researcher": CrossAgent(agent=researcher, description="Web research", timeout=120),
         },
@@ -144,20 +144,20 @@ async def main():
     # --- Build specialist agents ---
     researcher = await build_agent(
         servers={"search": HTTPServerSpec(url="http://localhost:8001/mcp")},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a web research specialist. Find accurate information.",
     )
 
     analyst = await build_agent(
         servers={"data": HTTPServerSpec(url="http://localhost:8002/mcp")},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a data analyst. Analyze data and produce insights.",
     )
 
     # --- Build coordinator with delegation to both ---
     coordinator = await build_agent(
         servers={},  # no direct MCP tools needed
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=(
             "You coordinate research tasks. Delegate research to the researcher "
             "and data analysis to the analyst. Synthesize their results."
@@ -200,7 +200,7 @@ Timeouts prevent a slow peer from blocking the primary agent indefinitely. You s
 ```python
 coordinator = await build_agent(
     servers={},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     cross_agents={
         "researcher": CrossAgent(agent=researcher, description="Web research", timeout=120),
         "analyst": CrossAgent(agent=analyst, description="Data analysis"),

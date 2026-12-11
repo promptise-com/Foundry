@@ -17,7 +17,7 @@ async def main():
     process = AgentProcess(
         name="health-checker",
         config=ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="You monitor infrastructure health.",
             triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
         ),
@@ -94,7 +94,7 @@ They are code only, like a hook's `callback`: `model_dump()` and `RuntimeConfig.
 
 ### The agent's model
 
-`ProcessConfig.model` is usually a model id such as `"openai:gpt-5-mini"`. In code it can also be a model object, as `build_agent(model=...)` takes it: a LangChain chat model you configured yourself, a [`promptise.Model`](../core/agents/models.md) with its provider settings, a [`FallbackChain`](../core/fallback.md), or a [`ScriptedModel`](../core/testing.md) in a test. `AgentProcess(..., model=...)` does the same for one process and wins over `config.model`. Every agent the process builds uses it (after a restart, a hot reload or new instructions), and so does the mission evaluator.
+`ProcessConfig.model` is usually a model id such as `"openai:gpt-6.1-terra"`. In code it can also be a model object, as `build_agent(model=...)` takes it: a LangChain chat model you configured yourself, a [`promptise.Model`](../core/agents/models.md) with its provider settings, a [`FallbackChain`](../core/fallback.md), or a [`ScriptedModel`](../core/testing.md) in a test. `AgentProcess(..., model=...)` does the same for one process and wins over `config.model`. Every agent the process builds uses it (after a restart, a hot reload or new instructions), and so does the mission evaluator.
 
 ```python
 import asyncio
@@ -137,7 +137,7 @@ Output:
 2 A-1001: shipped
 ```
 
-A model object is code only, like `extra_tools`: `model_dump()` and `RuntimeConfig.to_dict()` leave `model` out, so a config read back from them has the default model id, and a manifest or YAML config names a model by its id. Events, the dashboard and the open-mode `list_capabilities` tool show a model object by its class and model name, such as `ChatOpenAI(gpt-5-mini)`; a `promptise.Model` is shown without its key. Processes spawned in open mode run on the parent's model unless the agent names another one. Anything that isn't a model id or a model object raises a `ValidationError` (`ValueError` from the `AgentProcess` constructor).
+A model object is code only, like `extra_tools`: `model_dump()` and `RuntimeConfig.to_dict()` leave `model` out, so a config read back from them has the default model id, and a manifest or YAML config names a model by its id. Events, the dashboard and the open-mode `list_capabilities` tool show a model object by its class and model name, such as `ChatOpenAI(gpt-6.1-terra)`; a `promptise.Model` is shown without its key. Processes spawned in open mode run on the parent's model unless the agent names another one. Anything that isn't a model id or a model object raises a `ValidationError` (`ValueError` from the `AgentProcess` constructor).
 
 ---
 
@@ -151,7 +151,7 @@ from promptise.runtime import AgentProcess, ProcessConfig, TriggerConfig
 process = AgentProcess(
     "nightly-planner",
     ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Plan tomorrow's restocking from today's orders.",
         agent_pattern="peoatr",
         triggers=[TriggerConfig(type="cron", cron_expression="0 22 * * *")],
@@ -256,7 +256,7 @@ The process writes a checkpoint after every run, on `stop()` and after a rewind,
 from promptise.runtime import AgentProcess, JournalConfig, ProcessConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     journal=JournalConfig(path=".promptise/journal"),  # level="checkpoint"
 )
 process = AgentProcess("pipeline-watcher", config)
@@ -276,7 +276,7 @@ print(process.recovered)
 Each trigger's events go into one queue per process (1000 events). `concurrency` workers take events from it in arrival order and run the agent once per event; with `concurrency=1` (the default) runs never overlap.
 
 ```python
-ProcessConfig(model="openai:gpt-5-mini", concurrency=3)  # up to 3 runs in parallel
+ProcessConfig(model="openai:gpt-6.1-terra", concurrency=3)  # up to 3 runs in parallel
 ```
 
 `await process.inject(event)` puts a `TriggerEvent` into the queue by hand, as if a trigger had fired: it resumes an idle-suspended process, passes the `file_changed` / `task_created` hooks, and is dead-lettered (`"queue full"`) when the queue is full.
@@ -361,7 +361,7 @@ When a running process enters `FAILED` (after `max_consecutive_failures` failed 
 
 ```python
 ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     restart_policy="on_failure",
     max_restarts=5,
     restart_backoff=2.0,          # 2 s, 4 s, 8 s, ... (max 60 s)
@@ -459,7 +459,7 @@ from promptise.runtime import (
 )
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Monitor the data pipeline and respond to incidents.",
     servers={"tools": {"type": "http", "url": "http://localhost:8000/mcp"}},
     triggers=[

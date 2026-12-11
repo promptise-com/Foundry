@@ -72,7 +72,7 @@ Before you run anything, it helps to understand the story.
  │  │       ▼                                               │  │
  │  │  Worker(s) → invoke agent                             │  │
  │  │                                                       │  │
- │  │  Agent (gpt-5-mini)                                   │  │
+ │  │  Agent (gpt-6.1-terra)                                │  │
  │  │    │                                                  │  │
  │  │    ├─► MCP Tools (via stdio)                          │  │
  │  │    │     check_pipeline_health, get_stage_metrics,    │  │
@@ -329,7 +329,7 @@ async def main():
     Path(JOURNAL_DIR).mkdir(parents=True, exist_ok=True)
 
     config = ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=INSTRUCTIONS,
         servers={
             "pipeline": {
@@ -874,13 +874,13 @@ A process has one model. To handle routine events with a small model and critica
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 routine = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions=INSTRUCTIONS,
     triggers=[TriggerConfig(type="webhook", webhook_path="/alerts", webhook_port=9090,
                             filter_expression="severity in ['INFO', 'WARNING']")],
 )
 critical = ProcessConfig(
-    model="openai:gpt-5",
+    model="openai:gpt-6.2-sol",
     instructions=INSTRUCTIONS,
     triggers=[TriggerConfig(type="webhook", webhook_path="/alerts", webhook_port=9091,
                             filter_expression="severity == 'CRITICAL'")],

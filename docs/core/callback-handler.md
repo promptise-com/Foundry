@@ -26,7 +26,7 @@ async def main():
     handler = PromptiseCallbackHandler(collector, agent_id="my-agent")
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
     )
     result = await agent.ainvoke(

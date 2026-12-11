@@ -402,7 +402,7 @@ class CodeActionNode(BaseNode):
         sandbox_factory: ``async () -> SandboxSession``. Required at run time;
             the node creates one session per run and cleans it up.
         model_override: Optional per-node model: a chat model, a model string
-            (``"openai:gpt-5-mini"``) or a :class:`~promptise.models.Model`.
+            (``"openai:gpt-6.1-terra"``) or a :class:`~promptise.models.Model`.
         max_repairs: How many times to feed a failed program (a crash, or a
             program that reached ``max_tool_calls``) back for a fix.
         result_marker: stdout prefix that marks the final answer line.
@@ -745,7 +745,13 @@ class CodeActionNode(BaseNode):
             prompt_tokens, completion_tokens = token_usage(response)
             result.prompt_tokens += prompt_tokens
             result.completion_tokens += completion_tokens
-            raw = response.content if isinstance(response.content, str) else str(response.content)
+            from ..streaming import content_text
+
+            raw = (
+                response.content
+                if isinstance(response.content, str)
+                else content_text(response.content) or str(response.content)
+            )
             code = extract_code(raw)
 
             # After a budget hit the model may answer that the whole job cannot

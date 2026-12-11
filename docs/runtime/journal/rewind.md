@@ -16,7 +16,7 @@ from promptise.runtime.journal import FileJournal
 
 async def main():
     process = AgentProcess("notes", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You write release notes.",
         journal=JournalConfig(level="checkpoint"),     # rewind needs a journal
     ))

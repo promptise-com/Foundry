@@ -316,7 +316,7 @@ class PromptiseAgent:
     .. code-block:: python
 
         # Simple — no observe, no memory
-        agent = await build_agent(servers=..., model="openai:gpt-5-mini")
+        agent = await build_agent(servers=..., model="openai:gpt-6.1-terra")
         result = await agent.ainvoke({"messages": [...]})
         await agent.shutdown()
 
@@ -629,6 +629,11 @@ class PromptiseAgent:
         as a ``SystemMessage`` before the inner graph runs.  When
         observability is enabled, a callback handler is attached to
         capture every LLM turn, tool call, and token count.
+
+        The final answer's ``content`` is always a string.  When the model
+        API returned content blocks (OpenAI's Responses API, Anthropic with
+        extended thinking), their text is joined and the original blocks are
+        kept under ``response_metadata["content_blocks"]`` of that message.
         """
         # Store caller in async-safe contextvar (not on instance — avoids
         # race conditions when multiple concurrent ainvoke() share one agent).
@@ -646,6 +651,8 @@ class PromptiseAgent:
         _run = self._begin_run(input)
         try:
             output = await self._ainvoke_with_limits(input, config, session_id=session_id, **kwargs)
+            # The answer's content is a string whichever API served it.
+            output = _final_answer_as_text(output)
         except BaseException as exc:
             self._end_run(_run, error=exc)
             raise
@@ -3017,6 +3024,46 @@ def _with_content(msg: Any, content: Any) -> Any:
     return msg
 
 
+CONTENT_BLOCKS_KEY = "content_blocks"
+"""``response_metadata`` key holding a final answer's original content blocks."""
+
+
+def _final_answer_as_text(output: Any) -> Any:
+    """Return *output* with the final answer's ``content`` as a plain string.
+
+    Some model APIs return an answer as a list of content blocks instead of a
+    string: OpenAI's Responses API (which the GPT-6 models need for tool
+    calls) and Anthropic with extended thinking.  ``result["messages"][-1]
+    .content`` is then a list, and code that prints it or calls a ``str``
+    method on it breaks, depending on which model served the request.
+
+    Only the last message is changed, and only when it is an AI message that
+    answers (no tool calls) and has text in its blocks.  The original blocks
+    (reasoning items, annotations) are kept under
+    ``response_metadata["content_blocks"]``.  Earlier messages are untouched:
+    a tool-calling turn must be replayed to the provider as it was sent.
+    """
+    if not isinstance(output, dict):
+        return output
+    messages = output.get("messages")
+    if not isinstance(messages, list) or not messages:
+        return output
+    last = messages[-1]
+    if getattr(last, "type", None) != "ai" or not hasattr(last, "model_copy"):
+        return output
+    content = getattr(last, "content", None)
+    if not isinstance(content, list) or getattr(last, "tool_calls", None):
+        return output
+    from .streaming import content_text
+
+    text = content_text(content)
+    if not text:
+        return output
+    metadata = {**(getattr(last, "response_metadata", None) or {}), CONTENT_BLOCKS_KEY: content}
+    answer = last.model_copy(update={"content": text, "response_metadata": metadata})
+    return {**output, "messages": [*messages[:-1], answer]}
+
+
 def _replace_last_user_text(input: Any, text: str) -> Any:
     """Return *input* with its last user message's text set to *text*."""
     if isinstance(input, str):
@@ -3414,7 +3461,7 @@ async def build_agent(
             MCP tools, e.g. one that only uses ``extra_tools`` or just the
             model and its instructions.
         model: REQUIRED. A LangChain chat model instance, a provider id
-            string such as ``"openai:gpt-5-mini"`` or ``"azure:my-deployment"``
+            string such as ``"openai:gpt-6.1-terra"`` or ``"azure:my-deployment"``
             (see :mod:`promptise.models` for every provider and alias), or a
             Runnable.
         instructions: Optional system prompt.  Defaults to the built-in

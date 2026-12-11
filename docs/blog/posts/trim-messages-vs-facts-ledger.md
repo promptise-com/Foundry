@@ -55,7 +55,7 @@ from promptise.config import StdioServerSpec
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"company": StdioServerSpec(command="python", args=["company_tools.py"])},
         agent_pattern="managed",  # one tool node, run with context_scope="ledger"
         instructions=(
@@ -89,7 +89,7 @@ graph.add_node(PromptNode("write", context_scope="scoped",
 graph.sequential("gather", "write")
 graph.set_entry("gather")
 
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv, agent_pattern=graph)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv, agent_pattern=graph)
 ```
 
 Same tools, same model — only the *view* of history changes. To reproduce the head-to-head, run your deepest tool chain under `managed` and compare its token growth against the same loop wrapped in `trim_messages`: the ledger flattens where trimming keeps re-fetching the fact it evicted.

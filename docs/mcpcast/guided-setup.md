@@ -101,7 +101,7 @@ command to run instead.
 
 **Curation** (a model reads every operation and designs the tool surface) or
 **Offline** (one tool per operation, deterministic, `--no-curate`). The model
-field takes any provider string (`openai:gpt-5-mini`, `azure:<deployment>`,
+field takes any provider string (`openai:gpt-6.1-terra`, `azure:<deployment>`,
 `anthropic:claude-sonnet-5-5`, `ollama:llama3`) and is checked *as you type*,
 without calling anything: the wizard reports whether the provider's variables
 are set, and if not, which variable, where its value lives, and that `.env`
@@ -109,7 +109,7 @@ in the working directory is where it goes. You cannot continue with a model
 that would fail; Offline is always possible.
 
 <figure markdown>
-  <img class="screenshot" src="../../assets/mcpcast/wizard-model.svg" alt="The model step: curation selected, openai:gpt-5-mini checked, OPENAI_API_KEY found." />
+  <img class="screenshot" src="../../assets/mcpcast/wizard-model.svg" alt="The model step: curation selected, openai:gpt-6.1-terra checked, OPENAI_API_KEY found." />
 </figure>
 
 The key is read from `.env` or the environment, never typed into the wizard.
@@ -191,7 +191,7 @@ Links in a description are the spec's or the model's text: a click opens
 
 <figure markdown>
   <img class="screenshot" src="../../assets/mcpcast/wizard-review.svg" alt="Review step: four curated tools in a table, the selected tool's detail, the not-exposed list and the Never trust it blindly checklist." />
-  <figcaption>This is the real proposal <code>openai:gpt-5-mini</code> produced for the bookshelf API. It merged <code>search_books</code> and <code>list_books</code> into <code>find_books</code> (good) and three of its descriptions tell the agent to use <code>delete_book</code>, a tool the standard profile excluded. That is what the checklist is for.</figcaption>
+  <figcaption>This is the real proposal <code>openai:gpt-6.1-terra</code> produced for the bookshelf API. It merged <code>search_books</code> and <code>list_books</code> into <code>find_books</code> (good) and three of its descriptions tell the agent to use <code>delete_book</code>, a tool the standard profile excluded. That is what the checklist is for.</figcaption>
 </figure>
 
 !!! danger "Never trust it blindly"

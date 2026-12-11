@@ -6,7 +6,7 @@ description: "Runnable Promptise Foundry examples in the repository: tools, MCP 
 # Promptise Foundry Examples
 
 Runnable scripts in the [`examples/`](https://github.com/promptise-com/foundry/tree/main/examples)
-directory of the repository. Most make real model calls with `openai:gpt-5-mini`;
+directory of the repository. Most make real model calls with `openai:gpt-6.1-terra`;
 the tables say which run without a key, and which need Docker or extras.
 
 ## Running examples

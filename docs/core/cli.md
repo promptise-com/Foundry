@@ -28,17 +28,17 @@ Discover tools exposed by MCP servers without writing code.
 
 ```bash
 # List tools from an HTTP MCP server
-promptise list-tools --model-id openai:gpt-5-mini --http "name=my_tools url=http://localhost:8000/mcp"
+promptise list-tools --model-id openai:gpt-6.1-terra --http "name=my_tools url=http://localhost:8000/mcp"
 
 # List tools from a stdio MCP server
-promptise list-tools --model-id openai:gpt-5-mini --stdio "name=echo command=python args='-m mytools.server'"
+promptise list-tools --model-id openai:gpt-6.1-terra --stdio "name=echo command=python args='-m mytools.server'"
 ```
 
 ### Options
 
 | Flag | Description |
 |---|---|
-| `--model-id` | LLM model identifier (required, e.g. `openai:gpt-5-mini`) |
+| `--model-id` | LLM model identifier (required, e.g. `openai:gpt-6.1-terra`) |
 | `--stdio` | Add a stdio MCP server (repeatable) |
 | `--http` | Add an HTTP MCP server (repeatable) |
 | `--instructions` | Optional system prompt override |
@@ -130,13 +130,13 @@ Exit codes: `0` success, `1` runtime error, `2` configuration or usage error (al
 The inline REPL from earlier versions works unchanged. Any of its flags selects it: start an interactive session with inline MCP server specs, with no project and no `.superagent` file.
 
 ```bash
-promptise run --model-id openai:gpt-5-mini \
+promptise run --model-id openai:gpt-6.1-terra \
     --http "name=tools url=http://localhost:8000/mcp"
 ```
 
 | Flag | Description |
 |---|---|
-| `--model-id` | LLM model identifier (required, e.g. `openai:gpt-5-mini`) |
+| `--model-id` | LLM model identifier (required, e.g. `openai:gpt-6.1-terra`) |
 | `--stdio` | Add a stdio MCP server (repeatable) |
 | `--http` | Add an HTTP MCP server (repeatable) |
 | `--instructions` | Optional system prompt override |
@@ -156,7 +156,7 @@ Run an interactive agent session from a `.superagent` configuration file. CLI fl
 promptise agent config.superagent
 
 # Override model
-promptise agent config.superagent --model-id openai:gpt-5-mini
+promptise agent config.superagent --model-id openai:gpt-6.1-terra
 
 # With additional servers from CLI
 promptise agent config.superagent --http "name=extra url=http://localhost:9000/mcp"
@@ -232,7 +232,7 @@ It writes `promptise.toml`, `agent.py` (the `create_agent` factory, with one loc
 | `DIR` | Where to create the project (default: the current directory; created if missing) |
 | `--project` | Create a project instead of a `.superagent` file |
 | `--name` | The project name (default: the directory's name) |
-| `--model` | The model string (default: `openai:gpt-5-mini`). Also sets `[env] required` to that provider's API key |
+| `--model` | The model string (default: `openai:gpt-6.1-terra`). Also sets `[env] required` to that provider's API key |
 | `--force` | Overwrite existing files |
 
 ### `promptise init` -- Generate a .superagent File
@@ -256,7 +256,7 @@ promptise init -o advanced.superagent -t advanced --force
 | `--template`, `-t` | Template type: `basic`, `http`, `stdio`, `cross-agent`, `advanced` |
 | `--force/--no-force` | Overwrite existing files |
 
-Every template uses `openai:gpt-5-mini` and passes `promptise validate <file> --allow-missing-env`
+Every template uses `openai:gpt-6.1-terra` and passes `promptise validate <file> --allow-missing-env`
 as generated (without the flag, `validate` lists the `${VAR}`s you still have to set).
 `cross-agent` and `advanced` also write the specialist files their `cross_agents` section names,
 in `agents/` next to the output file: `math_agent.superagent` and `research_agent.superagent`,
@@ -337,7 +337,7 @@ promptise mcpcast openapi.yaml --no-curate --serve -t http
 | `--approval` | Who approves gated calls: `elicitation`, `pending` (default: `pending` with `--auth api-key`, `elicitation` otherwise) |
 | `--name` | Server name (default: derived from the spec title) |
 | `--curate/--no-curate` | LLM-assisted tool design (default: `--curate`); `--no-curate` is fully offline and maps one tool per operation |
-| `--model` | Model for curation and `--eval` (default: `openai:gpt-5-mini`). Any provider string works -- `azure:chat-prod`, `foundry:Llama-3.3-70B-Instruct`, `bedrock:...` -- see [`promptise models`](#promptise-models-model-providers) |
+| `--model` | Model for curation and `--eval` (default: `openai:gpt-6.1-terra`). Any provider string works -- `azure:chat-prod`, `foundry:Llama-3.3-70B-Instruct`, `bedrock:...` -- see [`promptise models`](#promptise-models-model-providers) |
 | `--max-tools` | Tool budget (default: 25 with curation; unlimited with `--no-curate`) |
 | `--review` | Print the kept / not-exposed tables and confirm before writing. Every cell that comes from the spec, the plan or the model (tool names, descriptions, paths, parameter names, operation ids, drop reasons) is rendered inert: Rich markup is escaped and terminal control characters (ESC, the C1 range, DEL) become spaces, so a hostile spec cannot blank or rewrite the row of a destructive tool before you confirm |
 | `--yes`, `-y` | With `--review`: write without asking |
@@ -375,7 +375,7 @@ promptise models list
 promptise models check azure:chat-prod
 
 # The same, plus a real one-token call to the model
-promptise models check openai:gpt-5-mini --ping
+promptise models check openai:gpt-6.1-terra --ping
 
 # Export lines for a provider, with placeholders and where to find each value
 promptise models env azure
@@ -603,7 +603,7 @@ promptise run --model-id azure:chat-prod --http "name=tools url=http://localhost
 
 ```bash
 # Check what tools an MCP server exposes
-promptise list-tools --model-id openai:gpt-5-mini \
+promptise list-tools --model-id openai:gpt-6.1-terra \
     --http "name=my_tools url=http://localhost:8000/mcp"
 ```
 
@@ -611,7 +611,7 @@ promptise list-tools --model-id openai:gpt-5-mini \
 
 ```bash
 # Inline servers (no .superagent file)
-promptise run --model-id openai:gpt-5-mini \
+promptise run --model-id openai:gpt-6.1-terra \
     --http "name=tools url=http://localhost:8000/mcp"
 
 # From a .superagent file

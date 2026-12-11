@@ -29,7 +29,7 @@ async def my_approver(request):
 
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     approval=ApprovalPolicy(
         tools=["send_email", "delete_*", "payment_*"],
         handler=CallbackApprovalHandler(my_approver),
@@ -112,7 +112,7 @@ policy = ApprovalPolicy(
 ```python
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     approval=policy,
 )
 ```
@@ -559,7 +559,7 @@ async def ask_human(request):
     return input("Approve? [y/N] ").strip().lower() == "y"
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "petstore": StdioServerSpec(
             command="python",
@@ -774,7 +774,7 @@ from promptise.runtime import ProcessConfig, TriggerConfig
 from promptise import ApprovalPolicy, WebhookApprovalHandler
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process customer refunds. Amounts over $500 need manager approval.",
     triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
     approval=ApprovalPolicy(

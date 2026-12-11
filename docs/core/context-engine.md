@@ -10,11 +10,11 @@ Unified context assembly with token budgeting. Controls exactly what the LLM see
 ```python
 from promptise import build_agent, ContextEngine
 
-engine = ContextEngine(model="openai:gpt-5-mini")
+engine = ContextEngine(model="openai:gpt-6.1-terra")
 engine.add_layer("company_policy", priority=7, content="Never share customer data outside the company.")
 
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", context_engine=engine,
+    servers=servers, model="openai:gpt-6.1-terra", context_engine=engine,
 )
 ```
 
@@ -87,7 +87,7 @@ engine = ContextEngine(tokenizer=MyTokenizer())
 Add domain-specific context at any priority level:
 
 ```python
-engine = ContextEngine(model="openai:gpt-5-mini")
+engine = ContextEngine(model="openai:gpt-6.1-terra")
 
 # Company knowledge: high priority, always included
 engine.add_layer("company_policy", priority=7, content="Never share customer data outside the company...", required=True)
@@ -126,7 +126,7 @@ for layer in report.layers:
 
 ```python
 ContextEngine(
-    model="openai:gpt-5-mini",         # Auto-detect the window (400K, input capped at 272K)
+    model="openai:gpt-6.1-terra",         # Auto-detect the window (400K, input capped at 272K)
     model_context_window=128_000,       # Or set explicitly (no input cap applied)
     response_reserve=4096,              # Reserve tokens for the response
     tokenizer=my_tokenizer,             # Custom token counter

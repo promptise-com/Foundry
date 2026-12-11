@@ -18,14 +18,14 @@ Example:
     >>>
     >>> # Simple usage
     >>> agent = await build_agent(
-    ...     model="anthropic:claude-opus-4.5",
+    ...     model="anthropic:claude-opus-5-5",
     ...     instructions="You are a coding assistant.",
     ...     sandbox=True
     ... )
     >>>
     >>> # Advanced configuration
     >>> agent = await build_agent(
-    ...     model="anthropic:claude-opus-4.5",
+    ...     model="anthropic:claude-opus-5-5",
     ...     instructions="...",
     ...     sandbox={
     ...         "backend": "gvisor",

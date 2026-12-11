@@ -25,7 +25,7 @@ scanner.warmup()
 
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     guardrails=scanner,
 )
 ```
@@ -94,7 +94,7 @@ scanner = PromptiseSecurityScanner(
 ```python
 agent = await build_agent(
     servers={...},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     guardrails=scanner,   # or guardrails=True for PromptiseSecurityScanner.default()
 )
 ```
@@ -576,7 +576,7 @@ agent = await build_agent(..., guardrails=scanner)
 # Prompt-level
 from promptise.prompts import prompt, guard
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(scanner)
 async def analyze(text: str) -> str:
     """Analyze: {text}"""
@@ -651,7 +651,7 @@ A tool result is where *indirect* prompt injection arrives: a web page, an email
 
 ```python
 scanner = PromptiseSecurityScanner.default(scan_tool_results=True)
-agent = await build_agent(servers={...}, model="openai:gpt-5-mini", guardrails=scanner)
+agent = await build_agent(servers={...}, model="openai:gpt-6.1-terra", guardrails=scanner)
 ```
 
 - Every enabled head runs on the result, the injection model included.

@@ -40,13 +40,13 @@ from promptise.cross_agent import CrossAgent
 async def main():
     # A specialist peer that only does research.
     researcher = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You research questions and return a short, sourced summary.",
     )
 
     # The planner delegates to the peer and carries a verifiable identity.
     planner = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Plan the work. Delegate research to your peer when useful.",
         identity=AgentIdentity.auto(),   # local id, or Entra/AWS/GCP/SPIFFE/OIDC
         cross_agents={

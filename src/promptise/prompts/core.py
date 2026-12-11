@@ -18,7 +18,7 @@ Example::
     from promptise.prompts.context import user_context, tool_context
     from promptise.prompts.strategies import chain_of_thought, analyst
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     @context(user_context(), tool_context())
     @guard(content_filter(blocked=["secret"]), length(max_length=2000))
     async def analyze(text: str) -> str:
@@ -301,7 +301,7 @@ class Prompt:
         self,
         fn: Callable[..., Any],
         *,
-        model: str = "openai:gpt-5-mini",
+        model: str = "openai:gpt-6.1-terra",
         observe: Any = False,
         description: str | None = None,
     ) -> None:
@@ -814,8 +814,14 @@ class Prompt:
 
             usage = getattr(raw_msg, "usage_metadata", None) or {}
             _raw_content = raw_msg.content if hasattr(raw_msg, "content") else str(raw_msg)
+            # A list of content blocks (OpenAI Responses API, Anthropic with
+            # extended thinking) is read as its text, not as repr(list).
+            from ..streaming import content_text
+
             raw_output: str = (
-                _raw_content if isinstance(_raw_content, str) else str(_raw_content or "")
+                _raw_content
+                if isinstance(_raw_content, str)
+                else content_text(_raw_content) or str(_raw_content or "")
             )
 
             # 11. Strategy parsing
@@ -967,7 +973,7 @@ class Prompt:
 
 
 def prompt(
-    model: str = "openai:gpt-5-mini",
+    model: str = "openai:gpt-6.1-terra",
     *,
     observe: Any = False,
     inspect: _Inspector | None = None,
@@ -981,15 +987,15 @@ def prompt(
 
     Usage::
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def summarize(text: str, max_words: int = 100) -> str:
             \"""Summarize in {max_words} words: {text}\"""
 
         result = await summarize("long article...")
 
     Args:
-        model: LLM model identifier (e.g. ``"openai:gpt-4o"``,
-            ``"anthropic:claude-sonnet-4-20250514"``).
+        model: LLM model identifier (e.g. ``"openai:gpt-6.1-terra"``,
+            ``"anthropic:claude-sonnet-5-5"``).
         observe: Record each call (start, end, error, guard blocks,
             context providers) as timeline events with a
             :class:`~promptise.prompts.observe.PromptObserver`.  ``True``
@@ -1026,7 +1032,7 @@ def constraint(text: str) -> Callable[..., Any]:
 
     Usage::
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         @constraint("Must cite at least 2 sources")
         @constraint("Under 300 words")
         async def write_argument(topic: str) -> str:

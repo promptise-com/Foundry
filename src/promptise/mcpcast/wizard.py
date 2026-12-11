@@ -136,7 +136,7 @@ __all__ = [
     "run_wizard",
 ]
 
-DEFAULT_MODEL = "openai:gpt-5-mini"
+DEFAULT_MODEL = "openai:gpt-6.1-terra"
 """The curation model when none is chosen (the CLI's ``--model`` default)."""
 
 STEP_NAMES: tuple[str, ...] = ("API spec", "Model", "Safety", "Auth", "Project", "Review", "Write")
@@ -1149,8 +1149,8 @@ step 6 exists.
 CI, or an air-gapped machine.
 
 The model's provider key is read from `.env` in the directory you run from, or from the \
-environment — never typed here. Any provider works: `openai:gpt-5-mini`, \
-`anthropic:claude-sonnet-4.5`, `azure:<deployment>`, `ollama:llama3` … \
+environment — never typed here. Any provider works: `openai:gpt-6.1-terra`, \
+`anthropic:claude-sonnet-5-5`, `azure:<deployment>`, `ollama:llama3` … \
 `promptise models list` shows them all, `promptise models env <provider>` prints the \
 variables to set.
 """

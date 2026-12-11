@@ -12,7 +12,7 @@ from promptise.runtime import AgentProcess, ProcessConfig
 from promptise.runtime.config import ContextConfig, JournalConfig
 
 process = AgentProcess("pipeline-watch", ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Check the pipeline. Record what you found with update_state.",
     context=ContextConfig(
         initial_state={"pipeline_status": "unknown", "check_count": 0},
@@ -230,7 +230,7 @@ In a `.agent` manifest, `world:` sets `initial_state` and the `context:` block t
 
 ```yaml
 name: pipeline-watch
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: Check the pipeline and record its status.
 world:
   pipeline_status: unknown

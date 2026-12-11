@@ -16,7 +16,7 @@ one-line change, and it touches nothing else.
 from promptise import build_agent
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},   # your MCP servers, unchanged
 )
 ```
@@ -28,7 +28,7 @@ from promptise import build_agent
 from promptise.identity import AgentIdentity
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},   # your MCP servers, unchanged
     identity=AgentIdentity("billing-bot", name="Billing Bot", owner="payments"),
 )

@@ -137,7 +137,7 @@ invocation carries a user's token, the tool calls are made as that user:
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "crm": HTTPServerSpec(url="https://crm.internal/mcp", bearer_token=SERVICE_TOKEN),
         "search": HTTPServerSpec(
@@ -251,7 +251,7 @@ agent = await build_agent(
             bearer_token="eyJ...",
         ),
     },
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
 )
 ```
 

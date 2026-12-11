@@ -52,7 +52,7 @@ from promptise.cache import SemanticCache
 async def main():
     # A specialist peer with its own per-user memory + cache.
     researcher = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"search": HTTPServerSpec(url="http://localhost:8001/mcp")},
         instructions="You are a research specialist. Use tools to find facts.",
         memory=ChromaProvider(persist_directory="./researcher-memory"),
@@ -61,7 +61,7 @@ async def main():
 
     # The orchestrator delegates to the peer via cross_agents.
     orchestrator = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"tickets": HTTPServerSpec(url="http://localhost:8002/mcp")},
         instructions="Delegate research to the researcher, then answer.",
         cross_agents={

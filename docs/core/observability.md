@@ -14,7 +14,7 @@ from promptise.config import HTTPServerSpec
 # Simple: turn on observability with defaults
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     observe=True,
 )
 
@@ -78,7 +78,7 @@ config = ObservabilityConfig(
 
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     observe=config,
 )
 ```
@@ -213,7 +213,7 @@ config = ObservabilityConfig(
     transporters=[TransporterType.HTML, TransporterType.PROMETHEUS],
 )
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", observe=config,
+    servers=servers, model="openai:gpt-6.1-terra", observe=config,
 )
 ```
 
@@ -337,9 +337,9 @@ The `OTLP` transporter exports each agent run as **one trace**:
 
 ```text
 invoke_agent shop                    3.7 s   enduser.id=customer-42  session.id=q1
-├── chat gpt-5-mini                  1.4 s   gen_ai.usage.input_tokens=288
+├── chat gpt-6.1-terra               1.4 s   gen_ai.usage.input_tokens=288
 ├── execute_tool check_stock         0.8 s   gen_ai.tool.name=check_stock
-└── chat gpt-5-mini                  1.5 s
+└── chat gpt-6.1-terra               1.5 s
 ```
 
 - The run span lasts from `agent.input` to `agent.output` (or `agent.error`); each LLM call (`llm.start` → `llm.end`) and tool call (`tool.call` → `tool.result` / `tool.error`) is a child span with its real start and end time, so span durations are the latencies.

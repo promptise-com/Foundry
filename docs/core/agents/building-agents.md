@@ -19,7 +19,7 @@ async def main():
         servers={
             "weather": HTTPServerSpec(url="http://localhost:8000/mcp"),
         },
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
     )
 
     result = await agent.ainvoke({
@@ -32,7 +32,7 @@ asyncio.run(main())
 ```
 
 !!! info "You need an API key first"
-    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../../core/agents/models.md#in-code-model): `Model("gpt-5-mini", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
+    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../../core/agents/models.md#in-code-model): `Model("gpt-6.1-terra", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
 
 ## Concepts
 
@@ -58,7 +58,7 @@ agent = await build_agent(
         "files": StdioServerSpec(command="python", args=["-m", "file_server"]),
         "api":   HTTPServerSpec(url="https://api.example.com/mcp"),
     },
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
 
     # Optional -----------------------------------------------
     instructions="You are a helpful data analyst.",
@@ -80,7 +80,7 @@ agent = await build_agent(
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `servers` | `Mapping[str, ServerSpec] \| None` | `None` | Named MCP server connections. Leave it out for an agent without MCP tools. See [Server Configuration](server-specs.md). |
-| `model` | `str \| Model \| BaseChatModel \| Runnable` | **required** | A provider string (e.g. `"openai:gpt-5-mini"`), a `Model(...)`, a `FallbackChain`, a chat model instance, or any Runnable. See [Models & Providers](models.md). |
+| `model` | `str \| Model \| BaseChatModel \| Runnable` | **required** | A provider string (e.g. `"openai:gpt-6.1-terra"`), a `Model(...)`, a `FallbackChain`, a chat model instance, or any Runnable. See [Models & Providers](models.md). |
 | `instructions` | `str \| Prompt \| PromptSuite \| None` | `None` (the [default prompt](../default-prompt.md)) | System prompt. Accepts a plain string, a `Prompt`, or a `PromptSuite`. |
 | `identity` | `AgentIdentity \| None` | `None` | Who the agent is. Its id is recorded on every tool call and LLM turn; a verifiable identity (Entra, AWS, GCP, SPIFFE, OIDC) also presents a signed credential to HTTP/SSE MCP servers that have no bearer of their own. See [Agent Identity](../../identity/overview.md). |
 | `trace_tools` | `bool` | `False` | Print each tool invocation and result to stdout. Covers MCP, cross-agent, sandbox and `extra_tools` tools, and calls answered from an earlier result (`ContextCompaction(reuse_results=...)`), printed as reused. |
@@ -148,7 +148,7 @@ async def get_order(order_id: str, caller: CallerContext) -> dict:
 
 agent = await build_agent(
     servers={"crm": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     extra_tools=[get_order],
 )
 ```
@@ -218,7 +218,7 @@ When `observe=True` is passed to `build_agent()`, the agent records every LLM tu
 
 ```python
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", observe=True
+    servers=servers, model="openai:gpt-6.1-terra", observe=True
 )
 
 result = await agent.ainvoke({"messages": [{"role": "user", "content": "Hello"}]})
@@ -239,7 +239,7 @@ When `observe=True`, the agent internally creates a `PromptiseCallbackHandler` t
 
 ```python
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", observe=True
+    servers=servers, model="openai:gpt-6.1-terra", observe=True
 )
 
 result = await agent.ainvoke({"messages": [{"role": "user", "content": "Hello"}]})
@@ -282,13 +282,13 @@ from promptise.memory import InMemoryProvider
 # Build a peer agent first
 researcher = await build_agent(
     servers={"search": HTTPServerSpec(url="http://localhost:8001/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
 )
 
 # Build the main agent with all capabilities
 agent = await build_agent(
     servers={"files": HTTPServerSpec(url="http://localhost:8002/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     observe=True,
     memory=InMemoryProvider(),
     memory_auto_store=True,
@@ -317,7 +317,7 @@ scanner = PromptiseSecurityScanner.default()
 scanner.warmup()  # Pre-load models at startup, not on first message
 
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", guardrails=scanner,
+    servers=servers, model="openai:gpt-6.1-terra", guardrails=scanner,
 )
 ```
 
@@ -347,7 +347,7 @@ scanner = PromptiseSecurityScanner(
 )
 
 agent = await build_agent(
-    servers=servers, model="openai:gpt-5-mini", guardrails=scanner,
+    servers=servers, model="openai:gpt-6.1-terra", guardrails=scanner,
 )
 ```
 
@@ -485,7 +485,7 @@ from promptise.runtime import (
 )
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Monitor the data pipeline.",
     servers={"tools": {"type": "http", "url": "http://localhost:8000/mcp"}},
     triggers=[
@@ -559,7 +559,7 @@ See the full [Agent Runtime](../../runtime/index.md) docs for architecture, stat
 | `PromptiseSecurityScanner` | `from promptise import PromptiseSecurityScanner` | Composable security scanner for input/output guardrails. |
 
 !!! tip "Model strings"
-    Promptise uses LangChain's `init_chat_model()` under the hood, so any provider string it accepts works here: `"openai:gpt-5-mini"`, `"anthropic:claude-sonnet-5-5"`, `"ollama:llama3"`, etc.
+    Promptise uses LangChain's `init_chat_model()` under the hood, so any provider string it accepts works here: `"openai:gpt-6.1-terra"`, `"anthropic:claude-sonnet-5-5"`, `"ollama:llama3"`, etc.
 
 !!! tip "Empty server dict"
     Passing an empty `servers={}` is valid. The agent runs without MCP tools: useful when you only need `extra_tools` or `cross_agents`.

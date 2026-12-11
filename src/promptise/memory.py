@@ -22,7 +22,7 @@ Example — auto-injection with ChromaDB::
     provider = ChromaProvider(persist_directory=".promptise/chroma")
     agent = await build_agent(
         servers={...},
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         memory=provider,
     )
     # Every ainvoke now automatically searches memory and injects context.

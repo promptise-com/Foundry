@@ -14,7 +14,7 @@ from promptise.runtime import AgentProcess, ProcessConfig, SecretScopeConfig
 from promptise.runtime.config import JournalConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process payments.",
     secrets=SecretScopeConfig(
         enabled=True,
@@ -49,7 +49,7 @@ The same in a `.agent` manifest:
 
 ```yaml
 name: payments
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: Process payments.
 secrets:
   enabled: true

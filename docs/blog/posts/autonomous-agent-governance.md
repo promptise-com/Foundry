@@ -74,7 +74,7 @@ from promptise.runtime import (
 
 async def main():
     config = ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Triage and resolve open support tickets until the queue is clear.",
         # 1) Budget: cap cost and destructive actions
         budget=BudgetConfig(

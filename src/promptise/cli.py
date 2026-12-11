@@ -2,7 +2,7 @@
 CLI for promptise: list tools and run an interactive agent session.
 
 Notes:
-    - The CLI path uses provider id strings for models (e.g., "openai:gpt-5-mini"),
+    - The CLI path uses provider id strings for models (e.g., "openai:gpt-6.1-terra"),
       which `init_chat_model` handles. In code, you can pass a model instance.
     - Model is REQUIRED (no fallback).
     - Usage for repeated server specs:
@@ -184,7 +184,9 @@ def _extract_final_answer(result: Any) -> str:
 def list_tools(
     model_id: Annotated[
         str,
-        typer.Option("--model-id", help="REQUIRED model provider id (e.g., 'openai:gpt-5-mini')."),
+        typer.Option(
+            "--model-id", help="REQUIRED model provider id (e.g., 'openai:gpt-6.1-terra')."
+        ),
     ],
     stdio: Annotated[
         list[str] | None,
@@ -354,7 +356,7 @@ def run(
         str | None,
         typer.Option(
             "--model-id",
-            help="Start the inline MCP chat with this model (e.g. 'openai:gpt-5-mini').",
+            help="Start the inline MCP chat with this model (e.g. 'openai:gpt-6.1-terra').",
         ),
     ] = None,
     stdio: Annotated[
@@ -559,7 +561,7 @@ def agent(
 
     Examples:
         promptise agent my_agent.superagent
-        promptise agent my_agent.superagent --model-id "openai:gpt-5-mini"
+        promptise agent my_agent.superagent --model-id "openai:gpt-6.1-terra"
         promptise agent my_agent.superagent --no-trace
     """
     from .superagent import SuperAgentLoader, build_superagent
@@ -935,7 +937,7 @@ def init(
     model: Annotated[
         str,
         typer.Option("--model", help="With --project: the model the agent uses."),
-    ] = "openai:gpt-5-mini",
+    ] = "openai:gpt-6.1-terra",
 ) -> None:
     """Generate a template .superagent file, or a new project with --project.
 
@@ -991,7 +993,7 @@ def init(
         "basic": """version: "1.0"
 
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
   instructions: "You are a helpful assistant."
   trace: true
 
@@ -1004,7 +1006,7 @@ servers:
         "http": """version: "1.0"
 
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
   instructions: "You are a helpful assistant with access to external tools."
   trace: true
 
@@ -1022,7 +1024,7 @@ servers:
         "stdio": """version: "1.0"
 
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
   instructions: "You are a helpful assistant with local tools."
   trace: true
 
@@ -1042,7 +1044,7 @@ servers:
         "cross-agent": """version: "1.0"
 
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
   instructions: "You are a coordinator agent that can delegate to specialists."
   trace: true
 
@@ -1067,7 +1069,7 @@ agent:
   # Detailed model configuration
   model:
     provider: openai
-    name: gpt-5-mini
+    name: gpt-6.1-terra
     api_key: ${OPENAI_API_KEY}
     max_tokens: 4096
     timeout: 60
@@ -1154,7 +1156,7 @@ def _specialist_template(instructions: str, server: str, port: int) -> str:
 
 # A specialist the coordinator delegates to (see its cross_agents section).
 agent:
-  model: "openai:gpt-5-mini"
+  model: "openai:gpt-6.1-terra"
   instructions: "{instructions}"
 
 servers:
@@ -1194,7 +1196,7 @@ _INIT_CROSS_AGENT_FILES: dict[str, dict[str, str]] = {
 _PROFILES = ("read-only", "standard", "full")
 _AUTH_MODES = ("passthrough", "env-token", "api-key", "none")
 _APPROVAL_MODES = ("elicitation", "pending")
-_MCPCAST_MODEL = "openai:gpt-5-mini"
+_MCPCAST_MODEL = "openai:gpt-6.1-terra"
 _MCPCAST_EVAL_TASKS = (
     20  # == promptise.mcpcast.readiness.DEFAULT_EVAL_TASKS (kept lazy-import free)
 )

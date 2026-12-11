@@ -48,7 +48,7 @@ import asyncio
 from promptise import build_agent
 
 async def main():
-    agent = await build_agent(model="openai:gpt-5-mini", instructions="Be concise.")
+    agent = await build_agent(model="openai:gpt-6.1-terra", instructions="Be concise.")
     ...
 
 asyncio.run(main())   # OPENAI_API_KEY comes from .env
@@ -221,7 +221,7 @@ Before running anything:
 
 ```bash
 promptise models check azure:chat-prod          # what resolves, what is missing, where to find it
-promptise models check openai:gpt-5-mini --ping # plus a real one-token call
+promptise models check openai:gpt-6.1-terra --ping # plus a real one-token call
 ```
 
 When the string is not usable the command lists every problem with its fix
@@ -231,7 +231,7 @@ missing credential names the variable, where its value lives in the
 provider's console, and the three ways to supply it:
 
 ```text
-Cannot use model openai:'gpt-5-mini' (OpenAI) yet:
+Cannot use model openai:'gpt-6.1-terra' (OpenAI) yet:
   - OPENAI_API_KEY is not set: platform.openai.com → API keys (e.g. sk-...)
   - put OPENAI_API_KEY in a .env file next to your script (loaded automatically, never
     overrides a set variable), export it, or pass it in code: Model(..., api_key=) — see

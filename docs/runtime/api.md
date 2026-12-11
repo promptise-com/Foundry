@@ -22,7 +22,7 @@ async def main():
         await client.deploy(
             "monitor",
             {
-                "model": "openai:gpt-5-mini",
+                "model": "openai:gpt-6.1-terra",
                 "instructions": "Watch the data pipelines and report problems.",
                 "triggers": [{"type": "cron", "cron_expression": "*/5 * * * *"}],
                 "inbox": {"enabled": True},
@@ -266,7 +266,7 @@ curl -X POST http://localhost:9100/api/v1/processes \
   -d '{
     "name": "incident-handler",
     "config": {
-        "model": "openai:gpt-5-mini",
+        "model": "openai:gpt-6.1-terra",
         "instructions": "Handle infrastructure incidents.",
         "triggers": [{"type": "webhook", "webhook_path": "/incidents", "webhook_port": 9091}],
         "budget": {"enabled": true, "max_tool_calls_per_day": 500}
@@ -284,7 +284,7 @@ The `config` object follows `ProcessConfig`:
 
 ```json
 {
-    "model": "openai:gpt-5-mini",
+    "model": "openai:gpt-6.1-terra",
     "instructions": "Your agent instructions here.",
     "servers": {
         "tools": {"url": "http://tools:8080/mcp", "transport": "streamable-http"}
@@ -606,7 +606,7 @@ asyncio.run(main())
 from promptise.runtime import OrchestrationAPIError, OrchestrationClient
 
 async with OrchestrationClient("http://localhost:9100", token="my-token") as client:
-    await client.deploy("monitor", {"model": "openai:gpt-5-mini", "instructions": "Monitor pipelines."}, start=True)
+    await client.deploy("monitor", {"model": "openai:gpt-6.1-terra", "instructions": "Monitor pipelines."}, start=True)
 
     answer = await client.ask("monitor", "What anomalies have you found?", timeout=60)
     print(answer)  # the answer text, or None if the agent didn't answer in time

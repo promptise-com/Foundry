@@ -33,7 +33,7 @@ Promptise makes each lever a parameter on the same constructor. You do not wire 
 ```python
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     optimize_tools="semantic",  # per-query tool selection, biggest saving
 )
 ```
@@ -69,7 +69,7 @@ from promptise.config import HTTPServerSpec
 async def main():
     # All three cost levers + observability on one build_agent() call.
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
         cache=SemanticCache(),        # per_user scope by default → tenant-isolated
         optimize_tools="semantic",    # per-query tool selection, 40-70% fewer tool tokens

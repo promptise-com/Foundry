@@ -36,8 +36,13 @@ class TestValidateUrlNotPrivate:
 
     def test_accepts_public_url(self):
         """Public URLs should pass without error."""
-        # Use a well-known public domain
-        _validate_url_not_private("https://api.github.com/repos")
+        import socket
+
+        # The answer is fixed here: a CI runner's resolver can answer a public
+        # name with a loopback address, and the test must not depend on it.
+        fake_info = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", ("140.82.112.6", 443))]
+        with patch("socket.getaddrinfo", return_value=fake_info):
+            _validate_url_not_private("https://api.github.com/repos")
 
     def test_rejects_empty_hostname(self):
         with pytest.raises(ValueError, match="Invalid URL"):
@@ -46,7 +51,12 @@ class TestValidateUrlNotPrivate:
     def test_handles_unresolvable_hostname(self):
         """Unresolvable hostnames should not crash — let httpx handle the error."""
         # This should return without error (gaierror caught internally)
-        _validate_url_not_private("https://this-domain-definitely-does-not-exist-xyz123.com/api")
+        import socket
+
+        with patch("socket.getaddrinfo", side_effect=socket.gaierror("no such host")):
+            _validate_url_not_private(
+                "https://this-domain-definitely-does-not-exist-xyz123.com/api"
+            )
 
     def test_rejects_169_254_metadata(self):
         """AWS metadata endpoint (link-local) should be rejected."""

@@ -18,7 +18,7 @@ petstore.yaml ──▶ parse ──▶ classify (risk) ──▶ plan ──▶
 1. **Generate** `generated/` from `petstore.yaml` under the `full` profile with `--auth none`:
    all 11 operations become tools, the 6 that write or delete are `requires_approval=True`,
    and the plan records every operation it leaves out with a reason.
-2. **Real agent, real transport, real API** — `build_agent("openai:gpt-5-mini")` launches
+2. **Real agent, real transport, real API** — `build_agent("openai:gpt-6.1-terra")` launches
    `generated/server.py` over MCP stdio and answers *"Which pets are currently available?"*
    by calling the live `petstore3.swagger.io` API through `find_pets_by_status`.
 3. **Approval gate** — in-process with `TestClient`, `delete_pet` is **denied** when no

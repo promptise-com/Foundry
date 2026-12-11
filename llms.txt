@@ -9,7 +9,7 @@
 
 Key facts:
 
-- `await build_agent(model="openai:gpt-5-mini", extra_tools=[...], servers={...})`
+- `await build_agent(model="openai:gpt-6.1-terra", extra_tools=[...], servers={...})`
   returns a `PromptiseAgent`; run it with `await agent.ainvoke({"messages": [...]})`
   or `await agent.chat(message, session_id=...)`, and `await agent.shutdown()`.
 - Python functions become tools with `from promptise import tool`. MCP servers are

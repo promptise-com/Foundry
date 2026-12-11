@@ -40,7 +40,7 @@ _ENV_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*(?::-[^}]*)?\}")
 def check_process_model(value: Any, *, argument: str = "ProcessConfig.model") -> Any:
     """*value* if it can be a process's model, else ``ValueError``.
 
-    A model id string (``"openai:gpt-5-mini"``), a :class:`promptise.Model`,
+    A model id string (``"openai:gpt-6.1-terra"``), a :class:`promptise.Model`,
     or a model object as :func:`~promptise.agent.build_agent` takes it: a
     LangChain chat model (``promptise.testing.ScriptedModel`` among them),
     a :class:`~promptise.FallbackChain` or another ``Runnable``.
@@ -54,7 +54,7 @@ def check_process_model(value: Any, *, argument: str = "ProcessConfig.model") ->
     if isinstance(value, (Model, Runnable)):
         return value
     raise ValueError(
-        f"{argument} takes a model id such as 'openai:gpt-5-mini', a chat model or a "
+        f"{argument} takes a model id such as 'openai:gpt-6.1-terra', a chat model or a "
         f"promptise.Model, not {type(value).__name__}"
     )
 
@@ -90,7 +90,7 @@ def model_label(model: Any) -> str:
 
     A model id is returned as it is; a :class:`promptise.Model` as its
     ``str()`` (which never shows the key); a model object as its class and
-    model name (``"ChatOpenAI(gpt-5-mini)"``, ``"ScriptedModel(scripted)"``).
+    model name (``"ChatOpenAI(gpt-6.1-terra)"``, ``"ScriptedModel(scripted)"``).
     """
     if isinstance(model, str):
         return model
@@ -1196,7 +1196,7 @@ class ProcessConfig(BaseModel):
     Composes all atomic configs and adds process-level settings.
 
     Attributes:
-        model: The agent's model: a model id (e.g. ``openai:gpt-5-mini``),
+        model: The agent's model: a model id (e.g. ``openai:gpt-6.1-terra``),
             or in code a model object as :func:`~promptise.agent.build_agent`
             takes it (a LangChain chat model such as
             ``promptise.testing.ScriptedModel``, a :class:`promptise.Model`,
@@ -1268,7 +1268,7 @@ class ProcessConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     model: Any = Field(
-        "openai:gpt-5-mini",
+        "openai:gpt-6.1-terra",
         description="LLM model ID (or, in code, a chat model / promptise.Model; not serialised)",
     )
     instructions: str | None = Field(None, description="System prompt")

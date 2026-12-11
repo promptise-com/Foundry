@@ -85,7 +85,7 @@ async def main() -> None:
     )  # surface 1: memory retrieval, local embeddings
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
         memory=memory,
         optimize_tools=ToolOptimizationConfig(

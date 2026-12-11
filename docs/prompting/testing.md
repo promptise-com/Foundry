@@ -17,7 +17,7 @@ from promptise.prompts.context import context, user_context, UserContext
 
 inspector = PromptInspector()
 
-@prompt(model="openai:gpt-5-mini", inspect=inspector)
+@prompt(model="openai:gpt-6.1-terra", inspect=inspector)
 @context(user_context())
 async def analyze_sentiment(text: str) -> str:
     """Analyze the sentiment of this text: {text}"""

@@ -59,7 +59,7 @@ async def main() -> None:
 
     agent = await build_agent(
         servers={},  # no MCP tools needed for this demo
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a per-tenant knowledge assistant. Answer only from retrieved context.",
         memory=knowledge,
         memory_auto_store=True,  # store each exchange under the caller's isolation key
@@ -124,7 +124,7 @@ knowledge = ChromaProvider(
 
 agent = await build_agent(
     servers={},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=knowledge,
 )
 ```

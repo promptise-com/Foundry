@@ -20,7 +20,7 @@ async def add_house_rules(ctx: HookContext) -> None:
     ctx.set("prompt", ctx.data["prompt"] + "\n\nAnswer in one sentence.")
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You are a helpful assistant.",
     hooks=[
         HookConfig(event="user_prompt_submit", callback=no_passwords, priority=10),

@@ -68,7 +68,7 @@ which is which:
 
 | Step | Needs | Where it goes |
 |---|---|---|
-| **Generating** the server: `promptise mcpcast openapi.json` | A key for the **curation model**, the LLM that designs the tool surface. The default is `openai:gpt-5-mini`, so `OPENAI_API_KEY`; `--model <provider>:<model>` switches to anything in the [provider table](../getting-started/configuration.md#every-providers-variables). **With `--no-curate` no key is needed at all**: the plan is derived deterministically from the spec, fully offline. | `.env` in the directory you run from, or the environment: [Configuration & Secrets](../getting-started/configuration.md) explains both. `promptise models check openai:gpt-5-mini` tells you whether it is picked up. |
+| **Generating** the server: `promptise mcpcast openapi.json` | A key for the **curation model**, the LLM that designs the tool surface. The default is `openai:gpt-6.1-terra`, so `OPENAI_API_KEY`; `--model <provider>:<model>` switches to anything in the [provider table](../getting-started/configuration.md#every-providers-variables). **With `--no-curate` no key is needed at all**: the plan is derived deterministically from the spec, fully offline. | `.env` in the directory you run from, or the environment: [Configuration & Secrets](../getting-started/configuration.md) explains both. `promptise models check openai:gpt-6.1-terra` tells you whether it is picked up. |
 | `--eval` (Agent Readiness) | The same model key: it runs a real agent over the server. If your API needs auth, also `MCPCAST_EVAL_AUTHORIZATION='Bearer <token>'` so the live reads reach it. `--review` needs nothing extra. | Same. |
 | The **generated server** calling **your API** | Your API's own credential: nothing to do with any LLM. `--auth` decides how it arrives: `passthrough` forwards each caller's `Authorization` header (HTTP transport only); `env-token` reads one `MCPCAST_UPSTREAM_TOKEN='Bearer …'` from the server's environment (the mode for stdio/desktop clients; binds loopback only unless `--public`); `api-key` authenticates MCP clients with `MCPCAST_CLIENT_KEYS` and maps each tenant to an upstream token in `MCPCAST_UPSTREAM_TOKENS`; `none` sends nothing and refuses to bind to anything but loopback. | The client's `env` block (Claude Desktop / Claude Code / Cursor) or the server's environment (HTTP). Never in `mcpcast.plan.yaml` or `server.py`: the generated code only *reads* it. |
 
@@ -376,7 +376,7 @@ promptise mcpcast http://127.0.0.1:8765/openapi.json \
 
 ```text
 Parsed 9 operations from http://127.0.0.1:8765/openapi.json; profile=standard auth=env-token
-Curating with openai:gpt-5-mini (budget 25 tools)…
+Curating with openai:gpt-6.1-terra (budget 25 tools)…
 ```
 
 What the model designed, straight from `bookshelf-mcp/mcpcast.plan.yaml`:
@@ -417,7 +417,7 @@ Speak MCP to it over stdio (`initialize`, `tools/list`) exactly as a desktop
 client would. The upstream token travels in the server's environment:
 
 ```bash
-promptise list-tools --model-id openai:gpt-5-mini \
+promptise list-tools --model-id openai:gpt-6.1-terra \
   --stdio "name=bookshelf command=python args='bookshelf-mcp/server.py' env.MCPCAST_UPSTREAM_TOKEN='Bearer demo-token'"
 ```
 
@@ -447,7 +447,7 @@ An interactive agent, connected over real MCP stdio to the generated server,
 which calls the running FastAPI app with the bearer token:
 
 ```bash
-promptise run --model-id openai:gpt-5-mini --trace \
+promptise run --model-id openai:gpt-6.1-terra --trace \
   --stdio "name=bookshelf command=python args='bookshelf-mcp/server.py' env.MCPCAST_UPSTREAM_TOKEN='Bearer demo-token'"
 ```
 
@@ -588,7 +588,7 @@ MCPCAST_UPSTREAM_TOKEN="Bearer demo-token" promptise mcpcast bookshelf-mcp/mcpca
 ```
 
 ```text
-Evaluating with openai:gpt-5-mini (12 tasks)…
+Evaluating with openai:gpt-6.1-terra (12 tasks)…
 Agent Readiness: A  (11/12 tasks succeeded)
   ✗ `find_books` (task t2: book_id=42) called the API with identifiers from the plan's example that
     it does not recognise — the example teaches both the task writer and the agent, so replace those

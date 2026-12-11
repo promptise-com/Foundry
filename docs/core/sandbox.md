@@ -14,14 +14,14 @@ from promptise.config import HTTPServerSpec
 # Simple: enable sandbox with defaults
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     sandbox=True,
 )
 
 # Detailed: configure resource limits (the network stays off unless you set it)
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     sandbox={"memory_limit": "512M", "cpu_limit": 2},
 )
 ```
@@ -389,7 +389,7 @@ Pulling image ... failed: ...`.
 ```python
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     sandbox=True,  # Uses SandboxConfig defaults
 )
 ```
@@ -401,7 +401,7 @@ Pass a dict to customize sandbox settings:
 ```python
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     sandbox={
         "image": "node:22-slim",  # an image with the tools the code needs
         "memory_limit": "512M",
@@ -464,7 +464,7 @@ When using [Open Mode](../runtime/meta-tools.md), agent-created tools can be san
 from promptise.runtime import ProcessConfig, ExecutionMode, OpenModeConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     execution_mode=ExecutionMode.OPEN,
     open_mode=OpenModeConfig(
         allow_tool_creation=True,

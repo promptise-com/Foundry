@@ -76,7 +76,7 @@ from promptise.runtime import (
 
 async def main() -> None:
     config = ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Reconcile open payment disputes until the queue is clear.",
         # Kill switch 1 — Budget: hard-stop on runaway cost or destructive actions
         budget=BudgetConfig(

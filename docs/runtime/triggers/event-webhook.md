@@ -12,7 +12,7 @@ import os
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Triage new GitHub issues.",
     triggers=[
         TriggerConfig(
@@ -105,7 +105,7 @@ runtime = AgentRuntime(event_bus=bus)
 await runtime.add_process(
     "pipeline-doctor",
     ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Diagnose failed pipeline jobs.",
         triggers=[TriggerConfig(type="event", event_type="pipeline.error", event_source="data-pipeline")],
     ),

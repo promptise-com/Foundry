@@ -37,7 +37,7 @@ from promptise import build_agent
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         agent_pattern="debate",
         instructions=(
             "You are answering high-stakes analytical questions. "
@@ -79,7 +79,7 @@ graph = PromptGraph.debate(
     max_rounds=3,   # judge decides after at most 3 proposer/critic exchanges
 )
 
-agent = await build_agent(model="openai:gpt-5-mini", agent_pattern=graph)
+agent = await build_agent(model="openai:gpt-6.1-terra", agent_pattern=graph)
 ```
 
 `max_rounds` is your primary cost lever. Each round is another proposer turn plus another critic turn, so lowering the cap directly bounds spend. Three is a sensible ceiling for most decision questions — if the critic hasn't landed a decisive objection by then, more rounds rarely change the verdict. If you need to reshape the roles further — swap in your own critique node, change the judge's rubric, or add a tool-using research step before the debate — the [custom reasoning guide](../../guides/custom-reasoning.md) walks through composing graphs node by node.
@@ -104,7 +104,7 @@ For most "catch the careless mistake" work, `verify` is the better fit — and i
 
 ```python
 # One turn. The node prompt forces PLAN → SOLVE → VERIFY → answer.
-agent = await build_agent(model="openai:gpt-5-mini", agent_pattern="verify")
+agent = await build_agent(model="openai:gpt-6.1-terra", agent_pattern="verify")
 ```
 
 `verify` catches the same genre of slip debate is good at — bad arithmetic, a skipped constraint, an unchecked assumption — but at roughly a third of the cost. Its measurable gains show up most on weaker or cheaper models, where the forced self-check recovers errors a single pass would miss. Reach for debate only when you specifically need *two independent perspectives arguing*, not just one model checking itself. When you simply want a cheap self-check, `verify` wins; the tradeoff is laid out in full in the [reasoning patterns reference](../../core/agents/reasoning-patterns.md).

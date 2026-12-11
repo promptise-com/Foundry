@@ -25,7 +25,7 @@ Or with the ``@prompt`` decorator::
     from promptise.prompts import prompt
     from promptise.prompts.blocks import blocks, Identity, Rules
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     @blocks(Identity("Expert analyst"), Rules(["Cite sources"]))
     async def analyze(text: str) -> str:
         \"""Analyze: {text}\"""
@@ -733,7 +733,7 @@ def blocks(*block_list: Block) -> Callable[..., Any]:
 
     Usage::
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         @blocks(Identity("Expert analyst"), Rules(["Cite sources"]))
         async def analyze(text: str) -> str:
             \"""Analyze: {text}\"""

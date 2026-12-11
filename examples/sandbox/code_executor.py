@@ -43,7 +43,7 @@ async def main():
     # Build agent with sandbox enabled
     # The sandbox auto-injects 5 tools: execute, read_file, write_file, list_files, install_package
     agent = await build_agent(
-        model="openai:gpt-4o-mini",
+        model="openai:gpt-6-luna",
         sandbox={
             "enabled": True,
             "cpu_limit": 1,

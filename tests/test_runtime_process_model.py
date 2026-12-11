@@ -84,7 +84,7 @@ class TestProcessRunsOnAModelObject:
         model = ScriptedModel(["All good."])
         process = AgentProcess(
             "checker",
-            ProcessConfig(model="openai:gpt-5-mini", instructions="Check things."),
+            ProcessConfig(model="openai:gpt-6.1-terra", instructions="Check things."),
             model=model,
         )
         assert process.model is model
@@ -95,7 +95,7 @@ class TestProcessRunsOnAModelObject:
         finally:
             await process.stop()
         assert len(model.calls) == 1
-        assert process.config.model == "openai:gpt-5-mini"
+        assert process.config.model == "openai:gpt-6.1-terra"
 
     async def test_restart_keeps_the_model(self) -> None:
         model = ScriptedModel(["one", "two"])
@@ -119,7 +119,7 @@ class TestConfig:
         dumped = runtime.to_dict()
         assert "model" not in dumped["processes"]["a"]
         # Read back, the config has the default model id.
-        assert RuntimeConfig.from_dict(dumped).processes["a"].model == "openai:gpt-5-mini"
+        assert RuntimeConfig.from_dict(dumped).processes["a"].model == "openai:gpt-6.1-terra"
 
     def test_model_id_is_serialised_as_before(self) -> None:
         config = ProcessConfig(model="anthropic:claude-sonnet-4-5")
@@ -127,13 +127,13 @@ class TestConfig:
         assert config.model_dump(mode="json")["model"] == "anthropic:claude-sonnet-4-5"
 
     def test_promptise_model_is_accepted(self) -> None:
-        model = Model("gpt-5-mini", provider="openai", api_key="sk-test-not-real")
+        model = Model("gpt-6.1-terra", provider="openai", api_key="sk-test-not-real")
         config = ProcessConfig(model=model)
         assert config.model is model
         assert "model" not in config.model_dump(mode="json")
         assert "sk-test" not in model_label(model)
 
-    @pytest.mark.parametrize("value", [3, {"id": "openai:gpt-5-mini"}, ["a"]])
+    @pytest.mark.parametrize("value", [3, {"id": "openai:gpt-6.1-terra"}, ["a"]])
     def test_anything_else_is_refused(self, value: Any) -> None:
         with pytest.raises(ValidationError, match="takes a model id"):
             ProcessConfig(model=value)
@@ -145,7 +145,7 @@ class TestConfig:
 
 class TestLabels:
     def test_labels(self) -> None:
-        assert model_label("openai:gpt-5-mini") == "openai:gpt-5-mini"
+        assert model_label("openai:gpt-6.1-terra") == "openai:gpt-6.1-terra"
         assert model_label(ScriptedModel(["x"])) == "ScriptedModel(scripted)"
 
     async def test_status_and_capabilities_name_the_model(self) -> None:

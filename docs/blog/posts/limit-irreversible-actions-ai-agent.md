@@ -110,7 +110,7 @@ from promptise.runtime import (
 )
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Resolve billing disputes. Refund only when the evidence is clear.",
     budget=BudgetConfig(
         enabled=True,

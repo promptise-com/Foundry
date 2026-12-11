@@ -10,7 +10,7 @@ Example::
 
     inspector = PromptInspector()
 
-    @prompt(model="openai:gpt-5-mini", inspect=inspector)
+    @prompt(model="openai:gpt-6.1-terra", inspect=inspector)
     @blocks(Identity("Analyst"), Rules(["Be precise"]))
     async def analyze(text: str) -> str:
         \"""Analyze: {text}\"""

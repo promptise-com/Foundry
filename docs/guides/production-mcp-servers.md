@@ -488,7 +488,7 @@ Once your server is running, connect an agent:
 from promptise import build_agent, HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "tasks": HTTPServerSpec(
             url="http://localhost:8080/mcp",

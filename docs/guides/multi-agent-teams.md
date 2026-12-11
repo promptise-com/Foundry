@@ -61,8 +61,8 @@ def tools_for(agent_name: str, *roles: str) -> dict:
     return {"tools": HTTPServerSpec(url="http://127.0.0.1:8080/mcp", bearer_token=token)}
 
 
-researcher = await build_agent(model="openai:gpt-5-mini", servers=tools_for("researcher", "researcher"))
-writer = await build_agent(model="openai:gpt-5-mini", servers=tools_for("writer", "writer"))
+researcher = await build_agent(model="openai:gpt-6.1-terra", servers=tools_for("researcher", "researcher"))
+writer = await build_agent(model="openai:gpt-6.1-terra", servers=tools_for("writer", "writer"))
 ```
 
 A guard that fails refuses the call: the researcher can't call `publish`, and the server records which agent tried. With `MCPServer(hide_unauthorized_tools=True)` an agent doesn't even see the tools it can't call. See [MCP Server Authentication](../mcp/server/auth-security.md) for roles, scopes and `JwksAuth`.
@@ -82,15 +82,15 @@ from promptise.cross_agent import CrossAgent
 
 async def main():
     researcher = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You collect three short, factual bullet points on a topic.",
     )
     writer = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You turn bullet points into one clear paragraph.",
     )
     supervisor = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=(
             "You coordinate a researcher and a writer. Ask the researcher for facts, "
             "then ask the writer to turn them into a paragraph. Return the paragraph."
@@ -135,7 +135,7 @@ bus = InProcessEventBus()
 runtime = AgentRuntime(event_bus=bus)
 
 await runtime.add_process("triage", ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You triage incoming incidents and say how urgent they are.",
     triggers=[TriggerConfig(
         type="event",
@@ -163,7 +163,7 @@ notifier = EventNotifier(sinks=[EventBusSink(bus, events=["process.failed"])])
 runtime = AgentRuntime(event_bus=bus, event_notifier=notifier)
 
 await runtime.add_process("responder", ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="A process failed. Summarize the error for the on-call engineer.",
     triggers=[TriggerConfig(type="event", event_type="process.failed")],
 ))
@@ -213,7 +213,7 @@ hooks = HookManager()
 
 def stage(name: str, instructions: str) -> ProcessConfig:
     return ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=instructions + " Save your result with update_state('result', ...).",
         triggers=[TriggerConfig(type="event", event_type=f"{name}.start")],
         context=ContextConfig(state_tool=True, writable_keys=["result"]),
@@ -260,12 +260,12 @@ Ask several peers the same question and merge the answers. With `include_broadca
 reviewer_names = ["security", "performance", "style"]
 reviewers = {
     name: CrossAgent(agent=await build_agent(
-        model="openai:gpt-5-mini", instructions=f"You review code for {name} issues only.",
+        model="openai:gpt-6.1-terra", instructions=f"You review code for {name} issues only.",
     ), description=f"{name} review", timeout=60)
     for name in reviewer_names
 }
 lead = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Send the code to every reviewer at once, then merge their findings into one list.",
     cross_agents=reviewers,
     include_broadcast=True,

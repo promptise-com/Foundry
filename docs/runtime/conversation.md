@@ -12,7 +12,7 @@ from promptise.runtime import ProcessConfig
 from promptise.runtime.config import ContextConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Triage incoming tickets.",
     context=ContextConfig(
         conversation_max_messages=50,      # keep the last 50 messages

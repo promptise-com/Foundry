@@ -56,7 +56,7 @@ promptise init --project [DIR] [--name NAME] [--model MODEL] [--force]
 |---|---|
 | `DIR` | Where to create the project (default: the current directory). Created if missing. |
 | `--name NAME` | The project name (default: the directory's name). |
-| `--model MODEL` | The model string the agent uses (default: `openai:gpt-5-mini`). It also decides which API key `[env] required` lists: `anthropic:...` gives `ANTHROPIC_API_KEY`, a local `ollama:...` needs none, and a string without a known provider prefix gives `OPENAI_API_KEY`. |
+| `--model MODEL` | The model string the agent uses (default: `openai:gpt-6.1-terra`). It also decides which API key `[env] required` lists: `anthropic:...` gives `ANTHROPIC_API_KEY`, a local `ollama:...` needs none, and a string without a known provider prefix gives `OPENAI_API_KEY`. |
 | `--force` | Overwrite files that already exist. |
 
 It writes:
@@ -109,7 +109,7 @@ from __future__ import annotations
 from promptise import PromptiseAgent, build_agent, tool
 from promptise.run import RunContext
 
-MODEL = "openai:gpt-5-mini"
+MODEL = "openai:gpt-6.1-terra"
 
 
 @tool
@@ -211,7 +211,7 @@ auth_token_env = "PROMPTISE_SERVE_TOKEN"
 max_concurrency = 8
 
 [pricing]
-"gpt-5-mini*" = { input = 0.25, output = 2.0 }
+"gpt-6.1-terra*" = { input = 1.0, output = 5.0 }
 ```
 
 Every key is optional. An empty `promptise.toml` is a valid manifest.
@@ -280,8 +280,8 @@ Prices for the cost estimates in the dev tools, the TUI and the run report, in U
 
 ```toml
 [pricing]
-"gpt-5-mini*" = { input = 0.25, output = 2.0 }
-"claude-sonnet-4-5" = { input = 3.0, output = 15.0 }
+"gpt-6.1-terra*" = { input = 1.0, output = 5.0 }
+"claude-sonnet-5-5" = { input = 2.0, output = 10.0 }
 ```
 
 A model matches by its exact name first, then by its name without the `provider:` prefix, then against each glob in table order. Both `input` and `output` are required and must be 0 or more.
@@ -374,7 +374,7 @@ from promptise.run import RunContext
 
 
 async def create_agent(ctx: RunContext) -> PromptiseAgent:
-    return await build_agent(model=ctx.model or "openai:gpt-5-mini", instructions="...")
+    return await build_agent(model=ctx.model or "openai:gpt-6.1-terra", instructions="...")
 ```
 
 A factory that also runs outside `promptise run` (called from `main.py`, say) can make the context optional: `async def create_agent(ctx: RunContext | None = None)`. `promptise run` still passes the context.
@@ -852,7 +852,7 @@ Add a `.dockerignore` with `.env` so your local secrets never end up in the imag
 The inline REPL still works unchanged:
 
 ```bash
-promptise run --model-id openai:gpt-5-mini \
+promptise run --model-id openai:gpt-6.1-terra \
     --http "name=tools url=http://localhost:8000/mcp"
 ```
 
@@ -868,7 +868,7 @@ from promptise.run import RunContext
 
 async def create_agent(ctx: RunContext) -> PromptiseAgent:
     return await build_agent(
-        model=ctx.model or "openai:gpt-5-mini",
+        model=ctx.model or "openai:gpt-6.1-terra",
         servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
     )
 ```

@@ -14,7 +14,7 @@ import os
 from promptise import PromptiseAgent, build_agent, tool
 from promptise.run import RunContext
 
-DEFAULT_MODEL = "openai:gpt-5-mini"
+DEFAULT_MODEL = "openai:gpt-6.1-terra"
 
 INSTRUCTIONS = """\
 You are the support agent of Trailhead, a small online outdoor shop.
@@ -103,7 +103,7 @@ async def create_agent(ctx: RunContext | None = None) -> PromptiseAgent:
 
     The model is the ``--model`` override when ``promptise run`` passes one,
     else ``SUPPORT_BOT_MODEL`` (a default in ``promptise.toml``), else
-    ``openai:gpt-5-mini``.
+    ``openai:gpt-6.1-terra``.
     """
     model = (
         (ctx.model if ctx is not None else None)

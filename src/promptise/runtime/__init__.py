@@ -13,7 +13,7 @@ Quick start::
     process = AgentProcess(
         name="data-watcher",
         config=ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="You monitor data pipelines.",
             triggers=[
                 TriggerConfig(type="cron", cron_expression="*/5 * * * *"),

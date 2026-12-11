@@ -8,7 +8,7 @@ Example ``.agent`` file::
 
     version: "1.0"
     name: data-watcher
-    model: openai:gpt-5-mini
+    model: openai:gpt-6.1-terra
     agent_pattern: peoatr
     instructions: |
       You monitor data pipelines and alert on anomalies.
@@ -112,7 +112,7 @@ class AgentManifestSchema(BaseModel):
 
     version: Literal["1.0"] = Field("1.0", description="Schema version")
     name: str = Field(..., description="Process name")
-    model: str = Field("openai:gpt-5-mini", description="LLM model ID")
+    model: str = Field("openai:gpt-6.1-terra", description="LLM model ID")
     instructions: str | None = Field(None, description="System prompt")
     agent_pattern: str | None = Field(
         None,

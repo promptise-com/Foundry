@@ -23,7 +23,7 @@ Example::
         .guard(content_filter(blocked=["secret"]), length(max_length=5000))
         .template("Analyze: {data}")
         .output_type(Analysis)
-        .model("openai:gpt-5-mini")
+        .model("openai:gpt-6.1-terra")
         .build()
     )
     result = await prompt(data="quarterly figures...")
@@ -61,7 +61,7 @@ class PromptBuilder:
         self._name = name
         self._system_text: str = ""
         self._template_text: str = ""
-        self._model_name: str = "openai:gpt-5-mini"
+        self._model_name: str = "openai:gpt-6.1-terra"
         self._observe: Any = False
         self._output_type_cls: type | None = None
         self._context_providers: list[ContextProvider] = []

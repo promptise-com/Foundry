@@ -130,7 +130,7 @@ def plan_act_verify(instructions: str) -> PromptGraph:
     return graph
 
 
-async def main(model: Any = "openai:gpt-5-mini") -> None:
+async def main(model: Any = "openai:gpt-6.1-terra") -> None:
     instructions = "You are a sales analyst. Use the sales tools for every number."
     graph = plan_act_verify(instructions)
 

@@ -52,7 +52,7 @@ def refund(
 
 
 async def main():
-    agent = await build_agent(model="openai:gpt-5-mini", extra_tools=[get_order, refund])
+    agent = await build_agent(model="openai:gpt-6.1-terra", extra_tools=[get_order, refund])
     result = await agent.ainvoke(
         {"messages": [{"role": "user", "content": "Refund 20 EUR on order A-1001."}]},
         caller=CallerContext(user_id="alice"),
@@ -270,7 +270,7 @@ from promptise import build_agent, StdioServerSpec
 async def main():
     # build_agent discovers and converts tools internally
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "math": StdioServerSpec(command="python", args=["-m", "math_server"]),
         },

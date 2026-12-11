@@ -36,7 +36,7 @@ Start with the `@prompt` decorator and typed blocks instead of one long string:
 from promptise.prompts import prompt
 from promptise.prompts.blocks import blocks, Identity, Rules, OutputFormat
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @blocks(
     Identity("Expert data analyst", traits=["statistical thinking", "clear communication"]),
     Rules(["Cite specific data points", "Include confidence intervals", "Never fabricate data"]),
@@ -124,7 +124,7 @@ from promptise.prompts.strategies import (
     plan_and_execute, decompose,
 )
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def analyze(text: str) -> str:
     """Analyze: {text}"""
 
@@ -190,19 +190,19 @@ from promptise.prompts import prompt
 from promptise.prompts.guards import guard, content_filter, length, schema_strict
 
 # Blocked words: rejected in the outgoing prompt and in the reply
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(content_filter(blocked=["password", "ssn"]))
 async def process(data: str) -> str:
     """Process: {data}"""
 
 # Length bounds on the reply (characters)
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(length(min_length=50, max_length=2000))
 async def summarize(text: str) -> str:
     """Summarize in two sentences: {text}"""
 
 # The reply must be valid JSON
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(schema_strict())
 async def analyze_structured(data: str) -> str:
     """Analyze the data and reply with a JSON object with keys
@@ -233,7 +233,7 @@ def no_ssn_in_reply(output):
         raise GuardError("Output contains an SSN", guard_name="no_ssn")
     return output
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @guard(input_validator(redact_ssn), output_validator(no_ssn_in_reply))
 async def process(data: str) -> str:
     """Summarize this customer note in one sentence: {data}"""
@@ -274,7 +274,7 @@ premium = conditional_context(
     provider=static_context("You may use the premium data sources."),
 )
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @context(policy, user_context(), prefs, premium)
 async def analyze(data: str) -> str:
     """Analyze: {data}"""
@@ -387,12 +387,12 @@ With a Pydantic `output_type` (or return annotation) the prompt adds the JSON sc
 from promptise.prompts import prompt, version, registry
 
 @version("1.0.0")
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(data: str) -> str:
     """Summarize: {data}"""
 
 @version("2.0.0")
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(data: str) -> str:
     """Summarize in three bullet points with one number each: {data}"""
 
@@ -415,11 +415,11 @@ class AnalysisSuite(PromptSuite):
     default_guards = [length(max_length=3000)]
     default_constraints = ["Cite the numbers you use"]
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def analyze(self, data: str) -> str:
         """Analyze: {data}"""
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     async def summarize(self, data: str) -> str:
         """Summarize: {data}"""
 
@@ -442,7 +442,7 @@ from promptise.prompts.context import context, user_context, UserContext
 
 inspector = PromptInspector()
 
-@prompt(model="openai:gpt-5-mini", inspect=inspector)
+@prompt(model="openai:gpt-6.1-terra", inspect=inspector)
 @context(user_context())
 @guard(content_filter(blocked=["ssn"]))
 async def analyze(data: str) -> str:
@@ -495,19 +495,19 @@ Compose prompts into multi-step pipelines with the operators in `promptise.promp
 from promptise.prompts import prompt
 from promptise.prompts.chain import chain, parallel, branch, retry, fallback
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def extract(text: str) -> str:
     """List the numeric facts in: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def interpret(text: str) -> str:
     """Interpret these facts in two sentences: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def risks(text: str) -> str:
     """Name the two biggest risks in: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summary(text: str) -> str:
     """One-sentence summary of: {text}"""
 
@@ -604,7 +604,7 @@ class DataTeam(PromptSuite):
     default_constraints = ["Cite data sources", "Include a confidence between 0 and 1"]
     default_guards = [content_filter(blocked=["password", "ssn"])]
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     @blocks(
         Identity("Senior data analyst", traits=["statistical rigor", "clear communication"]),
         Rules(["Use only provided data", "Never fabricate numbers", "Flag data quality issues"]),

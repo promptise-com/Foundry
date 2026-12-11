@@ -47,7 +47,7 @@ async def main() -> None:
     #
     #    from promptise import build_agent
     #    agent = await build_agent(
-    #        model="openai:gpt-5-mini", servers={}, identity=identity, observe=True,
+    #        model="openai:gpt-6.1-terra", servers={}, identity=identity, observe=True,
     #    )
     #    await agent.ainvoke({"messages": [{"role": "user", "content": "Summarize invoices."}]})
     #    # → every tool call + LLM turn on the timeline is tagged agent_id="billing-bot"

@@ -11,7 +11,7 @@ A `.agent` manifest is a YAML file that declares one agent process: model, instr
 # watcher.agent
 version: "1.0"
 name: data-watcher
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   You monitor data pipelines and alert on anomalies.
 
@@ -43,7 +43,7 @@ promptise runtime start watcher.agent
 |---|---|---|---|
 | `version` | `"1.0"` | `"1.0"` | Schema version; any other value is rejected |
 | `name` | `str` | required | The process name |
-| `model` | `str` | `"openai:gpt-5-mini"` | `ProcessConfig.model` |
+| `model` | `str` | `"openai:gpt-6.1-terra"` | `ProcessConfig.model` |
 | `instructions` | `str` | none | `ProcessConfig.instructions` |
 | `agent_pattern` | `str` | none (ReAct) | `ProcessConfig.agent_pattern`: a [reasoning pattern](../core/agents/reasoning-patterns.md) name such as `peoatr` or `research`; an unknown name fails validation |
 | `identity` | mapping | none | `ProcessConfig.identity` (see [identity](#identity)) |
@@ -330,7 +330,7 @@ secrets:
 ```yaml
 version: "1.0"
 name: pipeline-watcher
-model: openai:gpt-5-mini
+model: openai:gpt-6.1-terra
 instructions: |
   You are a data pipeline watchdog. When triggered, run a
   system_health_check. If a pipeline is degraded, get its metrics

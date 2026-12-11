@@ -131,7 +131,7 @@ server.run(transport="stdio")
         print(f"  {DIM}Gathering information from multiple sources...{RESET}\n")
 
         researcher = await build_agent(
-            model="openai:gpt-4o-mini",
+            model="openai:gpt-6-luna",
             servers={"tools": StdioServerSpec(command=sys.executable, args=[tmp_server])},
             instructions=(
                 "You are a thorough researcher. Search for information on the given topic. "
@@ -159,7 +159,7 @@ server.run(transport="stdio")
         print(f"  {DIM}Analyzing research findings...{RESET}\n")
 
         analyst = await build_agent(
-            model="openai:gpt-4o-mini",
+            model="openai:gpt-6-luna",
             servers={"tools": StdioServerSpec(command=sys.executable, args=[tmp_server])},
             instructions=(
                 "You are a senior analyst. Use get_findings to read 'research_data', "
@@ -194,7 +194,7 @@ server.run(transport="stdio")
         print(f"  {DIM}Writing final report...{RESET}\n")
 
         writer = await build_agent(
-            model="openai:gpt-4o-mini",
+            model="openai:gpt-6-luna",
             servers={"tools": StdioServerSpec(command=sys.executable, args=[tmp_server])},
             instructions=(
                 "You are a professional report writer. Use get_findings to read both "

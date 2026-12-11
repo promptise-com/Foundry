@@ -67,7 +67,7 @@ def order_status(order_id: str) -> dict:
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You are a helpful support assistant.",
         extra_tools=[order_status],
         observe=True,  # traces every step, token and cost
@@ -88,14 +88,14 @@ Any Python function with `@tool` becomes a tool; its type hints are the schema. 
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
 )
 ```
 
 To start a full project instead, run `promptise init --project my-bot`.
 
-**Any model, one string.** `openai:gpt-5-mini` · `anthropic:claude-sonnet-5-5` · `azure:chat-prod` · `gemini:gemini-3.8-flash` · `bedrock:…` · `ollama:llama3.1`. The same string works in `build_agent()`, `.superagent` files and every CLI command, and `promptise models check <string>` tells you exactly what a provider still needs. → [Model setup](https://docs.promptise.com/getting-started/model-setup/)
+**Any model, one string.** `openai:gpt-6.1-terra` · `anthropic:claude-sonnet-5-5` · `azure:chat-prod` · `gemini:gemini-3.8-flash` · `bedrock:…` · `ollama:llama3.1`. The same string works in `build_agent()`, `.superagent` files and every CLI command, and `promptise models check <string>` tells you exactly what a provider still needs. → [Model setup](https://docs.promptise.com/getting-started/model-setup/)
 
 <br/>
 

@@ -111,7 +111,7 @@ from promptise.runtime import (
 pager = EscalationTarget(webhook_url="https://hooks.slack.com/services/XXX")
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Reconcile open payment disputes until the queue is clear.",
     # 1) Budget: risk-weighted cost + a hard cap on irreversible actions
     budget=BudgetConfig(

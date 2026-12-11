@@ -32,7 +32,7 @@ async def main() -> None:
     print(f"[identity] {identity.claims()}")
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         identity=identity,
         observe=True,

@@ -4,7 +4,7 @@
 
     promptise models list                      # every provider, route, env status
     promptise models check azure:my-deployment # what is missing for this string
-    promptise models check openai:gpt-5-mini --ping   # plus a real one-token call
+    promptise models check openai:gpt-6.1-terra --ping   # plus a real one-token call
     promptise models env azure                 # export lines to paste into .env
 """
 

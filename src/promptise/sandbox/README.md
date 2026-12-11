@@ -111,7 +111,7 @@ Five LangChain tools for agent interaction:
 from promptise import build_agent
 
 agent = await build_agent(
-    model="anthropic:claude-sonnet-4.5",
+    model="anthropic:claude-sonnet-5-5",
     instructions="You are a coding assistant.",
     servers={},
     sandbox=True,  # ✨ Zero-config
@@ -122,7 +122,7 @@ agent = await build_agent(
 
 ```python
 agent = await build_agent(
-    model="anthropic:claude-opus-4.5",
+    model="anthropic:claude-opus-5-5",
     instructions="You are a coding assistant.",
     servers={},
     sandbox={

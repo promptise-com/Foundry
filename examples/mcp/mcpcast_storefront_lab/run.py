@@ -9,7 +9,7 @@ for the real model calls:
      a risk-classified tool plan, ``server.py`` and a README — under the ``full``
      profile with ``--auth api-key``. Every operation it leaves out is recorded
      with a reason.
-  2. DRIVE     A real ``build_agent("openai:gpt-5-mini")`` answers a business
+  2. DRIVE     A real ``build_agent("openai:gpt-6.1-terra")`` answers a business
      question through the generated server, in-process, against a fake upstream
      that records every HTTP request it receives.
   3. GOVERN    The agent tries to refund an order. The server-side approval gate
@@ -71,7 +71,7 @@ HERE = Path(__file__).resolve().parent
 SPEC = "storefront.yaml"
 OUT = HERE / "generated" / "v1"
 OUT_V2 = HERE / "generated" / "v2"
-MODEL = "openai:gpt-5-mini"
+MODEL = "openai:gpt-6.1-terra"
 
 # MCP clients authenticate with an API key; each key names the tenant whose
 # upstream credential the server presents. Reviewers carry the "approver" role.

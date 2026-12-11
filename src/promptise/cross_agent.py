@@ -37,10 +37,10 @@ Examples:
     >>> from promptise.agent import build_agent
     >>> from promptise.cross_agent import CrossAgent
     >>>
-    >>> peer_graph = await build_agent(servers=..., model="openai:gpt-5-mini")
+    >>> peer_graph = await build_agent(servers=..., model="openai:gpt-6.1-terra")
     >>> main_graph = await build_agent(
     ...     servers=...,
-    ...     model="openai:gpt-4.1",
+    ...     model="openai:gpt-6.1-terra",
     ...     cross_agents={"researcher": CrossAgent(agent=peer_graph, description="Web research")}
     ... )
     >>> # Now the main agent can call:

@@ -90,7 +90,7 @@ from promptise.conversations import SQLiteConversationStore
 async def main():
     # This wiring does NOT change during the migration.
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"crm": HTTPServerSpec(url="https://mcp.internal/crm/mcp")},
         memory=ChromaProvider(persist_directory="./mem", scope=MemoryScope.PER_USER),
         cache=SemanticCache(),                       # per-user scope by default

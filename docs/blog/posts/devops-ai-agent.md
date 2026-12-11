@@ -54,7 +54,7 @@ Prefer safe remediation before escalation. Be concise and cite specific metrics.
 
 async def main():
     config = ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=INSTRUCTIONS,
         servers={
             "pipeline": {

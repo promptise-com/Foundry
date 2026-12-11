@@ -708,7 +708,7 @@ def _tool_summary(tools: list[Any], mode: str) -> str:
 def resolve_node_model(model: Any) -> Any:
     """A node's ``model_override`` as a chat model.
 
-    A string (``"openai:gpt-5-mini"``, ``"azure:chat-prod"``) or a
+    A string (``"openai:gpt-6.1-terra"``, ``"azure:chat-prod"``) or a
     :class:`~promptise.models.Model` resolves like ``build_agent(model=...)``;
     any other object (a chat model) is returned as is.
     """
@@ -2081,7 +2081,7 @@ class RouterNode(BaseNode):
         context_blocks: Blocks to render for the LLM's context.
         model_override: Optional different model for routing (e.g.,
             a smaller/faster model for routing decisions): a chat model,
-            a model string (``"openai:gpt-5-nano"``) or a
+            a model string (``"openai:gpt-6-luna"``) or a
             :class:`~promptise.models.Model`, as for ``PromptNode``.
     """
 
@@ -2963,7 +2963,13 @@ class AutonomousNode(BaseNode):
             prompt_tokens, completion_tokens = token_usage(response)
             result.total_tokens += prompt_tokens + completion_tokens
             _raw_content = response.content if hasattr(response, "content") else str(response)
-            raw = _raw_content if isinstance(_raw_content, str) else str(_raw_content or "")
+            from ..streaming import content_text
+
+            raw = (
+                _raw_content
+                if isinstance(_raw_content, str)
+                else content_text(_raw_content) or str(_raw_content or "")
+            )
 
             # Extract JSON from response (handles nested braces)
             choice = self._extract_json(raw)

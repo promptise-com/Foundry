@@ -11,7 +11,7 @@ Behavioral health monitoring catches an agent that runs but no longer does usefu
 from promptise.runtime import ProcessConfig, HealthConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Monitor data pipelines.",
     health=HealthConfig(enabled=True, on_anomaly="pause"),
 )
@@ -27,7 +27,7 @@ System monitoring watches CPU and memory. Nobody watches whether the agent is ac
 from promptise.runtime import ProcessConfig, HealthConfig, EscalationTarget
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Monitor data pipelines.",
     health=HealthConfig(
         enabled=True,

@@ -627,7 +627,7 @@ def apply_curation(
 async def curate(
     operations: Iterable[Operation],
     *,
-    model: Any = "openai:gpt-5-mini",
+    model: Any = "openai:gpt-6.1-terra",
     max_tools: int = 25,
     profile: SafetyProfile = SafetyProfile.READ_ONLY,
     base_url: str | None = None,

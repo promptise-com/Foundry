@@ -15,13 +15,13 @@ from promptise.runtime import AgentRuntime, ProcessConfig, RuntimeConfig, Trigge
 config = RuntimeConfig(
     processes={
         "watcher": ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="You monitor data pipelines and report anomalies.",
             triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
             restart_policy="on_failure",
         ),
         "responder": ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions="You handle alerts.",
         ),
     },
@@ -78,7 +78,7 @@ from promptise.runtime import ProcessConfig, TriggerConfig
 process = await runtime.add_process(
     "data-watcher",
     ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You monitor data pipelines.",
         triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
     ),

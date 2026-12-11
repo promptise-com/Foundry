@@ -125,7 +125,7 @@ server.run(transport="stdio")
         await memory.search("warm-up", limit=1, user_id="alice")
 
         agent = await build_agent(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             servers={
                 "docs": StdioServerSpec(command=sys.executable, args=[tmp_server]),
             },

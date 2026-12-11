@@ -5,7 +5,7 @@ than none.  ``[pricing]`` maps model names (``fnmatch`` globs allowed) to USD
 per one million input and output tokens::
 
     [pricing]
-    "gpt-5-mini*" = { input = 0.25, output = 2.0 }
+    "gpt-6.1-terra*" = { input = 1.0, output = 5.0 }
 """
 
 from __future__ import annotations

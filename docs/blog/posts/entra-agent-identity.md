@@ -68,7 +68,7 @@ async def main():
     print(identity.credential_provider)             # entra-imds / entra-projected
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         identity=identity,
         observe=True,   # timeline tags every action with the agent's identity
         servers={

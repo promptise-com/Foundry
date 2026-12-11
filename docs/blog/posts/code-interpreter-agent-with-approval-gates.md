@@ -70,7 +70,7 @@ async def review(request) -> ApprovalDecision:
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},                      # or your MCP servers
         agent_pattern="code-action",     # the model writes ONE program over your tools
         extra_tools=[list_employees, get_employee, apply_raise],
@@ -121,7 +121,7 @@ By default, code-action provisions a hardened Docker sandbox: read-only rootfs, 
 
 ```python
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={},
     agent_pattern="code-action",
     extra_tools=[list_employees, get_employee, apply_raise],

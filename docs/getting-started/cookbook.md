@@ -29,7 +29,7 @@ def get_order(order_id: str) -> dict:
         raise ToolError(f"No order {order_id}.")
     return {"order_id": order_id, "status": "shipped"}
 
-agent = await build_agent(model="openai:gpt-5-mini", extra_tools=[get_order])
+agent = await build_agent(model="openai:gpt-6.1-terra", extra_tools=[get_order])
 ```
 → [Tools (@tool)](../core/tools.md)
 
@@ -40,7 +40,7 @@ srv = {
     "crm": HTTPServerSpec(url="https://crm.internal/mcp", bearer_token="..."),
     "files": StdioServerSpec(command="python", args=["-m", "file_server"]),
 }
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv)
 ```
 → [Server Configuration](../core/agents/server-specs.md)
 
@@ -58,7 +58,7 @@ async for event in agent.astream_with_tools({"messages": [{"role": "user", "cont
 Needs only the primary's key (`OPENAI_API_KEY` here): a fallback is set up the first time it is tried, so one without its key (`ANTHROPIC_API_KEY`) is skipped with its setup error, and the chain still builds and answers.
 ```python
 from promptise import FallbackChain
-agent = await build_agent(model=FallbackChain(["openai:gpt-5-mini", "anthropic:claude-sonnet-5-5"]), servers=srv)
+agent = await build_agent(model=FallbackChain(["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]), servers=srv)
 ```
 → [Model Fallback](../core/fallback.md)
 
@@ -69,7 +69,7 @@ from promptise import ApprovalDecision, ApprovalPolicy
 async def review(request):
     return ApprovalDecision(approved=input(f"Run {request.tool_name}? [y/N] ") == "y")
 
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv,
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv,
     approval=ApprovalPolicy(tools=["refund_*", "delete_*"], handler=review))
 ```
 → [Approval (HITL)](../core/approval.md)
@@ -78,12 +78,12 @@ agent = await build_agent(model="openai:gpt-5-mini", servers=srv,
 Remember context across invocations; relevant past context is auto-injected.
 ```python
 from promptise.memory import ChromaProvider
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv,
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv,
     memory=ChromaProvider(persist_directory="./memory"))
 ```
 
 !!! info "You need an API key first"
-    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-5-mini", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
+    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-6.1-terra", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
 → [Memory](../core/memory.md)
 
 ### Persist conversations (with ownership)
@@ -91,7 +91,7 @@ agent = await build_agent(model="openai:gpt-5-mini", servers=srv,
 ```python
 from promptise import CallerContext
 from promptise.conversations import SQLiteConversationStore
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv,
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv,
     conversation_store=SQLiteConversationStore("chat.db"))
 caller = CallerContext(user_id="alice")  # the session belongs to alice
 reply = await agent.chat("hi", session_id="s1", caller=caller)
@@ -103,7 +103,7 @@ Answer repeated, semantically similar questions from the cache instead of the mo
 ```python
 from promptise import CallerContext
 from promptise.cache import SemanticCache
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv, cache=SemanticCache())
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv, cache=SemanticCache())
 question = {"messages": [{"role": "user", "content": "What are your opening hours?"}]}
 await agent.ainvoke(question, caller=CallerContext(user_id="alice"))  # model call, stored
 await agent.ainvoke(question, caller=CallerContext(user_id="alice"))  # cache hit
@@ -113,7 +113,7 @@ await agent.ainvoke(question, caller=CallerContext(user_id="alice"))  # cache hi
 ### Add security guardrails
 Block prompt injection on input; redact PII/credentials on output. Models run locally (needs `promptise[all]`; without the model the guardrails block every message rather than pass it unchecked).
 ```python
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv, guardrails=True)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv, guardrails=True)
 ```
 → [Guardrails](../core/guardrails.md)
 
@@ -137,21 +137,21 @@ caller = CallerContext(user_id="alice", tenant_id="acme")  # disjoint from any o
 ### Compute over data with one program
 For sums/joins/multi-hop aggregation, the model writes one sandboxed Python program. Needs `pip install "promptise[sandbox]"` and Docker running.
 ```python
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv, agent_pattern="code-action")
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv, agent_pattern="code-action")
 ```
 → [Code-Action](../guides/code-action.md)
 
 ### Sandbox code execution
 Run agent-written code in a hardened Docker sandbox (seccomp, dropped caps, no network).
 ```python
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv, sandbox=True)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv, sandbox=True)
 ```
 → [Sandbox](../core/sandbox.md)
 
 ### Trace everything
 Record every LLM turn, tool call, token, and latency.
 ```python
-agent = await build_agent(model="openai:gpt-5-mini", servers=srv, observe=True)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=srv, observe=True)
 ```
 → [Observability](../core/observability.md)
 

@@ -42,7 +42,7 @@ from promptise.config import HTTPServerSpec
 
 async def main() -> None:
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             # An MCP server that exposes read-only SQL tools over your warehouse.
             "warehouse": HTTPServerSpec(
@@ -99,7 +99,7 @@ graph = PromptGraph(
 )
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"warehouse": HTTPServerSpec(url="https://mcp.internal/warehouse", bearer_token="...")},
     agent_pattern=graph,
     instructions="Verify every number against the gathered facts before reporting it.",

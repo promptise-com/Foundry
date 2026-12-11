@@ -133,7 +133,7 @@ claude mcp add petstore -e MCPCAST_UPSTREAM_TOKEN="Bearer <your API token>" -- p
 from promptise import build_agent, StdioServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "petstore": StdioServerSpec(
             command="python",
@@ -302,7 +302,7 @@ admin-scoped read should not be handed to an agent under `read-only`.
 ## Curation
 
 Curation is on by default and runs through `build_agent()` with `--model`
-(default `openai:gpt-5-mini`, so `OPENAI_API_KEY` must be set): the tool
+(default `openai:gpt-6.1-terra`, so `OPENAI_API_KEY` must be set): the tool
 dogfoods the framework it ships with. `--model` takes any provider string
 Promptise understands, aliases included: `--model azure:chat-prod` (an Azure
 OpenAI deployment), `--model foundry:Llama-3.3-70B-Instruct` (the Azure AI
@@ -738,7 +738,7 @@ async def ask_human(request):
     return input("Approve? [y/N] ").strip().lower() == "y"
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={
         "petstore": StdioServerSpec(
             command="python",
@@ -908,7 +908,7 @@ be loaded is an error rather than a silently poorer evaluation.
 | `--approval` | per `--auth` | `elicitation` or `pending` ([Human approval](#human-approval)) |
 | `--name` | from the spec title | Server name (also the package and command name) |
 | `--curate` / `--no-curate` | `--curate` | Model-designed tool surface, or the offline one-tool-per-operation path |
-| `--model` | `openai:gpt-5-mini` | Model for curation and `--eval` |
+| `--model` | `openai:gpt-6.1-terra` | Model for curation and `--eval` |
 | `--max-tools` | 25 with curation, unlimited without | Tool budget (at least 1) |
 | `--review` | off | Show the kept/dropped plan and ask before writing |
 | `--yes`, `-y` | off | With `--review`: write without asking |
@@ -972,7 +972,7 @@ async def main() -> None:
 
     plan = await curate(
         operations,
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         max_tools=15,
         profile=SafetyProfile.FULL,
         name=api_name_from_spec(spec, "openapi.yaml"),
@@ -987,7 +987,7 @@ async def main() -> None:
     report = await evaluate(
         plan,
         module.build_server,
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         tasks=20,                 # or a list[EvalTask] loaded from eval/tasks.yaml
         operations=operations,    # mock responses derived from the spec's response schemas
     )

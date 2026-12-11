@@ -93,20 +93,20 @@ The operating system for autonomous agents.
 ```python
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=ChromaProvider(persist_directory="./memory"),
 )
 result = await agent.ainvoke({"messages": [{"role": "user", "content": "Hello"}]})
 ```
 
 !!! info "You need an API key first"
-    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-5-mini", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
+    Every model provider needs a credential. Put it in a `.env` file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with `Model(...)`, explained in [**Models & Providers → In code: Model**](../core/agents/models.md#in-code-model): `Model("gpt-6.1-terra", provider="openai", api_key="...")`. The **exact variable name for every provider** (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in [**Configuration & Secrets → Every provider's variables**](../getting-started/configuration.md#every-providers-variables); self-hosted and inference endpoints are in [**Models & Providers → Custom, self-hosted and inference endpoints**](../core/agents/models.md#custom-self-hosted-and-inference-endpoints). `promptise models env <provider>` prints the lines a provider needs and `promptise models check <model>` tells you what is still missing.
 
 **Production, secured agent with full protections:**
 ```python
 agent = await build_agent(
     servers=servers,
-    model=FallbackChain(["openai:gpt-5-mini", "anthropic:claude-sonnet-5-5"]),
+    model=FallbackChain(["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"]),
     guardrails=PromptiseSecurityScanner.default(),
     cache=SemanticCache(),
     events=EventNotifier(sinks=[WebhookSink(url="https://hooks.slack.com/...")]),
@@ -120,7 +120,7 @@ agent = await build_agent(
 ```python
 async with AgentRuntime() as runtime:
     await runtime.add_process("monitor", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
         budget=BudgetConfig(max_tool_calls_per_day=500),
         health=HealthConfig(stuck_threshold=5),
@@ -200,7 +200,7 @@ result = await agent.ainvoke(input, caller=CallerContext(user_id="user-42"))
 [Environment Variables reference](../reference/environment-variables.md)):
 
 ```yaml
-model: ${MODEL:-openai:gpt-5-mini}
+model: ${MODEL:-openai:gpt-6.1-terra}
 servers:
   api:
     url: ${API_URL}

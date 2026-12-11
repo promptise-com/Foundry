@@ -185,7 +185,7 @@ async def main():
     ])
 
     agent = await build_agent(
-        model="openai:gpt-4o-mini",
+        model="openai:gpt-6-luna",
         servers={
             "code": StdioServerSpec(
                 command=sys.executable,
@@ -233,14 +233,14 @@ graph = PromptGraph("code-reviewer", nodes=[
         inject_tools=True,
         is_entry=True,
         flags={NodeFlag.RETRYABLE},
-        model_override="openai:gpt-4o-mini",
+        model_override="openai:gpt-6-luna",
     ),
     # Stronger model for the security analysis
-    ThinkNode("analyze", model_override="openai:gpt-4o"),
+    ThinkNode("analyze", model_override="openai:gpt-6.1-terra"),
     CritiqueNode("challenge", severity_threshold=0.3),
     JustifyNode("evidence"),
     # Cheap model for the final formatting
-    SynthesizeNode("report", is_terminal=True, model_override="openai:gpt-4o-mini"),
+    SynthesizeNode("report", is_terminal=True, model_override="openai:gpt-6-luna"),
 ])
 ```
 

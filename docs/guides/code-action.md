@@ -46,7 +46,7 @@ def get_employee(name: str) -> dict:
 
 agent = await build_agent(
     servers={},                          # or your MCP servers
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     agent_pattern="code-action",         # sandbox auto-enabled (Docker required)
     extra_tools=[list_employees, get_employee],
 )
@@ -234,7 +234,7 @@ From `build_agent`, pass `code_action=` (a dict or a
 ```python
 agent = await build_agent(
     servers=my_servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     agent_pattern="code-action",
     code_action={
         "exec_timeout": 60,    # seconds the program may run (default 120)

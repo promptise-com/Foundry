@@ -18,12 +18,12 @@ Example::
         default_perspective = critic
         default_constraints = ["Must reference OWASP categories"]
 
-        @prompt(model="openai:gpt-4o")
+        @prompt(model="openai:gpt-6.1-terra")
         async def scan_code(self, code: str, language: str) -> list[str]:
             \"""Scan for security vulnerabilities in this {language} code:
             {code}\"""
 
-        @prompt(model="openai:gpt-5-mini")
+        @prompt(model="openai:gpt-6.1-terra")
         async def suggest_fixes(self, vulnerabilities: list[str]) -> str:
             \"""Suggest fixes for: {vulnerabilities}\"""
 

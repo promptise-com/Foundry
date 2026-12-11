@@ -64,7 +64,7 @@ The Reasoning Graph replaces only the inner loop. All other features (memory, gu
 from promptise import build_agent
 
 # Default: single node with tools
-agent = await build_agent(model="openai:gpt-5-mini", servers=my_servers)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=my_servers)
 
 # Built-in patterns
 agent = await build_agent(..., agent_pattern="react")       # Tool-calling loop
@@ -179,7 +179,7 @@ graph LR
 ```python
 agent = await build_agent(
     servers=my_servers,            # or extra_tools=[...]
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     agent_pattern="code-action",   # sandbox auto-enabled (Docker required)
 )
 ```
@@ -305,7 +305,7 @@ graph = PromptGraph("my-agent", nodes=[
 ])
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=my_servers,
     agent_pattern=graph,
 )
@@ -351,13 +351,13 @@ from promptise.engine.reasoning_nodes import SynthesizeNode, ThinkNode
 
 graph = PromptGraph("cost-optimized", nodes=[
     # Smaller model for simple analysis
-    ThinkNode("think", model_override="openai:gpt-5-nano"),
+    ThinkNode("think", model_override="openai:gpt-6-luna"),
 
     # Main model for tool calling (uses build_agent's model)
     PromptNode("act", inject_tools=True),
 
     # Larger model for final synthesis
-    SynthesizeNode("answer", model_override="openai:gpt-5", is_terminal=True),
+    SynthesizeNode("answer", model_override="openai:gpt-6.2-sol", is_terminal=True),
 ])
 ```
 
@@ -477,7 +477,7 @@ A process started by a cron schedule, a webhook or another trigger picks its pat
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Review yesterday's failed orders and plan the fixes.",
     agent_pattern="peoatr",
     triggers=[TriggerConfig(type="cron", cron_expression="0 7 * * *")],

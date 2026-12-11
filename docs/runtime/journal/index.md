@@ -11,7 +11,7 @@ The journal is a process's durable, append-only record: state transitions, conte
 from promptise.runtime import AgentProcess, JournalConfig, ProcessConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You write release notes.",
     journal=JournalConfig(level="checkpoint", backend="file", path=".promptise/journal"),
 )

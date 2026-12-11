@@ -13,15 +13,15 @@ Compose prompts into multi-step pipelines with sequential chains, concurrent exe
 from promptise.prompts import prompt
 from promptise.prompts.chain import chain, parallel, retry
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def extract_facts(text: str) -> str:
     """Extract key facts from: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def analyze_facts(text: str) -> str:
     """Analyze these facts: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def write_summary(text: str) -> str:
     """Write an executive summary: {text}"""
 
@@ -82,11 +82,11 @@ The data flow:
 ```python
 from promptise.prompts.chain import parallel
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def analyze_sentiment(text: str) -> str:
     """Analyze the sentiment of: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def extract_topics(text: str) -> str:
     """Extract main topics from: {text}"""
 
@@ -109,15 +109,15 @@ All prompts receive the same arguments and run concurrently with `asyncio.gather
 ```python
 from promptise.prompts.chain import branch
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def technical_response(text: str) -> str:
     """Provide a technical explanation: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def simple_response(text: str) -> str:
     """Explain in simple terms: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def default_response(text: str) -> str:
     """Respond to: {text}"""
 
@@ -172,11 +172,11 @@ If all retries are exhausted, the last exception is raised.
 ```python
 from promptise.prompts.chain import fallback
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def fast_analyze(text: str) -> str:
     """Quick analysis: {text}"""
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def thorough_analyze(text: str) -> str:
     """Detailed analysis: {text}"""
 

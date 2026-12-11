@@ -12,7 +12,7 @@ from promptise import build_agent, FallbackChain
 
 agent = await build_agent(
     model=FallbackChain([
-        "openai:gpt-5-mini",             # Primary
+        "openai:gpt-6.1-terra",             # Primary
         "anthropic:claude-sonnet-5-5",   # Fallback 1
         "ollama:llama3",                 # Fallback 2 (local, always up)
     ]),
@@ -105,7 +105,7 @@ A [`SemanticCache`](cache.md) keys answers by the model that wrote them: an answ
 
 ```python
 FallbackChain(
-    models=["openai:gpt-5-mini", "anthropic:claude-sonnet-5-5", "ollama:llama3"],
+    models=["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5", "ollama:llama3"],
     timeout_per_model=15.0,   # 15s max per model attempt (0 = no limit)
     global_timeout=30.0,      # 30s max across ALL attempts (0 = no limit)
     failure_threshold=3,      # Circuit opens after 3 consecutive failures
@@ -141,11 +141,11 @@ FallbackChain(
 chain = FallbackChain([...])
 status = chain.get_chain_status()
 # [
-#     {"model_id": "openai:gpt-5-mini", "state": "closed", "failures": 0, "is_primary": True},
+#     {"model_id": "openai:gpt-6.1-terra", "state": "closed", "failures": 0, "is_primary": True},
 #     {"model_id": "claude-sonnet", "state": "open", "failures": 5, "is_primary": False},
 # ]
 
-chain.active_model  # "openai:gpt-5-mini" (first non-skipped model)
+chain.active_model  # "openai:gpt-6.1-terra" (first non-skipped model)
 ```
 
 ---
@@ -162,7 +162,7 @@ def on_fallback(primary, fallback, error):
 
 agent = await build_agent(
     model=FallbackChain(
-        ["openai:gpt-5-mini", "anthropic:claude-sonnet-5-5"],
+        ["openai:gpt-6.1-terra", "anthropic:claude-sonnet-5-5"],
         on_fallback=on_fallback,
     ),
     events=EventNotifier(sinks=[

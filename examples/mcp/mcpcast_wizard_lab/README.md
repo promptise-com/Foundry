@@ -21,7 +21,7 @@ app.py ──uvicorn──▶ http://127.0.0.1:<port>/openapi.json
                     ├── README.md           # Claude / Cursor / Claude Code snippets
                     └── eval/               # the Agent Readiness report
                               │
-   build_agent("openai:gpt-5-mini") ──MCP stdio──▶ server.py ──HTTP──▶ app.py
+   build_agent("openai:gpt-6.1-terra") ──MCP stdio──▶ server.py ──HTTP──▶ app.py
 ```
 
 ## What it shows
@@ -31,7 +31,7 @@ app.py ──uvicorn──▶ http://127.0.0.1:<port>/openapi.json
 | 1 | **Start** | The Helpdesk API on a local port the wizard's detection probes. 12 operations: 5 read, 4 write, 2 destructive (`DELETE`, admin purge), 1 financial (`refund`), one deprecated. |
 | 2 | **Wizard** | Step 1 finds the running API. Step 3 shows the exact counts for *this* spec: read-only 5 tools · standard 8 (3 approval-gated) · full 11 (6 gated). Step 6 is the review workspace. |
 | 3 | **Inspect** | The plan as a reviewer reads it, plus the *computed* warnings: descriptions that name `refund_ticket` or `delete_ticket` — tools the `standard` profile never generated — and parameters hidden from the agent. |
-| 4 | **Drive** | A real `build_agent("openai:gpt-5-mini")` launches `generated/helpdesk-mcp/server.py` over MCP stdio, exactly as Claude Desktop would, and answers *"Which open tickets does customer cus_ada have?"* from the live app. |
+| 4 | **Drive** | A real `build_agent("openai:gpt-6.1-terra")` launches `generated/helpdesk-mcp/server.py` over MCP stdio, exactly as Claude Desktop would, and answers *"Which open tickets does customer cus_ada have?"* from the live app. |
 | 5 | **Govern** | The agent tries to close a ticket: `APPROVAL_DENIED`, ticket still `pending`. It tries to refund: under `standard` there is no refund tool at all — the live app shows 0.00 EUR refunded. |
 | 6 | **Measure** | The Agent Readiness Score: 8 generated tasks, a real agent, the full server pipeline, a grade and the fixes to make. |
 | 7 | **Next** | The exact non-interactive command, how to regenerate and re-measure after editing the plan (the re-measure line carries `MCPCAST_EVAL_AUTHORIZATION`, the token the live reads need — without it the grade measures the missing credential), and the `claude mcp add` line. |
@@ -83,7 +83,7 @@ entry with `↓`.
 
 ## What to look for in step 6
 
-This is the part the wizard cannot do for you. In the run below `openai:gpt-5-mini`:
+This is the part the wizard cannot do for you. In the run below (recorded with `openai:gpt-5-mini`):
 
 - merged `get_ticket`, `search_tickets` and `list_tickets` into one `find_ticket` — a
   good call, three routes behind one tool;
@@ -189,7 +189,7 @@ The sections after the wizard, from a real run (`standard`, model curation):
 ==============================================================================
 6. Measure: the Agent Readiness Score
 ==============================================================================
-  8 generated tasks, a real agent (openai:gpt-5-mini), the full server pipeline …
+  8 generated tasks, a real agent (openai:gpt-6.1-terra), the full server pipeline …
   wrote generated/helpdesk-mcp/eval/report.md and generated/helpdesk-mcp/eval/tasks.yaml
 
   Agent Readiness: B  (6/8 tasks succeeded)

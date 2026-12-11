@@ -47,7 +47,7 @@ from promptise.runtime import AgentProcess, ProcessConfig, TriggerConfig
 process = AgentProcess(
     name="pipeline-monitor",
     config=ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=(
             "You monitor data pipelines. When triggered, check pipeline "
             "health and report any anomalies."
@@ -79,7 +79,7 @@ Triggers wake the agent in response to events. Compose multiple triggers to crea
 
 ```python
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You respond to pipeline events and scheduled checks.",
     triggers=[
         # Wake every 5 minutes for health checks
@@ -135,7 +135,7 @@ Each trigger type fires a `TriggerEvent` with type-specific payload data that th
 from promptise.runtime.config import ContextConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You track pipeline health over time.",
     context=ContextConfig(
         # Pre-populate state
@@ -205,7 +205,7 @@ The journal records every state transition, context write and run result (and, a
 from promptise.runtime.config import JournalConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Critical monitoring agent.",
     journal=JournalConfig(
         level="full",                          # "none", "checkpoint", or "full"
@@ -247,7 +247,7 @@ Without a budget, an autonomous agent can loop indefinitely, call expensive APIs
 from promptise.runtime import ProcessConfig, BudgetConfig, EscalationTarget, ToolCostAnnotation
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process customer support tickets.",
     budget=BudgetConfig(
         enabled=True,
@@ -298,7 +298,7 @@ System monitoring watches CPU and memory. Nobody watches whether the agent is ac
 from promptise.runtime import ProcessConfig, HealthConfig, EscalationTarget
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Monitor data pipelines.",
     health=HealthConfig(
         enabled=True,
@@ -339,7 +339,7 @@ Standard agents run on a trigger, do something, stop. A mission-oriented agent r
 from promptise.runtime import ProcessConfig, MissionConfig, EscalationTarget
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Migrate all database tables to v2 schema.",
     mission=MissionConfig(
         enabled=True,
@@ -350,7 +350,7 @@ config = ProcessConfig(
         timeout_hours=24,           # Fail after 24 hours
         max_invocations=50,         # Fail after 50 successful runs
         auto_complete=True,         # Stop when mission succeeds
-        eval_model="openai:gpt-5-mini",  # Separate model for evaluation
+        eval_model="openai:gpt-6.1-terra",  # Separate model for evaluation
         escalation=EscalationTarget(
             webhook_url="https://hooks.slack.com/services/...",
         ),
@@ -379,7 +379,7 @@ Environment variables are shared across all agents on the same host. Secret scop
 from promptise.runtime import ProcessConfig, SecretScopeConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process payments.",
     secrets=SecretScopeConfig(
         enabled=True,
@@ -427,7 +427,7 @@ broker = MyMessageBroker()
 async with AgentRuntime(event_bus=event_bus, broker=broker) as runtime:
     # Register agents
     await runtime.add_process("monitor", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Monitor pipelines and report failures.",
         triggers=[
             TriggerConfig(type="cron", cron_expression="*/5 * * * *"),
@@ -435,7 +435,7 @@ async with AgentRuntime(event_bus=event_bus, broker=broker) as runtime:
     ))
 
     await runtime.add_process("analyst", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Analyze alerts and determine root cause.",
         triggers=[
             TriggerConfig(type="event", event_type="alert.critical"),
@@ -443,7 +443,7 @@ async with AgentRuntime(event_bus=event_bus, broker=broker) as runtime:
     ))
 
     await runtime.add_process("responder", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Execute remediation based on analysis.",
         triggers=[
             TriggerConfig(type="message", topic="analysis.complete"),
@@ -544,7 +544,7 @@ Combine governance, failure handling, and resource limits for a production deplo
 
 ```python
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Production agent.",
 
     # Concurrency control
@@ -642,7 +642,7 @@ async def main():
             context.put(key, None, source="hand_off")   # announce each result once
 
     await runtime.add_process("monitor", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions=(
             "You monitor data pipelines. If a pipeline is unhealthy, describe the problem "
             "with update_state('alert', ...)."
@@ -662,14 +662,14 @@ async def main():
     ))
 
     await runtime.add_process("analyst", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Find the root cause of the alert. Save it with update_state('analysis', ...).",
         triggers=[TriggerConfig(type="event", event_type="alert.critical", event_source="monitor")],
         context=ContextConfig(state_tool=True, writable_keys=["analysis"]),
     ))
 
     await runtime.add_process("responder", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Execute the pipeline remediation the analysis calls for.",
         servers=PIPELINE,
         triggers=[TriggerConfig(type="event", event_type="analysis.complete", event_source="analyst")],

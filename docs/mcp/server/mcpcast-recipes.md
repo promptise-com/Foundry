@@ -116,7 +116,7 @@ whole Stripe spec is too big to hand to a model:
 ```console
 $ promptise mcpcast stripe.json --profile standard -o stripe-mcp
 Parsed 594 operations from stripe.json; profile=standard auth=passthrough
-Curating with openai:gpt-5-mini (budget 25 tools)…
+Curating with openai:gpt-6.1-terra (budget 25 tools)…
 Error: the curation prompt for 593 operations is 925,263 characters (limit 600,000); narrow the spec first (curate one tag or path prefix at a time, or use --no-curate and edit the plan)
 ```
 
@@ -138,7 +138,7 @@ Nine operations went in. Six intent tools came out:
 
 ```text
 Parsed 9 operations from stripe-subs.json; profile=full auth=env-token
-Curating with openai:gpt-5-mini (budget 6 tools)…
+Curating with openai:gpt-6.1-terra (budget 6 tools)…
 ╭──────────────────────── mcpcast ────────────────────────╮
 │ stripe → stripe-mcp/                                   │
 │   tools: 6  (5 require human approval)                 │
@@ -297,7 +297,7 @@ promptise mcpcast github-issues.json --profile standard --max-tools 12 \
 
 ```text
 Parsed 48 operations from github-issues.json; profile=standard auth=env-token
-Curating with openai:gpt-5-mini (budget 12 tools)…
+Curating with openai:gpt-6.1-terra (budget 12 tools)…
 ╭──────────────────────── mcpcast ─────────────────────────╮
 │ github → github-mcp/                                    │
 │   tools: 9  (6 require human approval)                  │
@@ -552,7 +552,7 @@ promptise mcpcast http://127.0.0.1:8000/openapi.json \
 ```
 
 ```text
-Curating with openai:gpt-5-mini (budget 25 tools)…
+Curating with openai:gpt-6.1-terra (budget 25 tools)…
 │ notes → notes-mcp/                                     │
 │   tools: 2  (1 require human approval)                 │
 ```
@@ -597,7 +597,7 @@ promptise mcpcast http://127.0.0.1:8000/openapi.json \
 ```
 
 ```text
-Evaluating with openai:gpt-5-mini (6 tasks)…
+Evaluating with openai:gpt-6.1-terra (6 tasks)…
 Agent Readiness: A  (5/6 tasks succeeded)
   • `list_notes` has no example — agents lean on examples heavily
 Report: notes-mcp/eval/report.md  Tasks: notes-mcp/eval/tasks.yaml

@@ -104,7 +104,7 @@ async def main():
     scanner.warmup()
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"docs": StdioServerSpec(command="python", args=["doc_server.py"])},
         instructions=(
             "You extract structured fields from documents. "

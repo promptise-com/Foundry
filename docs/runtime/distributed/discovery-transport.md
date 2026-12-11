@@ -383,7 +383,7 @@ TOKEN = os.environ["CLUSTER_TOKEN"]
 async def run_node() -> None:
     runtime = AgentRuntime()
     await runtime.add_process("watcher", ProcessConfig(
-        model="openai:gpt-5-mini", instructions="Monitor data.",
+        model="openai:gpt-6.1-terra", instructions="Monitor data.",
     ))
     await runtime.start_all()
     async with RuntimeTransport(runtime, port=9101, node_id="node-1", auth_token=TOKEN):

@@ -55,7 +55,7 @@ async def main():
     scanner = PromptiseSecurityScanner(detectors=[CredentialDetector()])
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"api": HTTPServerSpec(url="http://localhost:8000/mcp")},
         instructions="You are a support assistant. Never repeat secrets back to users.",
         guardrails=scanner,

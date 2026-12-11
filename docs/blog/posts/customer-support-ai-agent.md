@@ -110,7 +110,7 @@ from promptise.conversations import SQLiteConversationStore
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"support": StdioServerSpec(command="python", args=["support_server.py"])},
         conversation_store=SQLiteConversationStore("support.db"),
         guardrails=True,   # 6 local detection heads: injection, PII, secrets, NER, content, custom

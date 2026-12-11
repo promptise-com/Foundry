@@ -380,7 +380,7 @@ graph.set_entry("main")
 
 # Pass it to build_agent: nodes with inject_tools=True get the MCP tools
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"analytics": HTTPServerSpec(url="http://localhost:8000/mcp")},
     agent_pattern=graph,
 )
@@ -410,7 +410,7 @@ assert not problems, problems
 from promptise import resolve_model
 from promptise.engine import PromptGraphEngine
 
-engine = PromptGraphEngine(graph, resolve_model("openai:gpt-5-mini"))
+engine = PromptGraphEngine(graph, resolve_model("openai:gpt-6.1-terra"))
 result = await engine.ainvoke({"messages": [{"role": "user", "content": "Analyze Q4 trends"}]})
 print(engine.last_report.summary())
 ```
@@ -473,7 +473,7 @@ graph = PromptGraph("production-safe", nodes=[
 
     # Final answer with a smaller model
     SynthesizeNode("answer", is_terminal=True,
-                   model_override="openai:gpt-5-mini"),
+                   model_override="openai:gpt-6.1-terra"),
 ])
 ```
 

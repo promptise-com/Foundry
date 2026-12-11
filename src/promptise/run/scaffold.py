@@ -20,7 +20,7 @@ from pathlib import Path
 
 __all__ = ["DEFAULT_MODEL", "provider_env_vars", "scaffold_project"]
 
-DEFAULT_MODEL = "openai:gpt-5-mini"
+DEFAULT_MODEL = "openai:gpt-6.1-terra"
 """The model a new project uses when none is given."""
 
 _GITIGNORE_LINES = (".env", ".promptise/", "__pycache__/")
@@ -54,7 +54,7 @@ def _toml_list(values: list[str]) -> str:
 
 
 def _bare_model(model: str) -> str:
-    """``"openai:gpt-5-mini"`` → ``"gpt-5-mini"``."""
+    """``"openai:gpt-6.1-terra"`` → ``"gpt-6.1-terra"``."""
     return model.split(":", 1)[1] if ":" in model else model
 
 
@@ -84,7 +84,7 @@ required = {_toml_list(required)}
 # Cost estimates in --devtools and --tui: USD per 1M tokens, keyed by model name
 # (globs allowed). The numbers below are an example; use your provider's prices.
 # [pricing]
-# {pattern} = {{ input = 0.25, output = 2.0 }}
+# {pattern} = {{ input = 1.0, output = 5.0 }}
 """
 
 

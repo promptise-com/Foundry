@@ -60,7 +60,7 @@ async def main():
     cache.warmup()  # pre-load the local embedding model at startup
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"billing": HTTPServerSpec(url="http://localhost:8000/mcp")},
         instructions="You are a support agent. Answer from the billing tools.",
         cache=cache,

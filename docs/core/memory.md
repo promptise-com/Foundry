@@ -19,7 +19,7 @@ provider = ChromaProvider(
 
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=provider,
 )
 # Every ainvoke() now automatically searches memory and injects relevant context.
@@ -325,7 +325,7 @@ Constructor parameters:
 | `scope` | `MemoryScope` | `SHARED` | `PER_USER` makes per-call `user_id=` override the tenant for each operation |
 
 !!! note "Mem0 runs its own LLM"
-    `add()` asks Mem0's configured LLM to extract facts from the text, so Mem0 needs an LLM (and an embedder) of its own, set in `config`. If Mem0's default OpenAI model rejects a parameter Mem0 sends (for example `temperature` on a reasoning model), name the model in `config` — e.g. `{"llm": {"provider": "openai", "config": {"model": "gpt-5-mini", "is_reasoning_model": True}}}` on mem0ai 2.x. That error comes from Mem0's request, not from Promptise.
+    `add()` asks Mem0's configured LLM to extract facts from the text, so Mem0 needs an LLM (and an embedder) of its own, set in `config`. If Mem0's default OpenAI model rejects a parameter Mem0 sends (for example `temperature` on a reasoning model), name the model in `config` — e.g. `{"llm": {"provider": "openai", "config": {"model": "gpt-6.1-terra", "is_reasoning_model": True}}}` on mem0ai 2.x. That error comes from Mem0's request, not from Promptise.
 
 ---
 
@@ -381,7 +381,7 @@ provider = ChromaProvider(persist_directory=".promptise/chroma")
 
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=provider,
 )
 ```
@@ -401,7 +401,7 @@ from promptise.memory import ChromaProvider, MemoryScope
 
 agent = await build_agent(
     servers=servers,
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=ChromaProvider(persist_directory=".promptise/chroma", scope=MemoryScope.PER_USER),
     memory_auto_store=True,
     memory_max_results=3,
@@ -427,7 +427,7 @@ In the Agent Runtime, memory is configured through `ContextConfig`:
 from promptise.runtime import ProcessConfig, ContextConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     context=ContextConfig(
         memory_provider="chroma",             # "in_memory", "chroma", or "mem0"
         memory_auto_store=True,               # Auto-store exchanges

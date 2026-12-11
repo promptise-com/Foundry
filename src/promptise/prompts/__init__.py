@@ -11,7 +11,7 @@ Quick start::
     from promptise.prompts.context import user_context, tool_context
     from promptise.prompts.strategies import chain_of_thought, analyst
 
-    @prompt(model="openai:gpt-5-mini")
+    @prompt(model="openai:gpt-6.1-terra")
     @context(user_context(), tool_context())
     @guard(content_filter(blocked=["secret"]), length(max_length=2000))
     async def analyze(text: str) -> str:

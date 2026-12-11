@@ -185,7 +185,7 @@ async def main():
 
         # Create a temporary agent with this phase's prompt
         agent = await build_agent(
-            model="openai:gpt-4o-mini",
+            model="openai:gpt-6-luna",
             instructions=system_prompt,
         )
 

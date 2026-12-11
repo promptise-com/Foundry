@@ -20,7 +20,7 @@ class RunContext:
     A factory takes either no argument or this one::
 
         async def create_agent(ctx: RunContext) -> PromptiseAgent:
-            return await build_agent(model=ctx.model or "openai:gpt-5-mini", ...)
+            return await build_agent(model=ctx.model or "openai:gpt-6.1-terra", ...)
 
     Attributes:
         project: The project's name.

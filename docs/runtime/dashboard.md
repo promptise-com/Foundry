@@ -117,7 +117,7 @@ from promptise.runtime import (
 async def main():
     runtime = AgentRuntime()
     await runtime.add_process("watcher", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="Monitor pipelines.",
         triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
     ))

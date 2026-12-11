@@ -49,7 +49,7 @@ async def main():
     scanner.warmup()
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={
             "wiki": HTTPServerSpec(url="http://wiki-mcp:8001/mcp"),
             "confluence": HTTPServerSpec(url="http://confluence-mcp:8002/mcp"),
@@ -91,7 +91,7 @@ from promptise.conversations import PostgresConversationStore
 from promptise.config import HTTPServerSpec
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers={"support": HTTPServerSpec(url="http://support-tools:8000/mcp")},
     instructions="You are a customer support agent for Acme Corp.",
     conversation_store=PostgresConversationStore(dsn="postgresql://..."),
@@ -125,7 +125,7 @@ Semantic tool optimization sends only the relevant tools per query instead of al
 from promptise import build_agent, SemanticCache, CallerContext
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=servers,  # 40 tools across multiple servers
     optimize_tools="semantic",  # Only relevant tools per query
     cache=SemanticCache(
@@ -159,7 +159,7 @@ Your chat interface shows "..." for 10 seconds while the agent thinks. Users thi
 from promptise import build_agent
 from promptise.streaming import ToolStartEvent, ToolEndEvent, TokenEvent, DoneEvent
 
-agent = await build_agent(model="openai:gpt-5-mini", servers=servers)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=servers)
 
 async for event in agent.astream_with_tools(
     {"messages": [{"role": "user", "content": "Show me last month's revenue"}]}
@@ -366,7 +366,7 @@ notifier = EventNotifier(sinks=[
 
 async with AgentRuntime(event_notifier=notifier) as runtime:
     await runtime.add_process("infra-monitor", ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         instructions="You monitor infrastructure. Check health, investigate anomalies, escalate if needed.",
         servers={"infra": {"url": "http://infra-tools:8000/mcp", "transport": "streamable-http"}},
         triggers=[TriggerConfig(type="cron", cron_expression="*/5 * * * *")],
@@ -388,7 +388,7 @@ You need to migrate 50 database tables to a new schema. The agent works through 
 from promptise.runtime import ProcessConfig, TriggerConfig, MissionConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Migrate all database tables to v2 schema. Work through each table systematically.",
     servers={"db": {"url": "http://db-tools:8000/mcp"}},
     triggers=[TriggerConfig(type="cron", cron_expression="*/10 * * * *")],
@@ -445,7 +445,7 @@ from promptise.runtime.config import InboxConfig
 from promptise import ApprovalPolicy, WebhookApprovalHandler
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Process support tickets. Investigate, draft responses, escalate when unsure.",
     triggers=[TriggerConfig(type="webhook", webhook_path="/tickets", webhook_port=9090)],
     inbox=InboxConfig(enabled=True, max_messages=50, default_ttl=3600),
@@ -522,7 +522,7 @@ class OnboardingFlow(ConversationFlow):
 
 
 # Each chat session gets its own copy of the flow.
-agent = await build_agent(model="openai:gpt-5-mini", servers=servers, flow=OnboardingFlow())
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=servers, flow=OnboardingFlow())
 reply = await agent.chat("Hi, I'd like to sign up.", session_id=session_id, user_id=user_id)
 ```
 
@@ -534,7 +534,7 @@ reply = await agent.chat("Hi, I'd like to sign up.", session_id=session_id, user
 from promptise.prompts import prompt
 from promptise.prompts.strategies import chain_of_thought, self_critique
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def analyze_risk(scenario: str) -> str:
     """Analyze the business risk of: {scenario}
 
@@ -569,7 +569,7 @@ engine = ContextEngine(model_context_window=128_000, response_reserve=4_000)
 engine.add_layer("rules", priority=9, required=True, content="Never share account data.")
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     servers=servers,
     context_engine=engine,
 )
@@ -607,7 +607,7 @@ async def main():
 
     async with AgentRuntime(event_notifier=notifier) as runtime:
         await runtime.add_process("support-agent", ProcessConfig(
-            model="openai:gpt-5-mini",
+            model="openai:gpt-6.1-terra",
             instructions=(
                 "You are an autonomous customer support agent. "
                 "Monitor the ticket queue, investigate issues, draft responses, "

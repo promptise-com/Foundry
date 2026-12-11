@@ -33,7 +33,7 @@ graph LR
 ```
 
 ```python
-agent = await build_agent(model="openai:gpt-5-mini", servers=my_servers)
+agent = await build_agent(model="openai:gpt-6.1-terra", servers=my_servers)
 # or explicitly:
 agent = await build_agent(..., agent_pattern="react")
 ```

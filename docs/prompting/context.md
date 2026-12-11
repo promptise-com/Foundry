@@ -13,7 +13,7 @@ The context system gives your prompts dynamic awareness of their world: who the 
 from promptise.prompts import prompt
 from promptise.prompts.context import context, user_context, env_context, UserContext, EnvironmentContext
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @context(user_context(), env_context())
 async def analyze(text: str) -> str:
     """Based on available context, analyze: {text}"""
@@ -237,7 +237,7 @@ from promptise.prompts.context import PromptContext, UserContext, BaseContext
 
 ctx = PromptContext(
     prompt_name="analyze",
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     input_args={"text": "quarterly data"},
     world={
         "user": UserContext(name="Alice"),
@@ -317,7 +317,7 @@ Attach providers to a prompt with the `@context()` decorator:
 from promptise.prompts import prompt
 from promptise.prompts.context import context, tool_context, memory_context
 
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 @context(tool_context(), memory_context())
 async def analyze(text: str) -> str:
     """Based on available context, analyze: {text}"""

@@ -11,7 +11,7 @@ Triggers decide when an agent process runs. Each trigger produces `TriggerEvent`
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="You respond to events and scheduled tasks.",
     triggers=[
         TriggerConfig(type="cron", cron_expression="*/5 * * * *"),
@@ -332,7 +332,7 @@ Triggers are configured in `ProcessConfig.triggers` as a list of `TriggerConfig`
 from promptise.runtime import ProcessConfig, TriggerConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="Multi-trigger agent.",
     triggers=[
         # Every 5 minutes
@@ -466,7 +466,7 @@ Delimiting lowers the risk, but it is **not a guarantee**: a model can still be 
     from promptise.approval import ApprovalPolicy, QueueApprovalHandler
 
     config = ProcessConfig(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         approval=ApprovalPolicy(
             tools=["close_issue", "delete_*", "send_*"],
             handler=QueueApprovalHandler(),
@@ -486,7 +486,7 @@ Delimiting lowers the risk, but it is **not a guarantee**: a model can still be 
 from promptise.runtime import ProcessConfig, TriggerDeliveryConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     trigger_delivery=TriggerDeliveryConfig(scan_payloads=True),
 )
 ```
@@ -590,7 +590,7 @@ A process suspended by `idle_timeout` resumes **by itself** when the next trigge
 
 ```python
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     idle_timeout=600,        # suspend after 10 minutes without a run
     heartbeat_interval=10,   # how often the idle check runs (default 10 s)
 )
@@ -602,7 +602,7 @@ The idle clock restarts after every run and on `resume()`, and the process never
 
 ```python
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     instructions="High-throughput event handler.",
     concurrency=3,  # Allow 3 parallel agent invocations
     triggers=[
@@ -625,7 +625,7 @@ Each process counts consecutive failed events. When `max_consecutive_failures` i
 
 ```python
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     max_consecutive_failures=5,  # default 3
 )
 ```
@@ -642,7 +642,7 @@ Restarting a `FAILED` process (`start()`, `restart_process()` or the API) first 
 from promptise.runtime import ProcessConfig, TriggerDeliveryConfig
 
 config = ProcessConfig(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     trigger_delivery=TriggerDeliveryConfig(
         max_retries=2,          # default 0: no retries
         retry_backoff=2.0,      # first retry after 2 s, then 4 s, 8 s ... (capped)

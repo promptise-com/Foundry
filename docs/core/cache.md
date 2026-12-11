@@ -16,7 +16,7 @@ cache.warmup()
 
 agent = await build_agent(
     servers={"tools": HTTPServerSpec(url="http://localhost:8000/mcp")},
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     cache=cache,
 )
 
@@ -117,7 +117,7 @@ If you're building a single-user app, internal tool, or public FAQ agent where t
 cache = SemanticCache(scope="shared", shared_data_acknowledged=True)
 
 agent = await build_agent(
-    servers={...}, model="openai:gpt-5-mini", cache=cache,
+    servers={...}, model="openai:gpt-6.1-terra", cache=cache,
 )
 
 # No CallerContext needed: works immediately

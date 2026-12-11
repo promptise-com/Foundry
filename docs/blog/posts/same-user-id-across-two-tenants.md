@@ -103,7 +103,7 @@ from promptise.cache import SemanticCache
 
 async def main():
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={"crm": HTTPServerSpec(url="https://mcp.internal/crm/mcp")},
         conversation_store=SQLiteConversationStore("chat.db"),
         memory=ChromaProvider(persist_directory="./memory"),

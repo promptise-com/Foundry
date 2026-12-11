@@ -33,7 +33,7 @@ from promptise import build_agent
 from promptise.memory import ChromaProvider
 
 agent = await build_agent(
-    model="openai:gpt-5-mini",
+    model="openai:gpt-6.1-terra",
     memory=ChromaProvider(persist_directory="./memory"),
     instructions="You are a support agent. Remember what each user tells you.",
 )
@@ -105,7 +105,7 @@ async def main():
     )
 
     agent = await build_agent(
-        model="openai:gpt-5-mini",
+        model="openai:gpt-6.1-terra",
         servers={},
         extra_tools=[docs_tool],
         instructions="Answer customer questions using the policy search tool.",

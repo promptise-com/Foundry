@@ -130,7 +130,7 @@ name: "my_prompt"              # Unique prompt name; must be a Python identifier
 template: "..."                # Prompt template with {variable} placeholders
 
 # --- Model ---
-model: "openai:gpt-5-mini"    # LLM model (can be overridden at runtime)
+model: "openai:gpt-6.1-terra"    # LLM model (can be overridden at runtime)
 
 # --- Metadata ---
 version: "1.0.0"              # Semantic version
@@ -179,7 +179,7 @@ world:
     budget: 50000
 ```
 
-Unknown top-level keys are rejected (`PromptValidationError`, with the pydantic errors in `.errors` and the path in `.file_path`). A single prompt needs `template`; a suite needs `prompts`. Defaults: `version: "0.0.0"`, `model: openai:gpt-5-mini`. The file has no keys for blocks or context providers: put that text in the template, or add them in code with `with_blocks()` / `with_context()` after loading. World contexts are only read by a [context provider](context.md), which you add in code.
+Unknown top-level keys are rejected (`PromptValidationError`, with the pydantic errors in `.errors` and the path in `.file_path`). A single prompt needs `template`; a suite needs `prompts`. Defaults: `version: "0.0.0"`, `model: openai:gpt-6.1-terra`. The file has no keys for blocks or context providers: put that text in the template, or add them in code with `with_blocks()` / `with_context()` after loading. World contexts are only read by a [context provider](context.md), which you add in code.
 
 ### Available Strategy Names
 

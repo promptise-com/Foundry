@@ -41,7 +41,7 @@ if not result.ok:
 
 # Or let resolution raise a ModelSetupError with the same text
 try:
-    llm = resolve_model("groq:llama-3.3-70b-versatile")
+    llm = resolve_model("groq:openai/gpt-oss-120b")
 except ModelSetupError as exc:
     print(exc)   # GROQ_API_KEY is not set: console.groq.com → API Keys ... put it in .env, export it, or pass api_key=
 
