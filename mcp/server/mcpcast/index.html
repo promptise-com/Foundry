@@ -9550,7 +9550,7 @@ never reach it.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_agent</span><span class="p">,</span> <span class="n">StdioServerSpec</span>
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span>
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        <span class="s2">"petstore"</span><span class="p">:</span> <span class="n">StdioServerSpec</span><span class="p">(</span>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>            <span class="n">command</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span>
@@ -9753,7 +9753,7 @@ so reclassifying one as the other is neither an escalation nor a downgrade.</p>
 admin-scoped read should not be handed to an agent under <code>read-only</code>.</p>
 <h2 id="curation">Curation<a class="headerlink" href="#curation" title="Link to this section">&para;</a></h2>
 <p>Curation is on by default and runs through <code>build_agent()</code> with <code>--model</code>
-(default <code>openai:gpt-5-mini</code>, so <code>OPENAI_API_KEY</code> must be set): the tool
+(default <code>openai:gpt-6.1-terra</code>, so <code>OPENAI_API_KEY</code> must be set): the tool
 dogfoods the framework it ships with. <code>--model</code> takes any provider string
 Promptise understands, aliases included: <code>--model azure:chat-prod</code> (an Azure
 OpenAI deployment), <code>--model foundry:Llama-3.3-70B-Instruct</code> (the Azure AI
@@ -10269,7 +10269,7 @@ back <code>APPROVAL_DENIED</code>:</p>
 </span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>    <span class="k">return</span> <span class="nb">input</span><span class="p">(</span><span class="s2">"Approve? [y/N] "</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"y"</span>
 </span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>
 </span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-17-8"><a id="__codelineno-17-8" name="__codelineno-17-8" href="#__codelineno-17-8"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-17-9"><a id="__codelineno-17-9" name="__codelineno-17-9" href="#__codelineno-17-9"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span>
 </span><span id="__span-17-10"><a id="__codelineno-17-10" name="__codelineno-17-10" href="#__codelineno-17-10"></a>        <span class="s2">"petstore"</span><span class="p">:</span> <span class="n">StdioServerSpec</span><span class="p">(</span>
 </span><span id="__span-17-11"><a id="__codelineno-17-11" name="__codelineno-17-11" href="#__codelineno-17-11"></a>            <span class="n">command</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span>
@@ -10465,7 +10465,7 @@ a bare key for an <code>X-API-Key</code> header or an <code>api_key</code> query
 </tr>
 <tr>
 <td><code>--model</code></td>
-<td><code>openai:gpt-5-mini</code></td>
+<td><code>openai:gpt-6.1-terra</code></td>
 <td>Model for curation and <code>--eval</code></td>
 </tr>
 <tr>
@@ -10564,7 +10564,7 @@ round-trip the plan file.</p>
 </span><span id="__span-23-19"><a id="__codelineno-23-19" name="__codelineno-23-19" href="#__codelineno-23-19"></a>
 </span><span id="__span-23-20"><a id="__codelineno-23-20" name="__codelineno-23-20" href="#__codelineno-23-20"></a>    <span class="n">plan</span> <span class="o">=</span> <span class="k">await</span> <span class="n">curate</span><span class="p">(</span>
 </span><span id="__span-23-21"><a id="__codelineno-23-21" name="__codelineno-23-21" href="#__codelineno-23-21"></a>        <span class="n">operations</span><span class="p">,</span>
-</span><span id="__span-23-22"><a id="__codelineno-23-22" name="__codelineno-23-22" href="#__codelineno-23-22"></a>        <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-23-22"><a id="__codelineno-23-22" name="__codelineno-23-22" href="#__codelineno-23-22"></a>        <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-23-23"><a id="__codelineno-23-23" name="__codelineno-23-23" href="#__codelineno-23-23"></a>        <span class="n">max_tools</span><span class="o">=</span><span class="mi">15</span><span class="p">,</span>
 </span><span id="__span-23-24"><a id="__codelineno-23-24" name="__codelineno-23-24" href="#__codelineno-23-24"></a>        <span class="n">profile</span><span class="o">=</span><span class="n">SafetyProfile</span><span class="o">.</span><span class="n">FULL</span><span class="p">,</span>
 </span><span id="__span-23-25"><a id="__codelineno-23-25" name="__codelineno-23-25" href="#__codelineno-23-25"></a>        <span class="n">name</span><span class="o">=</span><span class="n">api_name_from_spec</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="s2">"openapi.yaml"</span><span class="p">),</span>
@@ -10579,7 +10579,7 @@ round-trip the plan file.</p>
 </span><span id="__span-23-34"><a id="__codelineno-23-34" name="__codelineno-23-34" href="#__codelineno-23-34"></a>    <span class="n">report</span> <span class="o">=</span> <span class="k">await</span> <span class="n">evaluate</span><span class="p">(</span>
 </span><span id="__span-23-35"><a id="__codelineno-23-35" name="__codelineno-23-35" href="#__codelineno-23-35"></a>        <span class="n">plan</span><span class="p">,</span>
 </span><span id="__span-23-36"><a id="__codelineno-23-36" name="__codelineno-23-36" href="#__codelineno-23-36"></a>        <span class="n">module</span><span class="o">.</span><span class="n">build_server</span><span class="p">,</span>
-</span><span id="__span-23-37"><a id="__codelineno-23-37" name="__codelineno-23-37" href="#__codelineno-23-37"></a>        <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-23-37"><a id="__codelineno-23-37" name="__codelineno-23-37" href="#__codelineno-23-37"></a>        <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-23-38"><a id="__codelineno-23-38" name="__codelineno-23-38" href="#__codelineno-23-38"></a>        <span class="n">tasks</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>                 <span class="c1"># or a list[EvalTask] loaded from eval/tasks.yaml</span>
 </span><span id="__span-23-39"><a id="__codelineno-23-39" name="__codelineno-23-39" href="#__codelineno-23-39"></a>        <span class="n">operations</span><span class="o">=</span><span class="n">operations</span><span class="p">,</span>    <span class="c1"># mock responses derived from the spec's response schemas</span>
 </span><span id="__span-23-40"><a id="__codelineno-23-40" name="__codelineno-23-40" href="#__codelineno-23-40"></a>    <span class="p">)</span>
@@ -10754,7 +10754,7 @@ an API key in the environment.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 9, 2026 13:14:37 UTC">2026-12-09</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

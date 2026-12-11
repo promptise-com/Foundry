@@ -9814,7 +9814,7 @@
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>        <span class="n">servers</span><span class="o">=</span><span class="p">{</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>            <span class="s2">"weather"</span><span class="p">:</span> <span class="n">HTTPServerSpec</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"http://localhost:8000/mcp"</span><span class="p">),</span>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        <span class="p">},</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>        <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>        <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="p">)</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">ainvoke</span><span class="p">({</span>
@@ -9827,7 +9827,7 @@
 </span></code></pre></div>
 <div class="admonition info">
 <p class="admonition-title">You need an API key first</p>
-<p>Every model provider needs a credential. Put it in a <code>.env</code> file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with <code>Model(...)</code>, explained in <a href="../models/#in-code-model"><strong>Models &amp; Providers → In code: Model</strong></a>: <code>Model("gpt-5-mini", provider="openai", api_key="...")</code>. The <strong>exact variable name for every provider</strong> (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in <a href="../../../getting-started/configuration/#every-providers-variables"><strong>Configuration &amp; Secrets → Every provider's variables</strong></a>; self-hosted and inference endpoints are in <a href="../models/#custom-self-hosted-and-inference-endpoints"><strong>Models &amp; Providers → Custom, self-hosted and inference endpoints</strong></a>. <code>promptise models env &lt;provider&gt;</code> prints the lines a provider needs and <code>promptise models check &lt;model&gt;</code> tells you what is still missing.</p>
+<p>Every model provider needs a credential. Put it in a <code>.env</code> file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with <code>Model(...)</code>, explained in <a href="../models/#in-code-model"><strong>Models &amp; Providers → In code: Model</strong></a>: <code>Model("gpt-6.1-terra", provider="openai", api_key="...")</code>. The <strong>exact variable name for every provider</strong> (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in <a href="../../../getting-started/configuration/#every-providers-variables"><strong>Configuration &amp; Secrets → Every provider's variables</strong></a>; self-hosted and inference endpoints are in <a href="../models/#custom-self-hosted-and-inference-endpoints"><strong>Models &amp; Providers → Custom, self-hosted and inference endpoints</strong></a>. <code>promptise models env &lt;provider&gt;</code> prints the lines a provider needs and <code>promptise models check &lt;model&gt;</code> tells you what is still missing.</p>
 </div>
 <h2 id="concepts">Concepts<a class="headerlink" href="#concepts" title="Link to this section">&para;</a></h2>
 <p>Promptise agents are built around three ideas:</p>
@@ -9848,7 +9848,7 @@
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>        <span class="s2">"files"</span><span class="p">:</span> <span class="n">StdioServerSpec</span><span class="p">(</span><span class="n">command</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">[</span><span class="s2">"-m"</span><span class="p">,</span> <span class="s2">"file_server"</span><span class="p">]),</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>        <span class="s2">"api"</span><span class="p">:</span>   <span class="n">HTTPServerSpec</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"https://api.example.com/mcp"</span><span class="p">),</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="p">},</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>    <span class="c1"># Optional -----------------------------------------------</span>
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>    <span class="n">instructions</span><span class="o">=</span><span class="s2">"You are a helpful data analyst."</span><span class="p">,</span>
@@ -9885,7 +9885,7 @@
 <td><code>model</code></td>
 <td><code>str \| Model \| BaseChatModel \| Runnable</code></td>
 <td><strong>required</strong></td>
-<td>A provider string (e.g. <code>"openai:gpt-5-mini"</code>), a <code>Model(...)</code>, a <code>FallbackChain</code>, a chat model instance, or any Runnable. See <a href="../models/">Models &amp; Providers</a>.</td>
+<td>A provider string (e.g. <code>"openai:gpt-6.1-terra"</code>), a <code>Model(...)</code>, a <code>FallbackChain</code>, a chat model instance, or any Runnable. See <a href="../models/">Models &amp; Providers</a>.</td>
 </tr>
 <tr>
 <td><code>instructions</code></td>
@@ -10147,7 +10147,7 @@ parameter receives the caller of the current invocation:</p>
 </span><span id="__span-2-17"><a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>
 </span><span id="__span-2-18"><a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
 </span><span id="__span-2-19"><a id="__codelineno-2-19" name="__codelineno-2-19" href="#__codelineno-2-19"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span><span class="s2">"crm"</span><span class="p">:</span> <span class="n">HTTPServerSpec</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"http://localhost:8000/mcp"</span><span class="p">)},</span>
-</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-2-20"><a id="__codelineno-2-20" name="__codelineno-2-20" href="#__codelineno-2-20"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-2-21"><a id="__codelineno-2-21" name="__codelineno-2-21" href="#__codelineno-2-21"></a>    <span class="n">extra_tools</span><span class="o">=</span><span class="p">[</span><span class="n">get_order</span><span class="p">],</span>
 </span><span id="__span-2-22"><a id="__codelineno-2-22" name="__codelineno-2-22" href="#__codelineno-2-22"></a><span class="p">)</span>
 </span></code></pre></div>
@@ -10267,7 +10267,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 <h4 id="observability-methods">Observability Methods<a class="headerlink" href="#observability-methods" title="Link to this section">&para;</a></h4>
 <p>When <code>observe=True</code> is passed to <code>build_agent()</code>, the agent records every LLM turn, tool call, and token count.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span> <span class="n">observe</span><span class="o">=</span><span class="kc">True</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span> <span class="n">observe</span><span class="o">=</span><span class="kc">True</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="p">)</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">ainvoke</span><span class="p">({</span><span class="s2">"messages"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"Hello"</span><span class="p">}]})</span>
@@ -10283,7 +10283,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 <h4 id="programmatic-metrics">Programmatic Metrics<a class="headerlink" href="#programmatic-metrics" title="Link to this section">&para;</a></h4>
 <p>When <code>observe=True</code>, the agent internally creates a <code>PromptiseCallbackHandler</code> that captures all LLM and tool events. Use <code>get_stats()</code> to access aggregate metrics:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span> <span class="n">observe</span><span class="o">=</span><span class="kc">True</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span> <span class="n">observe</span><span class="o">=</span><span class="kc">True</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="p">)</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">agent</span><span class="o">.</span><span class="n">ainvoke</span><span class="p">({</span><span class="s2">"messages"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"Hello"</span><span class="p">}]})</span>
@@ -10316,13 +10316,13 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="c1"># Build a peer agent first</span>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="n">researcher</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span><span class="s2">"search"</span><span class="p">:</span> <span class="n">HTTPServerSpec</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"http://localhost:8001/mcp"</span><span class="p">)},</span>
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="p">)</span>
 </span><span id="__span-7-11"><a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a>
 </span><span id="__span-7-12"><a id="__codelineno-7-12" name="__codelineno-7-12" href="#__codelineno-7-12"></a><span class="c1"># Build the main agent with all capabilities</span>
 </span><span id="__span-7-13"><a id="__codelineno-7-13" name="__codelineno-7-13" href="#__codelineno-7-13"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
 </span><span id="__span-7-14"><a id="__codelineno-7-14" name="__codelineno-7-14" href="#__codelineno-7-14"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span><span class="s2">"files"</span><span class="p">:</span> <span class="n">HTTPServerSpec</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"http://localhost:8002/mcp"</span><span class="p">)},</span>
-</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-7-15"><a id="__codelineno-7-15" name="__codelineno-7-15" href="#__codelineno-7-15"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-7-16"><a id="__codelineno-7-16" name="__codelineno-7-16" href="#__codelineno-7-16"></a>    <span class="n">observe</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 </span><span id="__span-7-17"><a id="__codelineno-7-17" name="__codelineno-7-17" href="#__codelineno-7-17"></a>    <span class="n">memory</span><span class="o">=</span><span class="n">InMemoryProvider</span><span class="p">(),</span>
 </span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a>    <span class="n">memory_auto_store</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
@@ -10346,7 +10346,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 </span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">scanner</span><span class="o">.</span><span class="n">warmup</span><span class="p">()</span>  <span class="c1"># Pre-load models at startup, not on first message</span>
 </span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span> <span class="n">guardrails</span><span class="o">=</span><span class="n">scanner</span><span class="p">,</span>
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span> <span class="n">guardrails</span><span class="o">=</span><span class="n">scanner</span><span class="p">,</span>
 </span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>With this configuration:</p>
@@ -10373,7 +10373,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 </span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="p">)</span>
 </span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a>
 </span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span> <span class="n">guardrails</span><span class="o">=</span><span class="n">scanner</span><span class="p">,</span>
+</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a>    <span class="n">servers</span><span class="o">=</span><span class="n">servers</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span> <span class="n">guardrails</span><span class="o">=</span><span class="n">scanner</span><span class="p">,</span>
 </span><span id="__span-9-20"><a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a><span class="p">)</span>
 </span></code></pre></div>
 <h4 id="handling-blocked-input">Handling blocked input<a class="headerlink" href="#handling-blocked-input" title="Link to this section">&para;</a></h4>
@@ -10530,7 +10530,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 </span><span id="__span-15-4"><a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="p">)</span>
 </span><span id="__span-15-5"><a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>
 </span><span id="__span-15-6"><a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">config</span> <span class="o">=</span> <span class="n">ProcessConfig</span><span class="p">(</span>
-</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-15-7"><a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-15-8"><a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>    <span class="n">instructions</span><span class="o">=</span><span class="s2">"Monitor the data pipeline."</span><span class="p">,</span>
 </span><span id="__span-15-9"><a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span><span class="s2">"tools"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"http"</span><span class="p">,</span> <span class="s2">"url"</span><span class="p">:</span> <span class="s2">"http://localhost:8000/mcp"</span><span class="p">}},</span>
 </span><span id="__span-15-10"><a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>    <span class="n">triggers</span><span class="o">=</span><span class="p">[</span>
@@ -10669,7 +10669,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
 </table>
 <div class="admonition tip">
 <p class="admonition-title">Model strings</p>
-<p>Promptise uses LangChain's <code>init_chat_model()</code> under the hood, so any provider string it accepts works here: <code>"openai:gpt-5-mini"</code>, <code>"anthropic:claude-sonnet-5-5"</code>, <code>"ollama:llama3"</code>, etc.</p>
+<p>Promptise uses LangChain's <code>init_chat_model()</code> under the hood, so any provider string it accepts works here: <code>"openai:gpt-6.1-terra"</code>, <code>"anthropic:claude-sonnet-5-5"</code>, <code>"ollama:llama3"</code>, etc.</p>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Empty server dict</p>
@@ -10731,7 +10731,7 @@ what a chat UI needs: use <a href="../../streaming/"><code>astream_with_tools()<
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 24, 2026 22:32:29 UTC">2026-10-24</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

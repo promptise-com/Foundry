@@ -18427,7 +18427,7 @@ model and its instructions.</p>
             <td>
               <div class="doc-md-description">
                 <p>REQUIRED. A LangChain chat model instance, a provider id
-string such as <code>"openai:gpt-5-mini"</code> or <code>"azure:my-deployment"</code>
+string such as <code>"openai:gpt-6.1-terra"</code> or <code>"azure:my-deployment"</code>
 (see :mod:<code>promptise.models</code> for every provider and alias), or a
 Runnable.</p>
               </div>
@@ -19931,7 +19931,7 @@ features no-op or return sensible defaults, so callers never need to
 check what type they got back.</p>
 <p>.. code-block:: python</p>
 <div class="language-text highlight"><pre><span></span><code># Simple — no observe, no memory
-agent = await build_agent(servers=..., model="openai:gpt-5-mini")
+agent = await build_agent(servers=..., model="openai:gpt-6.1-terra")
 result = await agent.ainvoke({"messages": [...]})
 await agent.shutdown()
 
@@ -20119,6 +20119,10 @@ guardrails, and conversations to the original user.</p>
 as a <code>SystemMessage</code> before the inner graph runs.  When
 observability is enabled, a callback handler is attached to
 capture every LLM turn, tool call, and token count.</p>
+<p>The final answer's <code>content</code> is always a string.  When the model
+API returned content blocks (OpenAI's Responses API, Anthropic with
+extended thinking), their text is joined and the original blocks are
+kept under <code>response_metadata["content_blocks"]</code> of that message.</p>
 
 
     </div>
@@ -26701,7 +26705,7 @@ blocks) and picks from a list of named routes.</p>
               <div class="doc-md-description">
                 <p>Optional different model for routing (e.g.,
 a smaller/faster model for routing decisions): a chat model,
-a model string (<code>"openai:gpt-5-nano"</code>) or a
+a model string (<code>"openai:gpt-6-luna"</code>) or a
 :class:<code>~promptise.models.Model</code>, as for <code>PromptNode</code>.</p>
               </div>
             </td>
@@ -28013,7 +28017,7 @@ the node creates one session per run and cleans it up.</p>
             <td>
               <div class="doc-md-description">
                 <p>Optional per-node model: a chat model, a model string
-(<code>"openai:gpt-5-mini"</code>) or a :class:<code>~promptise.models.Model</code>.</p>
+(<code>"openai:gpt-6.1-terra"</code>) or a :class:<code>~promptise.models.Model</code>.</p>
               </div>
             </td>
             <td>

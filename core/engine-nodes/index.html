@@ -10312,7 +10312,7 @@ from a structured output only.</p>
 </span><span id="__span-12-24"><a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a>    <span class="n">guards</span><span class="o">=</span><span class="p">[</span><span class="n">SchemaStrictGuard</span><span class="p">()],</span>
 </span><span id="__span-12-25"><a id="__codelineno-12-25" name="__codelineno-12-25" href="#__codelineno-12-25"></a>    <span class="n">output_schema</span><span class="o">=</span><span class="n">AnalysisOutput</span><span class="p">,</span>
 </span><span id="__span-12-26"><a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a>    <span class="n">transitions</span><span class="o">=</span><span class="p">{</span><span class="s2">"complete"</span><span class="p">:</span> <span class="s2">"report"</span><span class="p">,</span> <span class="s2">"need_data"</span><span class="p">:</span> <span class="s2">"search"</span><span class="p">},</span>
-</span><span id="__span-12-27"><a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a>    <span class="n">model_override</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-12-27"><a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a>    <span class="n">model_override</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-12-28"><a id="__codelineno-12-28" name="__codelineno-12-28" href="#__codelineno-12-28"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>A minimal node you can run on its own, through <code>PromptGraphEngine</code>:</p>
@@ -10339,7 +10339,7 @@ from a structured output only.</p>
 </span><span id="__span-13-21"><a id="__codelineno-13-21" name="__codelineno-13-21" href="#__codelineno-13-21"></a>               <span class="n">output_schema</span><span class="o">=</span><span class="n">Sentiment</span><span class="p">,</span> <span class="n">output_key</span><span class="o">=</span><span class="s2">"sentiment"</span><span class="p">,</span>
 </span><span id="__span-13-22"><a id="__codelineno-13-22" name="__codelineno-13-22" href="#__codelineno-13-22"></a>               <span class="n">is_entry</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">default_next</span><span class="o">=</span><span class="s2">"__end__"</span><span class="p">),</span>
 </span><span id="__span-13-23"><a id="__codelineno-13-23" name="__codelineno-13-23" href="#__codelineno-13-23"></a><span class="p">])</span>
-</span><span id="__span-13-24"><a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a><span class="n">engine</span> <span class="o">=</span> <span class="n">PromptGraphEngine</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">resolve_model</span><span class="p">(</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">),</span> <span class="n">hooks</span><span class="o">=</span><span class="p">[</span><span class="n">PrintOutput</span><span class="p">()])</span>
+</span><span id="__span-13-24"><a id="__codelineno-13-24" name="__codelineno-13-24" href="#__codelineno-13-24"></a><span class="n">engine</span> <span class="o">=</span> <span class="n">PromptGraphEngine</span><span class="p">(</span><span class="n">graph</span><span class="p">,</span> <span class="n">resolve_model</span><span class="p">(</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">),</span> <span class="n">hooks</span><span class="o">=</span><span class="p">[</span><span class="n">PrintOutput</span><span class="p">()])</span>
 </span><span id="__span-13-25"><a id="__codelineno-13-25" name="__codelineno-13-25" href="#__codelineno-13-25"></a><span class="k">await</span> <span class="n">engine</span><span class="o">.</span><span class="n">ainvoke</span><span class="p">({</span><span class="s2">"messages"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"I love this library!"</span><span class="p">}]})</span>
 </span></code></pre></div>
 <p>A node with an <code>output_schema</code> adds no message to the conversation while the
@@ -10431,7 +10431,7 @@ and <code>state.context[output_key]</code> (<code>"validation"</code> for a <cod
 <td><code>model_override</code></td>
 <td><code>Any</code></td>
 <td><code>None</code></td>
-<td>Per-node model: a chat model, a <code>Model</code>, or a model id string such as <code>"openai:gpt-5-mini"</code> (resolved like <code>build_agent(model=...)</code>)</td>
+<td>Per-node model: a chat model, a <code>Model</code>, or a model id string such as <code>"openai:gpt-6.1-terra"</code> (resolved like <code>build_agent(model=...)</code>)</td>
 </tr>
 <tr>
 <td><code>context_layers</code></td>
@@ -10809,7 +10809,7 @@ that already have a result are not run again.</p>
 </span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>
 </span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="n">RouterNode</span><span class="p">(</span><span class="s2">"route"</span><span class="p">,</span>
 </span><span id="__span-18-5"><a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>    <span class="n">routes</span><span class="o">=</span><span class="p">{</span><span class="s2">"search"</span><span class="p">:</span> <span class="s2">"search_node"</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="s2">"synthesize"</span><span class="p">,</span> <span class="s2">"clarify"</span><span class="p">:</span> <span class="s2">"ask_user"</span><span class="p">},</span>
-</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>    <span class="n">model_override</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-18-6"><a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>    <span class="n">model_override</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-18-7"><a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>    <span class="n">context_blocks</span><span class="o">=</span><span class="p">[</span><span class="n">Rules</span><span class="p">([</span><span class="s2">"Choose the most relevant path"</span><span class="p">])],</span>
 </span><span id="__span-18-8"><a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a>    <span class="n">default_next</span><span class="o">=</span><span class="s2">"synthesize"</span><span class="p">,</span>
 </span><span id="__span-18-9"><a id="__codelineno-18-9" name="__codelineno-18-9" href="#__codelineno-18-9"></a><span class="p">)</span>
@@ -10846,7 +10846,7 @@ that already have a result are not run again.</p>
 <td><code>model_override</code></td>
 <td><code>Any</code></td>
 <td><code>None</code></td>
-<td>Model for routing: a chat model, a <code>Model</code>, or a model id string such as <code>"openai:gpt-5-mini"</code> (resolved like <code>PromptNode</code>'s; before 1.7.0 a string made the call fail)</td>
+<td>Model for routing: a chat model, a <code>Model</code>, or a model id string such as <code>"openai:gpt-6.1-terra"</code> (resolved like <code>PromptNode</code>'s; before 1.7.0 a string made the call fail)</td>
 </tr>
 <tr>
 <td><code>**kwargs</code></td>
@@ -11377,7 +11377,7 @@ the <a href="../sandbox/">sandbox</a> and returning the line the program prints 
 <td><code>model_override</code></td>
 <td><code>Any</code></td>
 <td><code>None</code></td>
-<td>Model for this node: a chat model, a <code>Model</code>, or a model id string such as <code>"openai:gpt-5-mini"</code> (resolved like <code>PromptNode</code>'s; before 1.7.0 a string made the call fail)</td>
+<td>Model for this node: a chat model, a <code>Model</code>, or a model id string such as <code>"openai:gpt-6.1-terra"</code> (resolved like <code>PromptNode</code>'s; before 1.7.0 a string made the call fail)</td>
 </tr>
 <tr>
 <td><code>max_repairs</code></td>
@@ -11625,7 +11625,7 @@ implementing the protocol from scratch.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 3, 2026 10:13:18 UTC">2026-12-03</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

@@ -9158,7 +9158,7 @@
 <div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts</span><span class="w"> </span><span class="kn">import</span> <span class="n">prompt</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts.blocks</span><span class="w"> </span><span class="kn">import</span> <span class="n">blocks</span><span class="p">,</span> <span class="n">Identity</span><span class="p">,</span> <span class="n">Rules</span><span class="p">,</span> <span class="n">OutputFormat</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="nd">@blocks</span><span class="p">(</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">Identity</span><span class="p">(</span><span class="s2">"Senior data analyst"</span><span class="p">,</span> <span class="n">traits</span><span class="o">=</span><span class="p">[</span><span class="s2">"precise"</span><span class="p">,</span> <span class="s2">"data-driven"</span><span class="p">]),</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">Rules</span><span class="p">([</span><span class="s2">"Cite specific numbers"</span><span class="p">,</span> <span class="s2">"Include confidence levels"</span><span class="p">]),</span>
@@ -9171,7 +9171,7 @@
 </span></code></pre></div>
 <div class="admonition info">
 <p class="admonition-title">You need an API key first</p>
-<p>Every model provider needs a credential. Put it in a <code>.env</code> file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with <code>Model(...)</code>: explained in <a href="../core/agents/models/#in-code-model"><strong>Models &amp; Providers → In code: Model</strong></a>: <code>Model("gpt-5-mini", provider="openai", api_key="...")</code>. The <strong>exact variable name for every provider</strong> (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in <a href="../getting-started/configuration/#every-providers-variables"><strong>Configuration &amp; Secrets → Every provider's variables</strong></a>; self-hosted and inference endpoints are in <a href="../core/agents/models/#custom-self-hosted-and-inference-endpoints"><strong>Models &amp; Providers → Custom, self-hosted and inference endpoints</strong></a>. <code>promptise models env &lt;provider&gt;</code> prints the lines a provider needs and <code>promptise models check &lt;model&gt;</code> tells you what is still missing.</p>
+<p>Every model provider needs a credential. Put it in a <code>.env</code> file in your project (Promptise loads it automatically, in scripts and in the CLI) or pass it in code with <code>Model(...)</code>: explained in <a href="../core/agents/models/#in-code-model"><strong>Models &amp; Providers → In code: Model</strong></a>: <code>Model("gpt-6.1-terra", provider="openai", api_key="...")</code>. The <strong>exact variable name for every provider</strong> (Azure AI Foundry, Bedrock, Gemini, Ollama, …) is in <a href="../getting-started/configuration/#every-providers-variables"><strong>Configuration &amp; Secrets → Every provider's variables</strong></a>; self-hosted and inference endpoints are in <a href="../core/agents/models/#custom-self-hosted-and-inference-endpoints"><strong>Models &amp; Providers → Custom, self-hosted and inference endpoints</strong></a>. <code>promptise models env &lt;provider&gt;</code> prints the lines a provider needs and <code>promptise models check &lt;model&gt;</code> tells you what is still missing.</p>
 </div>
 <p>The <code>@prompt</code> decorator turns any async function into an LLM-backed prompt. The docstring becomes the template, and <code>{text}</code> is filled from the function argument. The <code>@blocks</code> decorator attaches composable prompt components that are assembled into the system prompt at execution time.</p>
 <h2 id="the-2-layer-architecture">The 2-Layer Architecture<a class="headerlink" href="#the-2-layer-architecture" title="Link to this section">&para;</a></h2>
@@ -9209,7 +9209,7 @@
 <p>The <code>@prompt</code> decorator is the core entry point. It wraps an async function into a <code>Prompt</code> object that can call an LLM directly or integrate with <code>build_agent()</code>.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts</span><span class="w"> </span><span class="kn">import</span> <span class="n">prompt</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="sd">"""Summarize the following: {text}"""</span>
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
@@ -9221,7 +9221,7 @@
 </span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">HTTPServerSpec</span>
 </span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>
 </span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span><span class="s2">"tools"</span><span class="p">:</span> <span class="n">HTTPServerSpec</span><span class="p">(</span><span class="n">url</span><span class="o">=</span><span class="s2">"http://localhost:8080/mcp"</span><span class="p">)},</span>
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>    <span class="n">instructions</span><span class="o">=</span><span class="n">summarize</span><span class="p">,</span>
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="p">)</span>
@@ -9252,7 +9252,7 @@
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">UserContext</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="c1"># Override the model for a single call</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">fast</span> <span class="o">=</span> <span class="n">summarize</span><span class="o">.</span><span class="n">with_model</span><span class="p">(</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">fast</span> <span class="o">=</span> <span class="n">summarize</span><span class="o">.</span><span class="n">with_model</span><span class="p">(</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="c1"># Attach blocks at runtime</span>
 </span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="n">with_blocks</span> <span class="o">=</span> <span class="n">summarize</span><span class="o">.</span><span class="n">with_blocks</span><span class="p">(</span>
@@ -9277,7 +9277,7 @@
 <p>Hooks receive the call's <code>PromptContext</code> (sync or async functions both work). <code>on_before(fn)</code> is called as <code>fn(ctx)</code>, <code>on_after(fn)</code> as <code>fn(ctx, result)</code> and <code>on_error(fn)</code> as <code>fn(ctx, exc)</code>; the error is re-raised after the hook returns. Each method replaces any hook set before.</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts</span><span class="w"> </span><span class="kn">import</span> <span class="n">prompt</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="w">    </span><span class="sd">"""Summarize the following: {text}"""</span>
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>
@@ -9301,7 +9301,7 @@
 <p><strong>Introspection (no LLM call):</strong></p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts</span><span class="w"> </span><span class="kn">import</span> <span class="n">prompt</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
 </span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">    </span><span class="sd">"""Summarize the following: {text}"""</span>
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
@@ -9317,7 +9317,7 @@
 </span><span id="__span-5-16"><a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="nb">print</span><span class="p">(</span><span class="n">summarize</span><span class="o">.</span><span class="n">render</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="s2">"sample input"</span><span class="p">))</span>
 </span><span id="__span-5-17"><a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>
 </span><span id="__span-5-18"><a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="nb">print</span><span class="p">(</span><span class="n">summarize</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>         <span class="c1"># "summarize"</span>
-</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="nb">print</span><span class="p">(</span><span class="n">summarize</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>        <span class="c1"># "openai:gpt-5-mini"</span>
+</span><span id="__span-5-19"><a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="nb">print</span><span class="p">(</span><span class="n">summarize</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>        <span class="c1"># "openai:gpt-6.1-terra"</span>
 </span><span id="__span-5-20"><a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="nb">print</span><span class="p">(</span><span class="n">summarize</span><span class="o">.</span><span class="n">template</span><span class="p">)</span>     <span class="c1"># "Summarize the following: {text}"</span>
 </span><span id="__span-5-21"><a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="nb">print</span><span class="p">(</span><span class="n">summarize</span><span class="o">.</span><span class="n">return_type</span><span class="p">)</span>  <span class="c1"># &lt;class 'str'&gt;</span>
 </span></code></pre></div>
@@ -9439,7 +9439,7 @@
 </table>
 <h3 id="prompt-parameters"><code>@prompt</code> parameters<a class="headerlink" href="#prompt-parameters" title="Link to this section">&para;</a></h3>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>prompt(
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    model: str = "openai:gpt-5-mini",
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    model: str = "openai:gpt-6.1-terra",
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    *,
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    observe: bool | ObservabilityCollector | PromptObserver = False,
 </span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    inspect: PromptInspector | None = None,
@@ -9457,7 +9457,7 @@
 <tbody>
 <tr>
 <td><code>model</code></td>
-<td><code>"openai:gpt-5-mini"</code></td>
+<td><code>"openai:gpt-6.1-terra"</code></td>
 <td>Model string passed to the chat model factory on each standalone call</td>
 </tr>
 <tr>
@@ -9565,7 +9565,7 @@
 </table>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.prompts.strategies</span><span class="w"> </span><span class="kn">import</span> <span class="n">chain_of_thought</span><span class="p">,</span> <span class="n">analyst</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nd">@prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
 </span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">proposal</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">    </span><span class="sd">"""Evaluate this proposal: {proposal}"""</span>
 </span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>
@@ -9673,7 +9673,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 23, 2026 17:32:50 UTC">2026-10-23</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

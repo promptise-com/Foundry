@@ -9944,7 +9944,7 @@ terminal would not reach it:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_agent</span><span class="p">,</span> <span class="n">StdioServerSpec</span>
 </span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">model</span><span class="o">=</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span>
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">servers</span><span class="o">=</span><span class="p">{</span><span class="s2">"northwind"</span><span class="p">:</span> <span class="n">StdioServerSpec</span><span class="p">(</span>
 </span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>        <span class="n">command</span><span class="o">=</span><span class="s2">"python"</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="p">[</span><span class="s2">"northwind-personal/server.py"</span><span class="p">],</span>
 </span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>        <span class="n">env</span><span class="o">=</span><span class="p">{</span><span class="s2">"MCPCAST_UPSTREAM_TOKEN"</span><span class="p">:</span> <span class="s2">"Bearer &lt;your API token&gt;"</span><span class="p">},</span>
@@ -10231,14 +10231,14 @@ from the spec's <code>summary</code>. That is a faithful surface, not a good one
 decisions checked by code:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a>promptise<span class="w"> </span>mcpcast<span class="w"> </span>orders.yaml<span class="w"> </span>--profile<span class="w"> </span>standard<span class="w"> </span>--output<span class="w"> </span>northwind-curated
 </span></code></pre></div>
-<p>Curation uses <code>openai:gpt-5-mini</code> unless you pass <code>--model</code>, which accepts any
+<p>Curation uses <code>openai:gpt-6.1-terra</code> unless you pass <code>--model</code>, which accepts any
 provider string Promptise understands (<code>--model azure:chat-prod</code> for an Azure
 OpenAI deployment, <code>--model foundry:Llama-3.3-70B-Instruct</code> for the Azure AI
 Foundry catalog, <code>--model bedrock:...</code>, <code>--model gemini:...</code>) see
 <a href="../../getting-started/model-setup/">Model Setup</a>; <code>promptise models check &lt;string&gt;</code>
 tells you what the provider still needs before you run.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a>Parsed 12 operations from orders.yaml; profile=standard auth=passthrough
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>Curating with openai:gpt-5-mini (budget 25 tools)…
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>Curating with openai:gpt-6.1-terra (budget 25 tools)…
 </span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a>╭──────────────────────── mcpcast ────────────────────────╮
 </span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>│ northwind-orders → northwind-curated/                  │
 </span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a>│   tools: 4  (2 require human approval)                 │
@@ -10412,7 +10412,7 @@ behind an auto-approver. The split is by risk class, not HTTP method, so the
 <code>GET</code> that got escalated to <code>write</code> is mocked too.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-38-1"><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a>Hint: auth is passthrough — set MCPCAST_EVAL_AUTHORIZATION='Bearer &lt;token&gt;' so live reads reach
 </span><span id="__span-38-2"><a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a>the API authenticated (a placeholder credential is used otherwise).
-</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>Evaluating with openai:gpt-5-mini (20 tasks)…
+</span><span id="__span-38-3"><a id="__codelineno-38-3" name="__codelineno-38-3" href="#__codelineno-38-3"></a>Evaluating with openai:gpt-6.1-terra (20 tasks)…
 </span><span id="__span-38-4"><a id="__codelineno-38-4" name="__codelineno-38-4" href="#__codelineno-38-4"></a>Agent Readiness: B  (16/20 tasks succeeded)
 </span><span id="__span-38-5"><a id="__codelineno-38-5" name="__codelineno-38-5" href="#__codelineno-38-5"></a>Report: northwind-curated/eval/report.md  Tasks: northwind-curated/eval/tasks.yaml
 </span></code></pre></div>
@@ -10895,7 +10895,7 @@ model calls, so keep it on the schedule that matches your budget.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 22, 2026 21:00:46 UTC">2026-10-22</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

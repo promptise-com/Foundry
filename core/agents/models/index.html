@@ -9891,7 +9891,7 @@ model once it has one.</p>
 <tr>
 <td><strong>A <code>provider:model</code> string</strong></td>
 <td>Credentials live in <code>.env</code> or the environment</td>
-<td><code>"azure:chat-prod"</code>, <code>"openai:gpt-5-mini"</code></td>
+<td><code>"azure:chat-prod"</code>, <code>"openai:gpt-6.1-terra"</code></td>
 </tr>
 <tr>
 <td><strong>A <code>model:</code> block in a config file</strong></td>
@@ -10338,7 +10338,7 @@ it installed (for example <code>langchain-aws</code> for IAM or SSO credentials 
 Bedrock) — Promptise never installs anything for you.</p>
 <h3 id="openai">OpenAI<a class="headerlink" href="#openai" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>openai</code>, <code>gpt</code> · <strong>Route:</strong> its native LangChain integration (core) · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-5-mini"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"openai"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"sk-..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-6.1-terra"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"openai"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"sk-..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10363,10 +10363,23 @@ Bedrock) — Promptise never installs anything for you.</p>
 </table>
 <p>Also the provider for any self-hosted or third-party server that speaks the OpenAI chat API: set endpoint= (or OPENAI_BASE_URL) to its /v1 URL.</p>
 <p>Provider docs: <a href="https://platform.openai.com/docs/models">https://platform.openai.com/docs/models</a></p>
+<div class="admonition note">
+<p class="admonition-title">GPT-6 models and tool calling</p>
+<p>OpenAI's GPT-6 models accept tool calls only on the Responses API. With <code>langchain-openai</code> 1.6.3 or later (what Promptise installs) an agent with tools is sent there automatically, and a call without tools stays on Chat Completions. To choose the API yourself, pass it in <code>extra</code>:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-6.1-terra"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"openai"</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"use_responses_api"</span><span class="p">:</span> <span class="kc">True</span><span class="p">})</span>
+</span></code></pre></div>
+<p>The choice is made from the model name, not from the endpoint, so two setups need the setting by hand:</p>
+<ul>
+<li><strong>Azure, string form.</strong> <code>"azure:chat-prod"</code> names your deployment, which hides the model behind it, so tool calls stay on Chat Completions. Use <code>Model("gpt-6.1-terra", provider="azure", deployment="chat-prod", ...)</code>, or pass <code>extra={"use_responses_api": True}</code>.</li>
+<li><strong>A gateway or self-hosted server that serves a model named <code>gpt-6...</code>.</strong> Tool calls go to its <code>/v1/responses</code> route. If the server only has <code>/v1/chat/completions</code>, pass <code>extra={"use_responses_api": False}</code>.</li>
+</ul>
+<p>Over the Responses API a reply arrives as a list of content blocks. <code>ainvoke</code> still returns the final answer's <code>content</code> as a string, as with every other model, and keeps the original blocks under <code>response_metadata["content_blocks"]</code> of that message. Earlier messages of the turn, such as the one that calls a tool, keep their blocks.</p>
+<p>These models also refuse a <code>temperature</code> other than the default: the API answers with a 400 error. Do not set <code>Model(temperature=...)</code> for them.</p>
+</div>
 <h3 id="azure-openai-openai-models-deployed-in-azure-ai-foundry">Azure OpenAI (OpenAI models deployed in Azure AI Foundry)<a class="headerlink" href="#azure-openai-openai-models-deployed-in-azure-ai-foundry" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>azure_openai</code>, <code>azure</code>, <code>azure-openai</code>, <code>azureopenai</code>, <code>aoai</code> · <strong>Route:</strong> its native LangChain integration (core) · <strong>Model:</strong> in the string form, your DEPLOYMENT name (Foundry → Deployments → Name); with Model(...), the model name (gpt-4o); the deployment goes in deployment=.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"azure"</span><span class="p">,</span> <span class="n">deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>      <span class="n">endpoint</span><span class="o">=</span><span class="s2">"https://my-resource.openai.azure.com/"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"azure"</span><span class="p">,</span> <span class="n">deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>      <span class="n">endpoint</span><span class="o">=</span><span class="s2">"https://my-resource.openai.azure.com/"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10398,8 +10411,8 @@ Bedrock) — Promptise never installs anything for you.</p>
 <p>Provider docs: <a href="https://learn.microsoft.com/azure/ai-services/openai/">https://learn.microsoft.com/azure/ai-services/openai/</a></p>
 <h3 id="azure-ai-foundry-model-catalog-llama-mistral-deepseek-phi-cohere">Azure AI Foundry model catalog (Llama, Mistral, DeepSeek, Phi, Cohere, …)<a class="headerlink" href="#azure-ai-foundry-model-catalog-llama-mistral-deepseek-phi-cohere" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>azure_ai</code>, <code>foundry</code>, <code>azure-ai</code>, <code>azureai</code>, <code>ai-foundry</code> · <strong>Route:</strong> its OpenAI-compatible endpoint, built from the words · <strong>Model:</strong> the deployment name shown in Models + endpoints.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"Llama-3.3-70B-Instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"foundry"</span><span class="p">,</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>      <span class="n">endpoint</span><span class="o">=</span><span class="s2">"https://my-resource.services.ai.azure.com/models"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"Llama-3.3-70B-Instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"foundry"</span><span class="p">,</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>      <span class="n">endpoint</span><span class="o">=</span><span class="s2">"https://my-resource.services.ai.azure.com/models"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10426,7 +10439,7 @@ Bedrock) — Promptise never installs anything for you.</p>
 <p>Provider docs: <a href="https://learn.microsoft.com/azure/ai-foundry/">https://learn.microsoft.com/azure/ai-foundry/</a></p>
 <h3 id="anthropic-claude">Anthropic Claude<a class="headerlink" href="#anthropic-claude" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>anthropic</code>, <code>claude</code> · <strong>Route:</strong> its native LangChain integration (core) · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"claude-sonnet-5-5"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"anthropic"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"sk-ant-..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"claude-sonnet-5-5"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"anthropic"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"sk-ant-..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10447,7 +10460,7 @@ Bedrock) — Promptise never installs anything for you.</p>
 <p>Provider docs: <a href="https://docs.anthropic.com/en/docs/about-claude/models">https://docs.anthropic.com/en/docs/about-claude/models</a></p>
 <h3 id="google-gemini-ai-studio-api-key">Google Gemini (AI Studio API key)<a class="headerlink" href="#google-gemini-ai-studio-api-key" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>google_genai</code>, <code>gemini</code>, <code>google</code>, <code>google-genai</code>, <code>genai</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://generativelanguage.googleapis.com/v1beta/openai/</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gemini-3.8-flash"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"gemini"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"AIza..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gemini-3.8-flash"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"gemini"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"AIza..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10469,8 +10482,8 @@ Bedrock) — Promptise never installs anything for you.</p>
 <p>Provider docs: <a href="https://ai.google.dev/gemini-api/docs/openai">https://ai.google.dev/gemini-api/docs/openai</a></p>
 <h3 id="google-vertex-ai-gemini-and-model-garden-via-google-cloud">Google Vertex AI (Gemini and Model Garden via Google Cloud)<a class="headerlink" href="#google-vertex-ai-gemini-and-model-garden-via-google-cloud" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>google_vertexai</code>, <code>vertex</code>, <code>vertexai</code>, <code>google-vertex</code>, <code>gcp</code> · <strong>Route:</strong> its OpenAI-compatible endpoint, built from the words · <strong>Model:</strong> the model name (a bare Gemini name is prefixed google/ for you).</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gemini-2.5-pro"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"vertex"</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="s2">"my-project-123"</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">"us-central1"</span><span class="p">,</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>      <span class="n">api_key</span><span class="o">=</span><span class="s2">"&lt;gcloud auth print-access-token&gt;"</span><span class="p">)</span>   <span class="c1"># or leave api_key out with google-auth + ADC</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"gemini-3.8-flash"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"vertex"</span><span class="p">,</span> <span class="n">project</span><span class="o">=</span><span class="s2">"my-project-123"</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">"us-central1"</span><span class="p">,</span>
+</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>      <span class="n">api_key</span><span class="o">=</span><span class="s2">"&lt;gcloud auth print-access-token&gt;"</span><span class="p">)</span>   <span class="c1"># or leave api_key out with google-auth + ADC</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10519,7 +10532,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/call-vertex-using-openai-library">https://cloud.google.com/vertex-ai/generative-ai/docs/multimodal/call-vertex-using-openai-library</a></p>
 <h3 id="amazon-bedrock">Amazon Bedrock<a class="headerlink" href="#amazon-bedrock" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>bedrock</code>, <code>aws</code>, <code>amazon</code> · <strong>Route:</strong> its OpenAI-compatible endpoint, built from the words · <strong>Model:</strong> the Bedrock model id or an inference-profile id/ARN.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"anthropic.claude-sonnet-4-20250514-v1:0"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"bedrock"</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">"us-east-1"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"ABSK..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"anthropic.claude-sonnet-5-5"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"bedrock"</span><span class="p">,</span> <span class="n">region</span><span class="o">=</span><span class="s2">"us-east-1"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"ABSK..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10546,7 +10559,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html">https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html</a></p>
 <h3 id="ollama-local-models">Ollama (local models)<a class="headerlink" href="#ollama-local-models" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>ollama</code>, <code>local</code> · <strong>Route:</strong> its OpenAI-compatible endpoint, built from the words · <strong>Model:</strong> a model you have pulled (<code>ollama pull llama3.1</code>).</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"llama3.1"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"ollama"</span><span class="p">)</span>                      <span class="c1"># endpoint="http://gpu-box:11434" for a remote one</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"llama3.1"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"ollama"</span><span class="p">)</span>                      <span class="c1"># endpoint="http://gpu-box:11434" for a remote one</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10568,7 +10581,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://ollama.com/library">https://ollama.com/library</a></p>
 <h3 id="cohere">Cohere<a class="headerlink" href="#cohere" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>cohere</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.cohere.ai/compatibility/v1</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"command-a-03-2025"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"cohere"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"command-a-03-2025"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"cohere"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10589,7 +10602,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://docs.cohere.com/docs/compatibility-api">https://docs.cohere.com/docs/compatibility-api</a></p>
 <h3 id="deepseek">DeepSeek<a class="headerlink" href="#deepseek" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>deepseek</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.deepseek.com/v1</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"deepseek-chat"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"deepseek"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"deepseek-chat"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"deepseek"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10610,7 +10623,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://api-docs.deepseek.com/">https://api-docs.deepseek.com/</a></p>
 <h3 id="fireworks-ai">Fireworks AI<a class="headerlink" href="#fireworks-ai" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>fireworks</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.fireworks.ai/inference/v1</code> · <strong>Model:</strong> the full model path.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"accounts/fireworks/models/llama-v3p3-70b-instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"fireworks"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"accounts/fireworks/models/llama-v3p3-70b-instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"fireworks"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10631,7 +10644,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://fireworks.ai/models">https://fireworks.ai/models</a></p>
 <h3 id="groq">Groq<a class="headerlink" href="#groq" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>groq</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.groq.com/openai/v1</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"llama-3.3-70b-versatile"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"groq"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"openai/gpt-oss-120b"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"groq"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10652,7 +10665,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://console.groq.com/docs/models">https://console.groq.com/docs/models</a></p>
 <h3 id="hugging-face-inference-providers">Hugging Face Inference Providers<a class="headerlink" href="#hugging-face-inference-providers" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>huggingface</code>, <code>hf</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://router.huggingface.co/v1</code> · <strong>Model:</strong> the repository id (add :provider to pin an inference provider).</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"meta-llama/Llama-3.3-70B-Instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"hf"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"hf_..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"meta-llama/Llama-3.3-70B-Instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"hf"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"hf_..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10674,7 +10687,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://huggingface.co/docs/inference-providers">https://huggingface.co/docs/inference-providers</a></p>
 <h3 id="mistral-ai">Mistral AI<a class="headerlink" href="#mistral-ai" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>mistralai</code>, <code>mistral</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.mistral.ai/v1</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"mistral-large-latest"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"mistral"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"mistral-large-latest"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"mistral"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10695,7 +10708,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://docs.mistral.ai/getting-started/models/">https://docs.mistral.ai/getting-started/models/</a></p>
 <h3 id="nvidia-nim">NVIDIA NIM<a class="headerlink" href="#nvidia-nim" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>nvidia</code>, <code>nim</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://integrate.api.nvidia.com/v1</code> · <strong>Model:</strong> the model path.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-23-1"><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"meta/llama-3.3-70b-instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"nvidia"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"nvapi-..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"meta/llama-3.3-70b-instruct"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"nvidia"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"nvapi-..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10717,7 +10730,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://build.nvidia.com/models">https://build.nvidia.com/models</a></p>
 <h3 id="openrouter">OpenRouter<a class="headerlink" href="#openrouter" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>openrouter</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://openrouter.ai/api/v1</code> · <strong>Model:</strong> the provider/model path as listed by OpenRouter.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-24-1"><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"anthropic/claude-sonnet-4.5"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"openrouter"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"anthropic/claude-sonnet-5.5"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"openrouter"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10738,7 +10751,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://openrouter.ai/models">https://openrouter.ai/models</a></p>
 <h3 id="perplexity">Perplexity<a class="headerlink" href="#perplexity" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>perplexity</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.perplexity.ai</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"sonar-pro"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"perplexity"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"sonar-pro"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"perplexity"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10759,7 +10772,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://docs.perplexity.ai/guides/model-cards">https://docs.perplexity.ai/guides/model-cards</a></p>
 <h3 id="together-ai">Together AI<a class="headerlink" href="#together-ai" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>together</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.together.xyz/v1</code> · <strong>Model:</strong> the model path as listed by Together.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"meta-llama/Llama-3.3-70B-Instruct-Turbo"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"together"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"meta-llama/Llama-3.3-70B-Instruct-Turbo"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"together"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10780,7 +10793,7 @@ minted token is pinned for the life of the model and a warning says so.</p>
 <p>Provider docs: <a href="https://docs.together.ai/docs/serverless-models">https://docs.together.ai/docs/serverless-models</a></p>
 <h3 id="xai-grok">xAI Grok<a class="headerlink" href="#xai-grok" title="Link to this section">&para;</a></h3>
 <p><strong>Provider:</strong> <code>xai</code>, <code>grok</code> · <strong>Route:</strong> its OpenAI-compatible endpoint <code>https://api.x.ai/v1</code> · <strong>Model:</strong> the model name.</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-27-1"><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"grok-4"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"xai"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="n">Model</span><span class="p">(</span><span class="s2">"grok-4"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"xai"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10871,7 +10884,7 @@ its protocol:</p>
 <td><strong>Bedrock with IAM / SSO instead of an API key</strong>, Gemini-only features, or any provider's own client</td>
 <td>the same provider, <code>native=True</code></td>
 <td>Install that provider's LangChain package yourself (<code>pip install langchain-aws</code>, <code>langchain-google-genai</code>, …)</td>
-<td><code>Model("anthropic.claude-sonnet-4-20250514-v1:0", provider="bedrock", region="us-east-1", native=True)</code></td>
+<td><code>Model("anthropic.claude-sonnet-5-5", provider="bedrock", region="us-east-1", native=True)</code></td>
 </tr>
 <tr>
 <td><strong>Anything else</strong> — a provider LangChain integrates that is not listed, or a client with special auth</td>
@@ -10893,27 +10906,27 @@ plus <code>OPENAI_API_KEY</code>, then <code>"openai:qwen2.5-72b"</code>.</p>
 <p><code>.superagent</code> files take the same words under <code>model:</code>; <code>name:</code> and <code>model:</code>
 are synonyms, <code>${ENV_VAR}</code> is resolved, and a value in the file counts as
 provided:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-28-1"><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="nt">agent</span><span class="p">:</span>
-</span><span id="__span-28-2"><a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span>
-</span><span id="__span-28-3"><a id="__codelineno-28-3" name="__codelineno-28-3" href="#__codelineno-28-3"></a><span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bedrock</span>
-</span><span id="__span-28-4"><a id="__codelineno-28-4" name="__codelineno-28-4" href="#__codelineno-28-4"></a><span class="w">    </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">anthropic.claude-sonnet-4-20250514-v1:0</span>
-</span><span id="__span-28-5"><a id="__codelineno-28-5" name="__codelineno-28-5" href="#__codelineno-28-5"></a><span class="w">    </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-east-1</span>
-</span><span id="__span-28-6"><a id="__codelineno-28-6" name="__codelineno-28-6" href="#__codelineno-28-6"></a><span class="w">    </span><span class="nt">temperature</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span>
-</span><span id="__span-28-7"><a id="__codelineno-28-7" name="__codelineno-28-7" href="#__codelineno-28-7"></a><span class="w">    </span><span class="nt">extra</span><span class="p">:</span>
-</span><span id="__span-28-8"><a id="__codelineno-28-8" name="__codelineno-28-8" href="#__codelineno-28-8"></a><span class="w">      </span><span class="nt">aws_profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prod</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="nt">agent</span><span class="p">:</span>
+</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a><span class="w">  </span><span class="nt">model</span><span class="p">:</span>
+</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="w">    </span><span class="nt">provider</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bedrock</span>
+</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="w">    </span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">anthropic.claude-sonnet-5-5</span>
+</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a><span class="w">    </span><span class="nt">region</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us-east-1</span>
+</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a><span class="w">    </span><span class="nt">temperature</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span>
+</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a><span class="w">    </span><span class="nt">extra</span><span class="p">:</span>
+</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a><span class="w">      </span><span class="nt">aws_profile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">prod</span>
 </span></code></pre></div>
 <p><code>.agent</code> runtime manifests take the string form (<code>model: azure:chat-prod</code>)
 and read the environment.</p>
 <h2 id="check-and-resolve-a-model-in-code">Check and resolve a model in code<a class="headerlink" href="#check-and-resolve-a-model-in-code" title="Link to this section">&para;</a></h2>
 <p><code>promptise models check</code> has a Python form, for start-up checks in your own program:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-29-1"><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_model</span><span class="p">,</span> <span class="n">resolve_model</span>
-</span><span id="__span-29-2"><a id="__codelineno-29-2" name="__codelineno-29-2" href="#__codelineno-29-2"></a>
-</span><span id="__span-29-3"><a id="__codelineno-29-3" name="__codelineno-29-3" href="#__codelineno-29-3"></a><span class="n">check</span> <span class="o">=</span> <span class="n">check_model</span><span class="p">(</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">)</span>
-</span><span id="__span-29-4"><a id="__codelineno-29-4" name="__codelineno-29-4" href="#__codelineno-29-4"></a><span class="k">if</span> <span class="ow">not</span> <span class="n">check</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
-</span><span id="__span-29-5"><a id="__codelineno-29-5" name="__codelineno-29-5" href="#__codelineno-29-5"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"missing:"</span><span class="p">,</span> <span class="p">[</span><span class="n">var</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">check</span><span class="o">.</span><span class="n">missing_env</span><span class="p">])</span>   <span class="c1"># e.g. ['OPENAI_API_KEY']</span>
-</span><span id="__span-29-6"><a id="__codelineno-29-6" name="__codelineno-29-6" href="#__codelineno-29-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">check</span><span class="o">.</span><span class="n">problems</span><span class="p">)</span>
-</span><span id="__span-29-7"><a id="__codelineno-29-7" name="__codelineno-29-7" href="#__codelineno-29-7"></a>
-</span><span id="__span-29-8"><a id="__codelineno-29-8" name="__codelineno-29-8" href="#__codelineno-29-8"></a><span class="n">llm</span> <span class="o">=</span> <span class="n">resolve_model</span><span class="p">(</span><span class="s2">"openai:gpt-5-mini"</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>   <span class="c1"># the chat model build_agent would use</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_model</span><span class="p">,</span> <span class="n">resolve_model</span>
+</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>
+</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="n">check</span> <span class="o">=</span> <span class="n">check_model</span><span class="p">(</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">)</span>
+</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a><span class="k">if</span> <span class="ow">not</span> <span class="n">check</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a>    <span class="nb">print</span><span class="p">(</span><span class="s2">"missing:"</span><span class="p">,</span> <span class="p">[</span><span class="n">var</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="n">check</span><span class="o">.</span><span class="n">missing_env</span><span class="p">])</span>   <span class="c1"># e.g. ['OPENAI_API_KEY']</span>
+</span><span id="__span-30-6"><a id="__codelineno-30-6" name="__codelineno-30-6" href="#__codelineno-30-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">check</span><span class="o">.</span><span class="n">problems</span><span class="p">)</span>
+</span><span id="__span-30-7"><a id="__codelineno-30-7" name="__codelineno-30-7" href="#__codelineno-30-7"></a>
+</span><span id="__span-30-8"><a id="__codelineno-30-8" name="__codelineno-30-8" href="#__codelineno-30-8"></a><span class="n">llm</span> <span class="o">=</span> <span class="n">resolve_model</span><span class="p">(</span><span class="s2">"openai:gpt-6.1-terra"</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>   <span class="c1"># the chat model build_agent would use</span>
 </span></code></pre></div>
 <table>
 <thead>
@@ -10940,11 +10953,11 @@ and read the environment.</p>
 <h2 id="passing-a-model-instance">Passing a model instance<a class="headerlink" href="#passing-a-model-instance" title="Link to this section">&para;</a></h2>
 <p>For anything the words above do not cover, build the LangChain chat model
 yourself and pass it — every provider's class is accepted as-is:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-30-1"><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">langchain_openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">AzureChatOpenAI</span>
-</span><span id="__span-30-2"><a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a>
-</span><span id="__span-30-3"><a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="n">llm</span> <span class="o">=</span> <span class="n">AzureChatOpenAI</span><span class="p">(</span><span class="n">azure_deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">,</span>
-</span><span id="__span-30-4"><a id="__codelineno-30-4" name="__codelineno-30-4" href="#__codelineno-30-4"></a>                      <span class="n">azure_endpoint</span><span class="o">=</span><span class="s2">"https://my-resource.openai.azure.com/"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
-</span><span id="__span-30-5"><a id="__codelineno-30-5" name="__codelineno-30-5" href="#__codelineno-30-5"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">llm</span><span class="p">,</span> <span class="n">servers</span><span class="o">=...</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">langchain_openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">AzureChatOpenAI</span>
+</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a>
+</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a><span class="n">llm</span> <span class="o">=</span> <span class="n">AzureChatOpenAI</span><span class="p">(</span><span class="n">azure_deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span> <span class="n">model</span><span class="o">=</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">,</span>
+</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a>                      <span class="n">azure_endpoint</span><span class="o">=</span><span class="s2">"https://my-resource.openai.azure.com/"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"..."</span><span class="p">)</span>
+</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">llm</span><span class="p">,</span> <span class="n">servers</span><span class="o">=...</span><span class="p">)</span>
 </span></code></pre></div>
 <p>Any <code>Runnable</code> works too, so a <code>FallbackChain</code> or a model wrapped with
 retries is a valid <code>model=</code>.</p>
@@ -10962,29 +10975,29 @@ the agent's model. In a <a href="../reasoning-patterns/">custom reasoning graph<
 node can carry its own with <code>model_override</code> — a string, a <code>Model</code>, or an
 instance — for a cheap model on routing nodes and a strong one on the answer
 node:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-31-1"><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span>
-</span><span id="__span-31-2"><a id="__codelineno-31-2" name="__codelineno-31-2" href="#__codelineno-31-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">PromptNode</span>
-</span><span id="__span-31-3"><a id="__codelineno-31-3" name="__codelineno-31-3" href="#__codelineno-31-3"></a>
-</span><span id="__span-31-4"><a id="__codelineno-31-4" name="__codelineno-31-4" href="#__codelineno-31-4"></a><span class="n">PromptNode</span><span class="p">(</span><span class="s2">"draft"</span><span class="p">,</span> <span class="n">instructions</span><span class="o">=</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">model_override</span><span class="o">=</span><span class="s2">"groq:llama-3.3-70b-versatile"</span><span class="p">)</span>
-</span><span id="__span-31-5"><a id="__codelineno-31-5" name="__codelineno-31-5" href="#__codelineno-31-5"></a><span class="n">PromptNode</span><span class="p">(</span><span class="s2">"final"</span><span class="p">,</span> <span class="n">instructions</span><span class="o">=</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">model_override</span><span class="o">=</span><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"azure"</span><span class="p">,</span>
-</span><span id="__span-31-6"><a id="__codelineno-31-6" name="__codelineno-31-6" href="#__codelineno-31-6"></a>           <span class="n">deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span> <span class="n">endpoint</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">))</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">Model</span>
+</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise.engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">PromptNode</span>
+</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a>
+</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a><span class="n">PromptNode</span><span class="p">(</span><span class="s2">"draft"</span><span class="p">,</span> <span class="n">instructions</span><span class="o">=</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">model_override</span><span class="o">=</span><span class="s2">"groq:openai/gpt-oss-120b"</span><span class="p">)</span>
+</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a><span class="n">PromptNode</span><span class="p">(</span><span class="s2">"final"</span><span class="p">,</span> <span class="n">instructions</span><span class="o">=</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">model_override</span><span class="o">=</span><span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"azure"</span><span class="p">,</span>
+</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>           <span class="n">deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span> <span class="n">endpoint</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">))</span>
 </span></code></pre></div>
 <p><strong>Failover across providers.</strong> <a href="../../fallback/"><code>FallbackChain</code></a> takes the
 same strings and <code>Model</code> objects and tries them in order, with a per-model
 timeout and a circuit breaker:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-32-1"><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">FallbackChain</span><span class="p">,</span> <span class="n">Model</span><span class="p">,</span> <span class="n">build_agent</span>
-</span><span id="__span-32-2"><a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a>
-</span><span id="__span-32-3"><a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
-</span><span id="__span-32-4"><a id="__codelineno-32-4" name="__codelineno-32-4" href="#__codelineno-32-4"></a>    <span class="n">model</span><span class="o">=</span><span class="n">FallbackChain</span><span class="p">(</span>
-</span><span id="__span-32-5"><a id="__codelineno-32-5" name="__codelineno-32-5" href="#__codelineno-32-5"></a>        <span class="p">[</span>
-</span><span id="__span-32-6"><a id="__codelineno-32-6" name="__codelineno-32-6" href="#__codelineno-32-6"></a>            <span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"azure"</span><span class="p">,</span> <span class="n">deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span> <span class="n">endpoint</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">),</span>
-</span><span id="__span-32-7"><a id="__codelineno-32-7" name="__codelineno-32-7" href="#__codelineno-32-7"></a>            <span class="s2">"anthropic:claude-sonnet-5-5"</span><span class="p">,</span>
-</span><span id="__span-32-8"><a id="__codelineno-32-8" name="__codelineno-32-8" href="#__codelineno-32-8"></a>            <span class="s2">"groq:llama-3.3-70b-versatile"</span><span class="p">,</span>
-</span><span id="__span-32-9"><a id="__codelineno-32-9" name="__codelineno-32-9" href="#__codelineno-32-9"></a>        <span class="p">],</span>
-</span><span id="__span-32-10"><a id="__codelineno-32-10" name="__codelineno-32-10" href="#__codelineno-32-10"></a>        <span class="n">timeout_per_model</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
-</span><span id="__span-32-11"><a id="__codelineno-32-11" name="__codelineno-32-11" href="#__codelineno-32-11"></a>    <span class="p">),</span>
-</span><span id="__span-32-12"><a id="__codelineno-32-12" name="__codelineno-32-12" href="#__codelineno-32-12"></a>    <span class="n">servers</span><span class="o">=...</span><span class="p">,</span>
-</span><span id="__span-32-13"><a id="__codelineno-32-13" name="__codelineno-32-13" href="#__codelineno-32-13"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-33-1"><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">promptise</span><span class="w"> </span><span class="kn">import</span> <span class="n">FallbackChain</span><span class="p">,</span> <span class="n">Model</span><span class="p">,</span> <span class="n">build_agent</span>
+</span><span id="__span-33-2"><a id="__codelineno-33-2" name="__codelineno-33-2" href="#__codelineno-33-2"></a>
+</span><span id="__span-33-3"><a id="__codelineno-33-3" name="__codelineno-33-3" href="#__codelineno-33-3"></a><span class="n">agent</span> <span class="o">=</span> <span class="k">await</span> <span class="n">build_agent</span><span class="p">(</span>
+</span><span id="__span-33-4"><a id="__codelineno-33-4" name="__codelineno-33-4" href="#__codelineno-33-4"></a>    <span class="n">model</span><span class="o">=</span><span class="n">FallbackChain</span><span class="p">(</span>
+</span><span id="__span-33-5"><a id="__codelineno-33-5" name="__codelineno-33-5" href="#__codelineno-33-5"></a>        <span class="p">[</span>
+</span><span id="__span-33-6"><a id="__codelineno-33-6" name="__codelineno-33-6" href="#__codelineno-33-6"></a>            <span class="n">Model</span><span class="p">(</span><span class="s2">"gpt-4o"</span><span class="p">,</span> <span class="n">provider</span><span class="o">=</span><span class="s2">"azure"</span><span class="p">,</span> <span class="n">deployment</span><span class="o">=</span><span class="s2">"chat-prod"</span><span class="p">,</span> <span class="n">endpoint</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=...</span><span class="p">,</span> <span class="n">api_version</span><span class="o">=</span><span class="s2">"2024-10-21"</span><span class="p">),</span>
+</span><span id="__span-33-7"><a id="__codelineno-33-7" name="__codelineno-33-7" href="#__codelineno-33-7"></a>            <span class="s2">"anthropic:claude-sonnet-5-5"</span><span class="p">,</span>
+</span><span id="__span-33-8"><a id="__codelineno-33-8" name="__codelineno-33-8" href="#__codelineno-33-8"></a>            <span class="s2">"groq:openai/gpt-oss-120b"</span><span class="p">,</span>
+</span><span id="__span-33-9"><a id="__codelineno-33-9" name="__codelineno-33-9" href="#__codelineno-33-9"></a>        <span class="p">],</span>
+</span><span id="__span-33-10"><a id="__codelineno-33-10" name="__codelineno-33-10" href="#__codelineno-33-10"></a>        <span class="n">timeout_per_model</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span>
+</span><span id="__span-33-11"><a id="__codelineno-33-11" name="__codelineno-33-11" href="#__codelineno-33-11"></a>    <span class="p">),</span>
+</span><span id="__span-33-12"><a id="__codelineno-33-12" name="__codelineno-33-12" href="#__codelineno-33-12"></a>    <span class="n">servers</span><span class="o">=...</span><span class="p">,</span>
+</span><span id="__span-33-13"><a id="__codelineno-33-13" name="__codelineno-33-13" href="#__codelineno-33-13"></a><span class="p">)</span>
 </span></code></pre></div>
 <p><strong>Where the string travels.</strong> The same value is accepted by <code>.superagent</code>
 files (<code>agent.model</code>), <code>.agent</code> runtime manifests (<code>model:</code>), cross-agent
@@ -10993,7 +11006,7 @@ peers (each peer is its own <code>build_agent</code> with its own model),
 All of them resolve through the registry, so an alias, a <code>.env</code> file or a
 missing-key error behaves identically everywhere.</p>
 <p><strong>Settings that matter for agents.</strong> <code>temperature=0</code> for deterministic
-tool selection; <code>timeout</code> (seconds) bounds one model call — pair it with
+tool selection, on models that take one (OpenAI's GPT-6 models do not); <code>timeout</code> (seconds) bounds one model call — pair it with
 <code>build_agent(max_invocation_time=...)</code> to bound the whole run;
 <code>max_tokens</code> caps the answer, not the tool calls. Streaming and structured
 output (<code>with_structured_output</code>) go through the same model, so a provider
@@ -11110,7 +11123,7 @@ listening).</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 24, 2026 22:45:17 UTC">2026-10-24</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

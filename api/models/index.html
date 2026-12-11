@@ -10594,7 +10594,7 @@ one vocabulary:</p>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="c1"># Or let resolution raise a ModelSetupError with the same text</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="k">try</span><span class="p">:</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">llm</span> <span class="o">=</span> <span class="n">resolve_model</span><span class="p">(</span><span class="s2">"groq:llama-3.3-70b-versatile"</span><span class="p">)</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">llm</span> <span class="o">=</span> <span class="n">resolve_model</span><span class="p">(</span><span class="s2">"groq:openai/gpt-oss-120b"</span><span class="p">)</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="k">except</span> <span class="n">ModelSetupError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>   <span class="c1"># GROQ_API_KEY is not set: console.groq.com → API Keys ... put it in .env, export it, or pass api_key=</span>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
@@ -10947,12 +10947,12 @@ The package must be installed; nothing is installed for you.</p>
           </tr>
       </tbody>
     </table>
-        <div class="language-text highlight"><pre><span></span><code>Model("gpt-5-mini", provider="openai", api_key="sk-...")
+        <div class="language-text highlight"><pre><span></span><code>Model("gpt-6.1-terra", provider="openai", api_key="sk-...")
 Model("gpt-4o", provider="azure", deployment="chat-prod",
       endpoint="https://r.openai.azure.com/", api_key="...", api_version="2024-10-21")
 Model("Llama-3.3-70B-Instruct", provider="foundry",
       endpoint="https://r.services.ai.azure.com/models", api_key="...")
-Model("anthropic.claude-sonnet-4-20250514-v1:0", provider="bedrock",
+Model("anthropic.claude-sonnet-5-5", provider="bedrock",
       region="us-east-1", api_key="ABSK...")
 Model("qwen2.5", provider="openai", endpoint="http://localhost:8000/v1", api_key="none")
 </code></pre></div>
@@ -11369,7 +11369,7 @@ next to every variable the file filled.</p>
 
         <p>Split <code>"prefix:model"</code> into <code>(provider, canonical_spec, model)</code>.</p>
 <p>A spec without a known prefix is returned with <code>provider=None</code> and left
-for LangChain to infer (<code>"gpt-5-mini"</code> still works).</p>
+for LangChain to infer (<code>"gpt-6.1-terra"</code> still works).</p>
 
 
     </div>
@@ -12155,7 +12155,7 @@ stays exact):</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 22, 2026 19:53:10 UTC">2026-10-22</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

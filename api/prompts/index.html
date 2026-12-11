@@ -18561,7 +18561,7 @@
 
 
 <h4 id="promptise.prompts.core.prompt" class="doc doc-heading">
-            <code class="highlight language-python"><span class="n">promptise</span><span class="o">.</span><span class="n">prompts</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s1">'openai:gpt-5-mini'</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">observe</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inspect</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
+            <code class="highlight language-python"><span class="n">promptise</span><span class="o">.</span><span class="n">prompts</span><span class="o">.</span><span class="n">core</span><span class="o">.</span><span class="n">prompt</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s1">'openai:gpt-6.1-terra'</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">observe</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">inspect</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">description</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span></code>
 
 <a href="#promptise.prompts.core.prompt" class="headerlink" title="Link to this section">&para;</a></h4>
 
@@ -18573,7 +18573,7 @@
 become template variables (<code>{param_name}</code>).  The return type
 annotation determines output parsing.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-5-mini")
+<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str, max_words: int = 100) -&gt; str:
     """Summarize in {max_words} words: {text}"""
 
@@ -18601,12 +18601,12 @@ result = await summarize("long article...")
             </td>
             <td>
               <div class="doc-md-description">
-                <p>LLM model identifier (e.g. <code>"openai:gpt-4o"</code>,
-<code>"anthropic:claude-sonnet-4-20250514"</code>).</p>
+                <p>LLM model identifier (e.g. <code>"openai:gpt-6.1-terra"</code>,
+<code>"anthropic:claude-sonnet-5-5"</code>).</p>
               </div>
             </td>
             <td>
-                  <code>&#39;openai:gpt-5-mini&#39;</code>
+                  <code>&#39;openai:gpt-6.1-terra&#39;</code>
             </td>
           </tr>
           <tr class="doc-section-item">
@@ -19563,7 +19563,7 @@ reports no usage.</p>
 <p>Constraints are hard requirements appended to the prompt text as
 numbered instructions before the LLM call.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-5-mini")
+<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-6.1-terra")
 @constraint("Must cite at least 2 sources")
 @constraint("Under 300 words")
 async def write_argument(topic: str) -&gt; str:
@@ -21758,7 +21758,7 @@ assembler = PromptAssembler(Identity("Analyst"), safety_rules)
 <p>Blocks are assembled and prepended to the system prompt at
 execution time.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-5-mini")
+<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-6.1-terra")
 @blocks(Identity("Expert analyst"), Rules(["Cite sources"]))
 async def analyze(text: str) -&gt; str:
     """Analyze: {text}"""
@@ -23717,7 +23717,7 @@ flaws, then produce an improved version.  Supports multiple rounds.</p>
 
         <p>Decorator that attaches context providers to a :class:<code>Prompt</code>.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-5-mini")
+<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-6.1-terra")
 @context(tool_context(), memory_context())
 async def analyze(text: str) -&gt; str:
     """Analyze: {text}"""
@@ -25376,7 +25376,7 @@ raise :class:<code>GuardError</code> to reject.</p>
 
         <p>Decorator that attaches guards to a :class:<code>Prompt</code>.</p>
 <p>Usage::</p>
-<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-5-mini")
+<div class="language-text highlight"><pre><span></span><code>@prompt(model="openai:gpt-6.1-terra")
 @guard(content_filter(blocked=["secret"]), length(max_length=2000))
 async def analyze(text: str) -&gt; str:
     """Analyze: {text}"""
@@ -27006,7 +27006,7 @@ for each name.  Supports rollback to previous versions.</p>
         <p>Decorator that registers a :class:<code>Prompt</code> in the global registry.</p>
 <p>Usage::</p>
 <div class="language-text highlight"><pre><span></span><code>@version("1.0.0")
-@prompt(model="openai:gpt-5-mini")
+@prompt(model="openai:gpt-6.1-terra")
 async def summarize(text: str) -&gt; str:
     """Summarize: {text}"""
 </code></pre></div>

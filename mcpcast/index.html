@@ -9317,8 +9317,8 @@ which is which:</p>
 <tbody>
 <tr>
 <td><strong>Generating</strong> the server: <code>promptise mcpcast openapi.json</code></td>
-<td>A key for the <strong>curation model</strong>, the LLM that designs the tool surface. The default is <code>openai:gpt-5-mini</code>, so <code>OPENAI_API_KEY</code>; <code>--model &lt;provider&gt;:&lt;model&gt;</code> switches to anything in the <a href="../getting-started/configuration/#every-providers-variables">provider table</a>. <strong>With <code>--no-curate</code> no key is needed at all</strong>: the plan is derived deterministically from the spec, fully offline.</td>
-<td><code>.env</code> in the directory you run from, or the environment: <a href="../getting-started/configuration/">Configuration &amp; Secrets</a> explains both. <code>promptise models check openai:gpt-5-mini</code> tells you whether it is picked up.</td>
+<td>A key for the <strong>curation model</strong>, the LLM that designs the tool surface. The default is <code>openai:gpt-6.1-terra</code>, so <code>OPENAI_API_KEY</code>; <code>--model &lt;provider&gt;:&lt;model&gt;</code> switches to anything in the <a href="../getting-started/configuration/#every-providers-variables">provider table</a>. <strong>With <code>--no-curate</code> no key is needed at all</strong>: the plan is derived deterministically from the spec, fully offline.</td>
+<td><code>.env</code> in the directory you run from, or the environment: <a href="../getting-started/configuration/">Configuration &amp; Secrets</a> explains both. <code>promptise models check openai:gpt-6.1-terra</code> tells you whether it is picked up.</td>
 </tr>
 <tr>
 <td><code>--eval</code> (Agent Readiness)</td>
@@ -9639,7 +9639,7 @@ model designing the surface, and a review table before anything is written:</p>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>--output<span class="w"> </span>bookshelf-mcp
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>Parsed 9 operations from http://127.0.0.1:8765/openapi.json; profile=standard auth=env-token
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>Curating with openai:gpt-5-mini (budget 25 tools)…
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>Curating with openai:gpt-6.1-terra (budget 25 tools)…
 </span></code></pre></div>
 <p>What the model designed, straight from <code>bookshelf-mcp/mcpcast.plan.yaml</code>:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>api: bookshelf  base_url: http://127.0.0.1:8765  auth: env-token  profile: standard
@@ -9672,7 +9672,7 @@ enforced what the model may not decide: <code>delete_book</code> stays out under
 <h3 id="33-prove-it-is-a-real-mcp-server">3.3 Prove it is a real MCP server<a class="headerlink" href="#33-prove-it-is-a-real-mcp-server" title="Link to this section">&para;</a></h3>
 <p>Speak MCP to it over stdio (<code>initialize</code>, <code>tools/list</code>) exactly as a desktop
 client would. The upstream token travels in the server's environment:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span>--stdio<span class="w"> </span><span class="s2">"name=bookshelf command=python args='bookshelf-mcp/server.py' env.MCPCAST_UPSTREAM_TOKEN='Bearer demo-token'"</span>
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>┃ Tool        ┃ Description                                                          ┃ Input Schema
@@ -9695,7 +9695,7 @@ parameter notes, dispatch rule, example) and the JSON Schema.</p>
 <h3 id="34-an-agent-uses-your-api">3.4 An agent uses your API<a class="headerlink" href="#34-an-agent-uses-your-api" title="Link to this section">&para;</a></h3>
 <p>An interactive agent, connected over real MCP stdio to the generated server,
 which calls the running FastAPI app with the bearer token:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>promptise<span class="w"> </span>run<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span>--trace<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>promptise<span class="w"> </span>run<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span>--trace<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="w">  </span>--stdio<span class="w"> </span><span class="s2">"name=bookshelf command=python args='bookshelf-mcp/server.py' env.MCPCAST_UPSTREAM_TOKEN='Bearer demo-token'"</span>
 </span></code></pre></div>
 <p>A read, end to end:</p>
@@ -9838,7 +9838,7 @@ so nothing changes) and grades the surface A–F with specific fixes. The run
 on the reviewed plan:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="nv">MCPCAST_UPSTREAM_TOKEN</span><span class="o">=</span><span class="s2">"Bearer demo-token"</span><span class="w"> </span>promptise<span class="w"> </span>mcpcast<span class="w"> </span>bookshelf-mcp/mcpcast.plan.yaml<span class="w"> </span>--eval<span class="w"> </span>--eval-tasks<span class="w"> </span><span class="m">12</span>
 </span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>Evaluating with openai:gpt-5-mini (12 tasks)…
+<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>Evaluating with openai:gpt-6.1-terra (12 tasks)…
 </span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>Agent Readiness: A  (11/12 tasks succeeded)
 </span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>  ✗ `find_books` (task t2: book_id=42) called the API with identifiers from the plan's example that
 </span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>    it does not recognise — the example teaches both the task writer and the agent, so replace those
@@ -9975,7 +9975,7 @@ the auth-mode ones).</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 24, 2026 01:36:39 UTC">2026-10-24</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

@@ -9910,10 +9910,10 @@
 <h2 id="promptise-list-tools-list-available-tools"><code>promptise list-tools</code> -- List Available Tools<a class="headerlink" href="#promptise-list-tools-list-available-tools" title="Link to this section">&para;</a></h2>
 <p>Discover tools exposed by MCP servers without writing code.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># List tools from an HTTP MCP server</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span>--http<span class="w"> </span><span class="s2">"name=my_tools url=http://localhost:8000/mcp"</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span>--http<span class="w"> </span><span class="s2">"name=my_tools url=http://localhost:8000/mcp"</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>
 </span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="c1"># List tools from a stdio MCP server</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span>--stdio<span class="w"> </span><span class="s2">"name=echo command=python args='-m mytools.server'"</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span>--stdio<span class="w"> </span><span class="s2">"name=echo command=python args='-m mytools.server'"</span>
 </span></code></pre></div>
 <h3 id="options">Options<a class="headerlink" href="#options" title="Link to this section">&para;</a></h3>
 <table>
@@ -9926,7 +9926,7 @@
 <tbody>
 <tr>
 <td><code>--model-id</code></td>
-<td>LLM model identifier (required, e.g. <code>openai:gpt-5-mini</code>)</td>
+<td>LLM model identifier (required, e.g. <code>openai:gpt-6.1-terra</code>)</td>
 </tr>
 <tr>
 <td><code>--stdio</code></td>
@@ -10112,7 +10112,7 @@
 <p>Exit codes: <code>0</code> success, <code>1</code> runtime error, <code>2</code> configuration or usage error (also a failed <code>--check</code>), <code>130</code> interrupted with Ctrl+C, <code>143</code> stopped by SIGTERM (a script under <code>--prod</code>). <code>--prod</code> cannot be combined with <code>--tui</code> or <code>--watch</code>.</p>
 <h3 id="inline-repl-model-id">Inline REPL (<code>--model-id</code>)<a class="headerlink" href="#inline-repl-model-id" title="Link to this section">&para;</a></h3>
 <p>The inline REPL from earlier versions works unchanged. Any of its flags selects it: start an interactive session with inline MCP server specs, with no project and no <code>.superagent</code> file.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>promptise<span class="w"> </span>run<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span><span class="se">\</span>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>promptise<span class="w"> </span>run<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">    </span>--http<span class="w"> </span><span class="s2">"name=tools url=http://localhost:8000/mcp"</span>
 </span></code></pre></div>
 <table>
@@ -10125,7 +10125,7 @@
 <tbody>
 <tr>
 <td><code>--model-id</code></td>
-<td>LLM model identifier (required, e.g. <code>openai:gpt-5-mini</code>)</td>
+<td>LLM model identifier (required, e.g. <code>openai:gpt-6.1-terra</code>)</td>
 </tr>
 <tr>
 <td><code>--stdio</code></td>
@@ -10157,7 +10157,7 @@
 </span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>promptise<span class="w"> </span>agent<span class="w"> </span>config.superagent
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Override model</span>
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>promptise<span class="w"> </span>agent<span class="w"> </span>config.superagent<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>promptise<span class="w"> </span>agent<span class="w"> </span>config.superagent<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra
 </span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="c1"># With additional servers from CLI</span>
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>promptise<span class="w"> </span>agent<span class="w"> </span>config.superagent<span class="w"> </span>--http<span class="w"> </span><span class="s2">"name=extra url=http://localhost:9000/mcp"</span>
@@ -10273,7 +10273,7 @@
 </tr>
 <tr>
 <td><code>--model</code></td>
-<td>The model string (default: <code>openai:gpt-5-mini</code>). Also sets <code>[env] required</code> to that provider's API key</td>
+<td>The model string (default: <code>openai:gpt-6.1-terra</code>). Also sets <code>[env] required</code> to that provider's API key</td>
 </tr>
 <tr>
 <td><code>--force</code></td>
@@ -10314,7 +10314,7 @@
 </tr>
 </tbody>
 </table>
-<p>Every template uses <code>openai:gpt-5-mini</code> and passes <code>promptise validate &lt;file&gt; --allow-missing-env</code>
+<p>Every template uses <code>openai:gpt-6.1-terra</code> and passes <code>promptise validate &lt;file&gt; --allow-missing-env</code>
 as generated (without the flag, <code>validate</code> lists the <code>${VAR}</code>s you still have to set).
 <code>cross-agent</code> and <code>advanced</code> also write the specialist files their <code>cross_agents</code> section names,
 in <code>agents/</code> next to the output file: <code>math_agent.superagent</code> and <code>research_agent.superagent</code>,
@@ -10450,7 +10450,7 @@ overwritten without <code>--force</code>.</p>
 </tr>
 <tr>
 <td><code>--model</code></td>
-<td>Model for curation and <code>--eval</code> (default: <code>openai:gpt-5-mini</code>). Any provider string works -- <code>azure:chat-prod</code>, <code>foundry:Llama-3.3-70B-Instruct</code>, <code>bedrock:...</code> -- see <a href="#promptise-models-model-providers"><code>promptise models</code></a></td>
+<td>Model for curation and <code>--eval</code> (default: <code>openai:gpt-6.1-terra</code>). Any provider string works -- <code>azure:chat-prod</code>, <code>foundry:Llama-3.3-70B-Instruct</code>, <code>bedrock:...</code> -- see <a href="#promptise-models-model-providers"><code>promptise models</code></a></td>
 </tr>
 <tr>
 <td><code>--max-tools</code></td>
@@ -10511,7 +10511,7 @@ overwritten without <code>--force</code>.</p>
 </span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a>promptise<span class="w"> </span>models<span class="w"> </span>check<span class="w"> </span>azure:chat-prod
 </span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a>
 </span><span id="__span-14-9"><a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="c1"># The same, plus a real one-token call to the model</span>
-</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>promptise<span class="w"> </span>models<span class="w"> </span>check<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span>--ping
+</span><span id="__span-14-10"><a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a>promptise<span class="w"> </span>models<span class="w"> </span>check<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span>--ping
 </span><span id="__span-14-11"><a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a>
 </span><span id="__span-14-12"><a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="c1"># Export lines for a provider, with placeholders and where to find each value</span>
 </span><span id="__span-14-13"><a id="__codelineno-14-13" name="__codelineno-14-13" href="#__codelineno-14-13"></a>promptise<span class="w"> </span>models<span class="w"> </span>env<span class="w"> </span>azure
@@ -10804,12 +10804,12 @@ overwritten without <code>--force</code>.</p>
 </span></code></pre></div>
 <h3 id="discover-available-tools">Discover Available Tools<a class="headerlink" href="#discover-available-tools" title="Link to this section">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-25-1"><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="c1"># Check what tools an MCP server exposes</span>
-</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-25-2"><a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a>promptise<span class="w"> </span>list-tools<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-25-3"><a id="__codelineno-25-3" name="__codelineno-25-3" href="#__codelineno-25-3"></a><span class="w">    </span>--http<span class="w"> </span><span class="s2">"name=my_tools url=http://localhost:8000/mcp"</span>
 </span></code></pre></div>
 <h3 id="run-a-quick-interactive-session">Run a Quick Interactive Session<a class="headerlink" href="#run-a-quick-interactive-session" title="Link to this section">&para;</a></h3>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="c1"># Inline servers (no .superagent file)</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>promptise<span class="w"> </span>run<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-5-mini<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a>promptise<span class="w"> </span>run<span class="w"> </span>--model-id<span class="w"> </span>openai:gpt-6.1-terra<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="w">    </span>--http<span class="w"> </span><span class="s2">"name=tools url=http://localhost:8000/mcp"</span>
 </span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a>
 </span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="c1"># From a .superagent file</span>
@@ -10856,7 +10856,7 @@ overwritten without <code>--force</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="October 24, 2026 22:32:29 UTC">2026-10-24</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     

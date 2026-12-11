@@ -9775,7 +9775,7 @@
 </span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nt">template</span><span class="p">:</span><span class="w"> </span><span class="s">"..."</span><span class="w">                </span><span class="c1"># Prompt template with {variable} placeholders</span>
 </span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>
 </span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="c1"># --- Model ---</span>
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"openai:gpt-5-mini"</span><span class="w">    </span><span class="c1"># LLM model (can be overridden at runtime)</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="s">"openai:gpt-6.1-terra"</span><span class="w">    </span><span class="c1"># LLM model (can be overridden at runtime)</span>
 </span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>
 </span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="c1"># --- Metadata ---</span>
 </span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"1.0.0"</span><span class="w">              </span><span class="c1"># Semantic version</span>
@@ -9823,7 +9823,7 @@
 </span><span id="__span-7-51"><a id="__codelineno-7-51" name="__codelineno-7-51" href="#__codelineno-7-51"></a><span class="w">    </span><span class="nt">sprint</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-Q1"</span>
 </span><span id="__span-7-52"><a id="__codelineno-7-52" name="__codelineno-7-52" href="#__codelineno-7-52"></a><span class="w">    </span><span class="nt">budget</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">50000</span>
 </span></code></pre></div>
-<p>Unknown top-level keys are rejected (<code>PromptValidationError</code>, with the pydantic errors in <code>.errors</code> and the path in <code>.file_path</code>). A single prompt needs <code>template</code>; a suite needs <code>prompts</code>. Defaults: <code>version: "0.0.0"</code>, <code>model: openai:gpt-5-mini</code>. The file has no keys for blocks or context providers: put that text in the template, or add them in code with <code>with_blocks()</code> / <code>with_context()</code> after loading. World contexts are only read by a <a href="../context/">context provider</a>, which you add in code.</p>
+<p>Unknown top-level keys are rejected (<code>PromptValidationError</code>, with the pydantic errors in <code>.errors</code> and the path in <code>.file_path</code>). A single prompt needs <code>template</code>; a suite needs <code>prompts</code>. Defaults: <code>version: "0.0.0"</code>, <code>model: openai:gpt-6.1-terra</code>. The file has no keys for blocks or context providers: put that text in the template, or add them in code with <code>with_blocks()</code> / <code>with_context()</code> after loading. World contexts are only read by a <a href="../context/">context provider</a>, which you add in code.</p>
 <h3 id="available-strategy-names">Available Strategy Names<a class="headerlink" href="#available-strategy-names" title="Link to this section">&para;</a></h3>
 <p><code>chain_of_thought</code>, <code>structured_reasoning</code>, <code>self_critique</code>, <code>plan_and_execute</code>, <code>decompose</code></p>
 <p>Composite strategies use a list:</p>
@@ -10038,7 +10038,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 1, 2026 14:58:38 UTC">2026-12-01</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-iso_date" title="December 11, 2026 11:07:01 UTC">2026-12-11</span>
   </span>
 
     
