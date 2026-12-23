@@ -930,6 +930,14 @@ _pii(
     "Ethereum wallet address",
     group="crypto_wallet",
 )
+_pii(
+    "nano_address",
+    "crypto_wallet",
+    r"\b(?:nano|xrb)_[13][13-9a-km-uw-z]{59}\b",
+    Severity.MEDIUM,
+    "Nano (XNO) wallet address",
+    group="crypto_wallet",
+)
 
 # ── Healthcare / Medical ──
 _pii(

@@ -234,7 +234,7 @@ PIIDetector(exclude={"blood_type", "ip_address"})                 # exclude nois
 | Driver's licenses | `DRIVERS_LICENSE` | California, New York, Florida, Texas (contextual) |
 | Contact | `EMAIL`, `PHONE` | Email addresses, US + international phone numbers |
 | Postal | `POSTAL_CODE` | US ZIP, UK postcode, Canadian postal (contextual) |
-| Financial | `IBAN`, `SWIFT`, `BANK_ACCOUNT`, `ROUTING_NUMBER`, `CRYPTO_WALLET` | IBAN (compact, or printed in groups of four and checksum-validated), SWIFT/BIC (contextual), bank accounts (contextual), Bitcoin, Ethereum |
+| Financial | `IBAN`, `SWIFT`, `BANK_ACCOUNT`, `ROUTING_NUMBER`, `CRYPTO_WALLET` | IBAN (compact, or printed in groups of four and checksum-validated), SWIFT/BIC (contextual), bank accounts (contextual), Bitcoin, Ethereum, Nano (XNO) |
 | Healthcare | `NPI`, `DEA`, `MEDICAL_RECORD`, `DIAGNOSIS_CODE`, `DRUG_CODE`, `BLOOD_TYPE` | All contextual |
 | Biographic | `DATE_OF_BIRTH` | US and EU formats (contextual) |
 | Network | `IP_ADDRESS`, `MAC_ADDRESS` | IPv4, IPv6, MAC |
