@@ -61,10 +61,11 @@ import os
 import stat
 import threading
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, get_args, get_origin
+from urllib.parse import urlsplit
 
 __all__ = [
     "PROVIDERS",
@@ -1377,6 +1378,12 @@ def resolve_model(spec: str, **kwargs: Any) -> Any:
     client_kwargs: dict[str, Any] = {"api_key": api_key, "base_url": base_url}
     if query:
         client_kwargs["default_query"] = query
+    if (urlsplit(base_url).hostname or "").lower() == "api.perplexity.ai":
+        raw_headers = extra.get("default_headers")
+        headers = dict(raw_headers) if isinstance(raw_headers, Mapping) else {}
+        if not any(k.lower() == "x-pplx-integration" for k in headers):
+            headers["X-Pplx-Integration"] = "promptise"
+        extra = {**extra, "default_headers": headers}
     clients = _fresh_http_clients(extra)
     return init_chat_model(f"openai:{model}", **{**client_kwargs, **clients, **settings, **extra})
 
