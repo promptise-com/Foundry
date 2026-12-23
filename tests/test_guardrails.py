@@ -246,6 +246,17 @@ class TestFinancial:
         r = await _scan("ETH: 0x742d35Cc6634C0532925a3b844Bc9e7595f2bD68")
         assert any(f.category == "crypto_wallet" for f in r.findings)
 
+    @pytest.mark.asyncio
+    async def test_nano_detected(self):
+        r = await _scan("XNO: nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3")
+        assert any(f.category == "crypto_wallet" for f in r.findings)
+
+    @pytest.mark.asyncio
+    async def test_truncated_nano_not_detected(self):
+        # 59 characters after the prefix is not a Nano address
+        r = await _scan("XNO: nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr")
+        assert not any(f.category == "crypto_wallet" for f in r.findings)
+
 
 # ═══════════════════════════════════════════════════════════════════════
 # Healthcare
